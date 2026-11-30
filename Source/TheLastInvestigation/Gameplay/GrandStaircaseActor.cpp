@@ -1694,13 +1694,15 @@ void AGrandStaircaseActor::BuildFurniture(FRoomBuilder& Build)
 		FRoomShapes::TintSlots(Fallen, FLinearColor(0.40f, 0.34f, 0.26f));
 	}
 
-	// The picture that hung on the landing's south wall: face down on the boards, its glass out of
-	// it. Face down is roll 90 for this mesh (the bedroom's 09-23 note), and slots 0 and 2 ship as
-	// the engine checkerboard.
+	// The picture that hung on the landing's south wall: face up on the boards, its glass out of it,
+	// showing the user's photograph of the man at a meeting (Tools/make_living_photos.py). Face up
+	// is roll -90 for this mesh (roll 90 is face down, the bedroom's 09-23 note), and slots 0 and 2
+	// ship as the engine checkerboard; the glass slot goes to a glass that is very nearly nothing.
 	const FVector Fallen(WestX() + 110.f, SouthInnerY() - 60.f, LandingZ + 3.f);
-	if (UStaticMeshComponent* Frame = Build.PropSeated(RoomProps::PictureFrame, Fallen, FRotator(0.f, 28.f, 90.f), 54.f, false))
+	if (UStaticMeshComponent* Frame = Build.PropSeated(RoomProps::PictureFrame, Fallen, FRotator(0.f, 28.f, -90.f), 54.f, false))
 	{
-		Frame->SetMaterial(0, MatVoid);
+		Frame->SetMaterial(0, Build.Glass(RoomPalette::GlassShard, 0.035f, 0.06f));
+		Frame->SetMaterial(1, Build.Print(TEXT("stair_fallen_photo")));
 		Frame->SetMaterial(2, MatOak);
 	}
 	for (int32 i = 0; i < 9; ++i)
@@ -2251,11 +2253,11 @@ void AGrandStaircaseActor::BuildClues()
 		if (UStaticMeshComponent* Frame = B.Prop(RoomProps::GiltFrame, FVector(0.f, 0.f, 0.f), FRotator(-1.5f, -90.f, 0.f), 118.f, false))
 		{
 			FRoomShapes::TintSlots(Frame, FLinearColor(0.45f, 0.38f, 0.28f), 0);
-			FRoomShapes::TintSlots(Frame, FLinearColor(0.16f, 0.12f, 0.08f), 1);
+			// The canvas is the user's photograph of the three of them on a porch, laid out on the
+			// canvas UVs by Tools/make_living_photos.py. The scraped face that was on the canal
+			// painting is left off it for now (the user's call to make).
+			Frame->SetMaterial(1, B.Print(TEXT("stair_family_portrait")));
 		}
-		// The scraped place, down among the figures by the water: small, pale and gouged.
-		B.Stain(RoomSurfaces::Substrate, FVector(12.f, 4.f, -18.f), FRotator(0.f, 180.f, 0.f), FVector2D(6.f, 8.f), FLinearColor(0.34f, 0.30f, 0.24f), 0.95f, 0.8f);
-		B.Crack(FVector(12.f, 4.f, -18.f), FRotator(0.f, 180.f, 0.f), FVector2D(9.f, 11.f), 1.f, 46.f);
 		B.Sph(FVector(1.f, 0.f, 72.f), 1.8f, MatIron);
 	}
 

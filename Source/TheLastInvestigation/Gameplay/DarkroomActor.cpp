@@ -28,6 +28,8 @@ namespace
 		{ TEXT("road"), 0.f, 336.f, 320.f, 256.f },
 		{ TEXT("contact"), 336.f, 336.f, 512.f, 640.f },
 		{ TEXT("negs"), 864.f, 336.f, 1024.f, 128.f },
+		{ TEXT("mountains"), 560.f, 1000.f, 384.f, 256.f },
+		{ TEXT("wall"), 960.f, 1000.f, 256.f, 320.f },
 	};
 
 	/** The generated models (Tools/make_darkroom.py; the shelf unit, wall shelf, stool and peg are the laundry's). */
@@ -571,8 +573,9 @@ void ADarkroomActor::BuildDryBench(FRoomBuilder& Build)
 	Place(Build, DarkroomProps::DevTank, FVector(Bench.X + 12.f, Bench.Y + 50.f, DryTop), FRotator(0.f, 30.f, 0.f), { { TEXT("Chrome"), MatSteel } });
 	Place(Build, DarkroomProps::FilmCan, FVector(Bench.X - 20.f, Bench.Y + 30.f, DryTop), FRotator(0.f, 64.f, 0.f),
 		{ { TEXT("Label"), MatLabel }, { TEXT("Black"), MatBlackSteel }, { TEXT("Film"), MatFilm } });
-	// A test strip on the board, the last one he made: one of the dark prints, cut narrow.
-	Paper(Build, TEXT("dark_a"), FVector(Bench.X - 8.f, Bench.Y - 26.f, DryTop + 4.3f), FVector::UpVector, FVector(1.f, 0.f, 0.f), 6.f, 18.f);
+
+	// A holiday print on the board where his last test strip lay: the Great Wall (Art/CREDITS.md).
+	Paper(Build, TEXT("wall"), FVector(Bench.X - 8.f, Bench.Y - 26.f, DryTop + 4.3f), FVector::UpVector, FVector(1.f, 0.f, 0.f), 12.8f, 16.f);
 
 	Place(Build, DarkroomProps::Stool, FVector(Bench.X - 72.f, Bench.Y - 18.f, 0.f), FRotator(0.f, 20.f, 0.f), { { TEXT("Wood"), MatBench } });
 	Blocker(Build, FVector(Bench.X - 72.f, Bench.Y - 18.f, 23.f), FVector(34.f, 34.f, 46.f));
@@ -652,7 +655,9 @@ void ADarkroomActor::BuildDryingLine(FRoomBuilder& Build)
 		Build.Cyl(FVector(Side * (HalfX + BoltInWall - BoltLength * 0.5f), LineY, LineZ), FRotator(90.f, 0.f, 0.f), FVector(1.2f, 1.2f, BoltLength), MatIron, false);
 	}
 
-	// The prints, as he hung them: the family's pictures, and the ones that went wrong. Clear of the
+	// The prints, as he hung them: the family's pictures, and the ones that went wrong. dark_a (the
+	// user's photograph of the two of them under umbrellas) hangs once, on the user's call: its second
+	// print became the mountains (a holiday print), and the test strip on the dry bench was taken out. Clear of the
 	// eye's way through the middle of the room, and the dark ones where the red light falls.
 	HangPrint(Build, TEXT("wedding"), DarkroomWeddingX, 16.f, 20.f, -6.f);
 	HangPrint(Build, TEXT("dark_b"), -186.f, 20.f, 16.f, 4.f);
@@ -662,7 +667,7 @@ void ADarkroomActor::BuildDryingLine(FRoomBuilder& Build)
 	HangPrint(Build, TEXT("dark_a"), 28.f, 16.f, 20.f, -8.f);
 	HangPrint(Build, TEXT("house"), 84.f, 20.f, 16.f, 2.f);
 	HangPrint(Build, TEXT("negs"), 128.f, 3.f, 24.f, -5.f);
-	HangPrint(Build, TEXT("dark_a"), 176.f, 16.f, 20.f, 7.f);
+	HangPrint(Build, TEXT("mountains"), 176.f, 21.f, 14.f, 7.f);
 	// Two pegs with nothing on them, and one print fallen to the floor under the line, face down.
 	for (const float X : { 224.f, 240.f })
 	{

@@ -1982,9 +1982,9 @@ void AKitchenActor::BuildClues()
 			if (UStaticMeshComponent* Frame = B.PropSeated(RoomProps::PhotoFrame, FVector::ZeroVector, FRotator(0.f, -90.f + 12.f, 0.f), 22.f, false))
 			{
 				Frame->SetMaterial(0, PhotoGlass);
-				// The asset's artwork is a canal, not a woman and a girl at this table: the print is
-				// faded to one brown instead, and the clue text carries what it once showed.
-				Frame->SetMaterial(1, MatPaperDamp);
+				// The print is the user's photograph of the woman and the girl kneading dough, laid out
+				// on this frame's artwork UVs by Tools/make_living_photos.py.
+				Frame->SetMaterial(1, B.Print(TEXT("kitchen_photo_baking")));
 				FRoomShapes::TintSlots(Frame, FLinearColor(0.35f, 0.32f, 0.30f), 2);
 			}
 		}

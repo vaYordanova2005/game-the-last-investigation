@@ -57,6 +57,8 @@ RECTS = {
     "timer": (1680, 480, 256, 256),
     "filmbox": (0, 992, 256, 384),
     "canister": (272, 992, 256, 96),
+    "mountains": (560, 1000, 384, 256),
+    "wall": (960, 1000, 256, 320),
 }
 
 
@@ -286,15 +288,119 @@ def make_canister():
     return np.asarray(img, dtype=np.float32) / 255.0
 
 
+FAMILY_BEACH_SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Art", "Source", "Reference", "Photos", "family_beach.png")
+# Crop of the source (x, y, w, h), 5:4 like the print: the three of them to the knees.
+FAMILY_BEACH_CROP = (0, 10, 341, 273)
+
+
+def make_family_beach():
+    """The user's photograph of the family on the shore (made in Google Flow), on the drying line."""
+    if not os.path.exists(FAMILY_BEACH_SOURCE):
+        return make_family()
+    x, y, w, h = FAMILY_BEACH_CROP
+    rw, rh = RECTS["family"][2:]
+    img = Image.open(FAMILY_BEACH_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((rw, rh), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1301)
+
+
+WEDDING_KISS_SOURCE = os.path.join(os.path.dirname(FAMILY_BEACH_SOURCE), "wedding_kiss.png")
+# Crop of the source (x, y, w, h), 4:5 like the print: the kiss at the altar.
+WEDDING_KISS_CROP = (148, 0, 485, 606)
+
+
+def make_wedding_kiss():
+    """The user's photograph of the kiss at the altar (made in Google Flow), on the drying line."""
+    if not os.path.exists(WEDDING_KISS_SOURCE):
+        return make_wedding()
+    x, y, w, h = WEDDING_KISS_CROP
+    rw, rh = RECTS["wedding"][2:]
+    img = Image.open(WEDDING_KISS_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((rw, rh), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1303)
+
+
+BIRTHDAY_SOURCE = os.path.join(os.path.dirname(FAMILY_BEACH_SOURCE), "birthday_violin.png")
+# Crop of the source (x, y, w, h), 4:5 like the print: the cake and the girl with her violin.
+BIRTHDAY_CROP = (95, 0, 483, 604)
+
+
+def make_birthday():
+    """The user's photograph of the girl's birthday in the garden (made in Google Flow), on the line."""
+    if not os.path.exists(BIRTHDAY_SOURCE):
+        return make_violin()
+    x, y, w, h = BIRTHDAY_CROP
+    rw, rh = RECTS["violin"][2:]
+    img = Image.open(BIRTHDAY_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((rw, rh), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1305)
+
+
+UMBRELLAS_SOURCE = os.path.join(os.path.dirname(FAMILY_BEACH_SOURCE), "umbrellas_rain.png")
+# Crop of the source (x, y, w, h), 4:5 like the print: the two of them under their umbrellas.
+UMBRELLAS_CROP = (252, 0, 486, 607)
+
+
+def make_umbrellas():
+    """The user's photograph of the woman and the girl under umbrellas in the rain (made in Google
+    Flow), in place of the over-exposed print of the same two (dark_a, also the test strip)."""
+    if not os.path.exists(UMBRELLAS_SOURCE):
+        return make_dark_a()
+    x, y, w, h = UMBRELLAS_CROP
+    rw, rh = RECTS["dark_a"][2:]
+    img = Image.open(UMBRELLAS_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((rw, rh), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1307)
+
+
+FAMILY_IRELAND_SOURCE = os.path.join(os.path.dirname(FAMILY_BEACH_SOURCE), "family_ireland.png")
+# Crop of the source (x, y, w, h), 5:4 like the print: the three of them, the ruins behind.
+FAMILY_IRELAND_CROP = (5, 0, 760, 608)
+
+
+def make_family_ireland():
+    """The user's photograph of the three of them by the ruins in the hills (made in Google Flow),
+    pinned on the door in place of the house in summer. The contact sheet still draws make_house()."""
+    if not os.path.exists(FAMILY_IRELAND_SOURCE):
+        return make_house()
+    x, y, w, h = FAMILY_IRELAND_CROP
+    rw, rh = RECTS["house"][2:]
+    img = Image.open(FAMILY_IRELAND_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((rw, rh), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1309)
+
+
+MOUNTAINS_SOURCE = os.path.join(os.path.dirname(FAMILY_BEACH_SOURCE), "karst_mountains.png")
+# Crop of the source (x, y, w, h), 3:2 like the print; the top right corner carries a UI icon, so
+# the crop stops under it.
+MOUNTAINS_CROP = (0, 50, 1000, 667)
+
+
+def make_mountains():
+    """Green conical hills under haze: Willian Justen de Vasconcellos on Unsplash (Unsplash License,
+    free; Art/CREDITS.md), a holiday print on the drying line."""
+    x, y, w, h = MOUNTAINS_CROP
+    rw, rh = RECTS["mountains"][2:]
+    img = Image.open(MOUNTAINS_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((rw, rh), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1315)
+
+
+def stock_print(name, source, crop, seed):
+    """A free stock photograph (Art/CREDITS.md) cropped to a print's rectangle, aged like the others."""
+    x, y, w, h = crop
+    rw, rh = RECTS[name][2:]
+    img = Image.open(os.path.join(os.path.dirname(FAMILY_BEACH_SOURCE), source)).convert("RGB")
+    img = img.crop((x, y, x + w, y + h)).resize((rw, rh), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, seed)
+
+
 def main():
     os.makedirs(PREVIEW, exist_ok=True)
     atlas = np.ones((SIZE, SIZE, 3), dtype=np.float32) * np.array([0.80, 0.78, 0.72])
     makers = {
-        "wedding": make_wedding, "family": make_family, "violin": make_violin, "house": make_house,
-        "dark_a": make_dark_a, "dark_b": make_dark_b, "road": make_road, "contact": make_contact, "negs": make_negs,
+        "wedding": make_wedding_kiss, "family": make_family_beach, "violin": make_birthday, "house": make_family_ireland,
+        "dark_a": make_umbrellas, "dark_b": lambda: stock_print("dark_b", "cow.png", (0, 80, 374, 299), 1317),
+        "road": lambda: stock_print("road", "surfer.png", (40, 0, 651, 521), 1319), "contact": make_contact, "negs": make_negs,
         "dev": lambda: make_label("dev", "DEVELOPER", 861), "stop": lambda: make_label("stop", "STOP\nBATH", 862),
         "fix": lambda: make_label("fix", "FIXER", 863), "timer": make_timer,
         "filmbox": make_filmbox, "canister": make_canister,
+        "mountains": make_mountains,
+        "wall": lambda: stock_print("wall", "great_wall.png", (5, 40, 492, 615), 1321),
     }
     for name, make in makers.items():
         x, y, w, h = RECTS[name]
@@ -307,7 +413,7 @@ def main():
     arm = np.zeros((SIZE, SIZE, 3), dtype=np.float32)
     arm[..., 0] = 1.0
     arm[..., 1] = 0.85
-    for name in ("wedding", "family", "violin", "house", "dark_a", "dark_b", "road", "negs"):
+    for name in ("wedding", "family", "violin", "house", "dark_a", "dark_b", "road", "negs", "mountains", "wall"):
         x, y, w, h = RECTS[name]
         arm[y:y + h, x:x + w, 1] = 0.4
     height = noise(SIZE, SIZE, 200, 871, octaves=2) * 0.2

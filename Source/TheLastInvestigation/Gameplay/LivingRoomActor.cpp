@@ -1056,24 +1056,30 @@ void ALivingRoomActor::BuildWallFurniture(FRoomBuilder& Build)
 	if (UStaticMeshComponent* Oval = Build.Prop(RoomProps::OvalFrame, WallPoint(EWall::North, Commode.X, F + 218.f, 0.2f), FRotator(-2.f, FacingYaw(EWall::North), 0.f), 72.f, false))
 	{
 		FRoomShapes::TintSlots(Oval, FLinearColor(0.50f, 0.42f, 0.34f), 0);
-		FRoomShapes::TintSlots(Oval, FLinearColor(0.34f, 0.27f, 0.21f), 1);
+		// The print is a street and a pagoda at sunset (Pixabay, Art/CREDITS.md), laid out on the
+		// oval's artwork UVs by Tools/make_living_photos.py.
+		Oval->SetMaterial(1, Build.Print(TEXT("living_photo_oval")));
 		// The clock crystal's value: at the window's 0.28 the glass is a milky sheet under the lantern.
 		Oval->SetMaterial(2, Build.Glass(RoomPalette::GlassShard, 0.035f, 0.06f));
 	}
 	Build.Sph(WallPoint(EWall::North, Commode.X, F + 262.f, 1.f), 1.8f, MatIron);
 
 	// A painting either side of the chimney breast, each gone brown under its varnish and each hung
-	// crooked by its own amount. fancy_picture_frame_01 is 60 x 2 x 46, back at Y = 0, face +Y;
-	// crooked is pitch, which turns a frame in its own plane.
+	// crooked by its own amount; crooked is pitch, which turns a frame in its own plane. On the -Y
+	// side the landscape (fancy_picture_frame_01, 60 x 2 x 46); on the +Y side, on the user's call,
+	// the canal street in the gilt frame (fancy_picture_frame_02, 66 x 9 x 77, the same painting as
+	// the stair landing's portrait). Both have their back at local Y = 0 and face +Y.
 	for (const float S : { -1.f, 1.f })
 	{
 		const FVector At = WallPoint(EWall::West, H + S * 285.f, F + 215.f, 0.2f);
-		if (UStaticMeshComponent* Frame = Build.Prop(RoomProps::LandscapeFrame, At, FRotator(S < 0.f ? 2.5f : -1.8f, FacingYaw(EWall::West), 0.f), 82.f, false))
+		const bool bGilt = S > 0.f;
+		if (UStaticMeshComponent* Frame = Build.Prop(bGilt ? RoomProps::GiltFrame : RoomProps::LandscapeFrame, At,
+			FRotator(S < 0.f ? 2.5f : -1.8f, FacingYaw(EWall::West), 0.f), bGilt ? 90.f : 82.f, false))
 		{
 			FRoomShapes::TintSlots(Frame, FLinearColor(0.45f, 0.38f, 0.28f), 0);
-			FRoomShapes::TintSlots(Frame, FLinearColor(0.30f, 0.24f, 0.18f), 1);
+			FRoomShapes::TintSlots(Frame, bGilt ? FLinearColor(0.16f, 0.12f, 0.08f) : FLinearColor(0.30f, 0.24f, 0.18f), 1);
 		}
-		Build.Sph(WallPoint(EWall::West, H + S * 285.f, F + 262.f, 1.f), 1.8f, MatIron);
+		Build.Sph(WallPoint(EWall::West, H + S * 285.f, F + (bGilt ? 264.f : 262.f), 1.f), 1.8f, MatIron);
 	}
 
 	// Against the east wall under the empty moulded panel: the carved console, with a candelabrum on
@@ -1528,17 +1534,20 @@ void ALivingRoomActor::BuildClues()
 		// nearly nothing. The prints are held at an old photograph gone brown, the glass at the
 		// crystal's value.
 		UMaterialInterface* PhotoGlass = B.Glass(RoomPalette::GlassShard, 0.035f, 0.06f);
-		const FLinearColor Print(0.15f, 0.12f, 0.085f);
 		if (UStaticMeshComponent* Frame = B.PropSeated(RoomProps::PhotoFrame, FVector(-14.f, 4.f, 0.f), FRotator(0.f, -10.f, 0.f), 26.f, false))
 		{
 			Frame->SetMaterial(0, PhotoGlass);
-			FRoomShapes::TintSlots(Frame, Print, 1);
+			// The user's photograph of the man with his award, laid out on this frame's artwork UVs
+			// by Tools/make_living_photos.py.
+			Frame->SetMaterial(1, B.Print(TEXT("living_photo_award")));
 			FRoomShapes::TintSlots(Frame, FLinearColor(0.35f, 0.32f, 0.30f), 2);
 		}
 		if (UStaticMeshComponent* Frame = B.PropSeated(RoomProps::PhotoFrameWhite, FVector(16.f, -2.f, 0.f), FRotator(0.f, 12.f, 0.f), 29.f, false))
 		{
-			// 02's print is the paler of the two by a long way.
-			FRoomShapes::TintSlots(Frame, Print * 0.7f, 0);
+			// The print is the user's photograph of the girl's birthday party, laid out on this
+			// frame's artwork UVs by Tools/make_living_photos.py; the model's UVs are already in
+			// the sheet's own space, so the surface goes on untiled.
+			Frame->SetMaterial(0, B.Print(TEXT("living_photo_white")));
 			FRoomShapes::TintSlots(Frame, FLinearColor(0.42f, 0.40f, 0.37f), 1);
 			Frame->SetMaterial(2, PhotoGlass);
 		}

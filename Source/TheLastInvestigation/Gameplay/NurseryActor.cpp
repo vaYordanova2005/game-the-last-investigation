@@ -1741,10 +1741,10 @@ void ANurseryActor::BuildClues()
 			FRoomBuilder B(Clue, Clue->GetRootScene());
 			if (UStaticMeshComponent* Frame = B.PropSeated(RoomProps::PhotoFrame, FVector::ZeroVector, FRotator(0.f, 90.f + 18.f, 0.f), 19.f, false))
 			{
-				// standing_picture_frame_01: glass, artwork, frame. The print is the asset's canal,
-				// so it is faded to one brown and the clue, when it is written, says what it was.
+				// standing_picture_frame_01: glass, artwork, frame. The print is the user's photograph
+				// of her birthday in the garden, laid out on the artwork UVs by Tools/make_living_photos.py.
 				Frame->SetMaterial(0, MatGlass);
-				Frame->SetMaterial(1, MatPaperDamp);
+				Frame->SetMaterial(1, B.Print(TEXT("nursery_photo_party")));
 				FRoomShapes::TintSlots(Frame, FLinearColor(0.60f, 0.52f, 0.52f), 2);
 			}
 		}

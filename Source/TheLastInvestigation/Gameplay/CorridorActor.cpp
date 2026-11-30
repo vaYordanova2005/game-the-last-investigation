@@ -39,6 +39,8 @@ namespace
 	};
 	/** The turned portrait (a clue) and the mirror, which a peel must not cover either. */
 	constexpr float TurnedPortraitU = -520.f;
+	/** The biggest portrait (south wall), hung on its side with the user's photograph of friends at a table. */
+	constexpr float PhotoPortraitU = -680.f;
 	/** The long-case clock on the south wall: a clue, and a peel must not hang through its case. */
 	constexpr float ClockU = -260.f;
 
@@ -983,19 +985,33 @@ void ACorridorActor::BuildPortraits(FRoomBuilder& Build)
 	// The family, down both walls on the picture rail's line. hanging_picture_frame_01 faces its
 	// local +Y, so yaw 0 turns it out of the north wall and 180 out of the south; the crooked hang
 	// is pitch, which turns it in its own plane (the 09-21 notes — this mesh has bitten three times).
+	//
+	// One of them (PhotoPortraitU) is the user's landscape photograph of friends at a table, baked a
+	// quarter turn round onto the artwork UVs by Tools/make_living_photos.py, so that frame hangs on
+	// its side: pitch 90 more, and it stands 59/84 of its size tall (Prop() scales by the authored
+	// height, 84, so the size is still the long side).
 	for (const FPortrait& P : Portraits)
 	{
 		const float Face = P.bNorth ? NorthFace() : SouthFace();
 		const float Out = P.bNorth ? 1.f : -1.f;
+		const bool bPhoto = !P.bNorth && P.U == PhotoPortraitU;
+		const float Tall = bPhoto ? P.Size * 59.f / 84.f : P.Size;
 		if (UStaticMeshComponent* Frame = Build.Prop(RoomProps::PictureFrame, FVector(P.U, Face + Out * 3.f, P.Z),
-			FRotator(P.Tilt, P.bNorth ? 0.f : 180.f, 0.f), P.Size, false))
+			FRotator(P.Tilt + (bPhoto ? 90.f : 0.f), P.bNorth ? 0.f : 180.f, 0.f), P.Size, false))
 		{
 			Frame->SetMaterial(0, P.bGlassGone ? MatVoid.Get() : MatGlass.Get());
 			Frame->SetMaterial(2, P.Size > 70.f ? MatBrass.Get() : MatRoughWood.Get());
-			DarkenArtwork(Frame);
+			if (bPhoto)
+			{
+				Frame->SetMaterial(1, Build.Print(TEXT("corridor_photo")));
+			}
+			else
+			{
+				DarkenArtwork(Frame);
+			}
 		}
 		// The nail and the cord's shadow line above it.
-		Build.Sph(FVector(P.U, Face + Out * 1.f, P.Z + P.Size * 0.5f + 12.f), 1.6f, MatIron);
+		Build.Sph(FVector(P.U, Face + Out * 1.f, P.Z + Tall * 0.5f + 12.f), 1.6f, MatIron);
 		if (P.bGlassGone)
 		{
 			FVector Location = FVector(P.U, Face + Out * 8.f, P.Z);
