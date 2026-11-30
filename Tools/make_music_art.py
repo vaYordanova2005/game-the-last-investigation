@@ -637,7 +637,23 @@ def make_photo_a():
     return photo_finish(rgb, 583)
 
 
+PHOTO_B_SOURCE = os.path.join(ROOT, "Art", "Source", "Reference", "Photos", "girl_violin_garden.png")
+# Crop of the source (x, y, w, h), 0.8 wide to high like the cell: the girl and her violin, the house behind.
+PHOTO_B_CROP = (362, 0, 482, 602)
+
+
 def make_photo_b():
+    """The girl with her violin in the garden, the house behind her: the user's photograph (made in
+    Google Flow), cropped to the print and aged like the other prints."""
+    w, h = PAPER["photo_b"][2:]
+    if os.path.exists(PHOTO_B_SOURCE):
+        x, y, cw, ch = PHOTO_B_CROP
+        img = Image.open(PHOTO_B_SOURCE).convert("RGB").crop((x, y, x + cw, y + ch)).resize((w, h), Image.LANCZOS)
+        return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 594)
+    return make_photo_b_drawn()
+
+
+def make_photo_b_drawn():
     """The girl, younger, with the violin under her chin and her mother bending to fix her bow arm."""
     w, h = 256, 320
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
