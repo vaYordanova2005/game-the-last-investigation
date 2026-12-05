@@ -2,9 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "InteractableInterface.h"
+#include "ExaminableInterface.h"
 #include "ClueActor.generated.h"
 
 class USceneComponent;
+class UBoxComponent;
 
 /**
  * An object that will be one of the investigation's clues: a photograph, a letter, the stopped
@@ -12,12 +15,12 @@ class USceneComponent;
  * primitives and props under RootScene — so one class covers every such object without a
  * Blueprint per object.
  *
- * For now it is set dressing and nothing else: no prompt, no text, nothing to examine. The clue
- * writing was taken out while the house is being designed, and comes back once the game is built
- * end to end. Keeping these objects as their own actors marks where the clues are to go.
+ * By default it is set dressing and nothing else: no prompt, no text. MakeExaminable turns a small
+ * one into something the detective can pick up and turn over in front of his eyes (and, if
+ * takeable, keep). Still no clue text (the 09-30 decision): what there is to see is the object.
  */
 UCLASS()
-class AClueActor : public AActor
+class AClueActor : public AActor, public IInteractableInterface, public IExaminableInterface
 {
 	GENERATED_BODY()
 
@@ -26,7 +29,34 @@ public:
 
 	USceneComponent* GetRootScene() const { return RootScene; }
 
+	/**
+	 * Call once the body is built: fits an invisible hit volume round it (Visibility only) so the
+	 * interaction trace finds it. bTakeable: E keeps it. KeyId: taking it gives the detective that key.
+	 */
+	void MakeExaminable(bool bInTakeable, FName InKeyId = NAME_None);
+
+	bool IsExaminable() const { return bExaminable; }
+
+	/**
+	 * Every clue in the house that is small enough to hold in one hand (its visible bounds under
+	 * MaxHalfSize on every axis) and is not furniture (no visible part blocks the pawn) becomes
+	 * examinable, not takeable. Rooms that set their own (Room01) are left as they are.
+	 */
+	static void MakeSmallCluesExaminable(UWorld* World, float MaxHalfSize = 32.f);
+
+	virtual void Interact(AActor* Interactor) override;
+	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
+	virtual bool IsTakeable() const override { return bTakeable; }
+	virtual void OnTaken(ADetectiveCharacter* Detective) override;
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Clue")
 	TObjectPtr<USceneComponent> RootScene;
+
+	UPROPERTY()
+	TObjectPtr<UBoxComponent> HitVolume;
+
+	bool bExaminable = false;
+	bool bTakeable = false;
+	FName KeyId = NAME_None;
 };

@@ -1,6 +1,8 @@
 #include "DetectiveCharacter.h"
 #include "DetectiveLanternComponent.h"
 #include "InteractionComponent.h"
+#include "ExaminableInterface.h"
+#include "Components/PrimitiveComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -38,10 +40,14 @@ ADetectiveCharacter::ADetectiveCharacter()
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 	GetCharacterMovement()->MaxWalkSpeed = 220.f; // slow, tense pace — not a shooter sprint
 	GetCharacterMovement()->JumpZVelocity = 0.f;
+	// Crouching (C or Ctrl, toggled): low enough to look under a bed or into a bottom drawer.
+	GetCharacterMovement()->NavAgentProps.bCanCrouch = true;
+	GetCharacterMovement()->SetCrouchedHalfHeight(CrouchedHalfHeight);
+	GetCharacterMovement()->MaxWalkSpeedCrouched = 105.f;
 
 	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
 	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
-	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, 74.f));
+	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, EyeHeight));
 	FirstPersonCamera->bUsePawnControlRotation = true;
 
 	// The rig the whole left arm hangs from, so the sway is applied in one place.
@@ -111,6 +117,36 @@ ADetectiveCharacter::ADetectiveCharacter()
 	LanternNearLight->SetSourceRadius(1.5f);
 	LanternNearLight->SetCastShadows(false);
 	LanternNearLight->SetAffectTranslucentLighting(true);
+
+	// A held thing is lit on its own, the same whatever the lantern is doing: it goes to lighting
+	// channel 1 (the outside's moon channel, which is off indoors) and only these two lights reach it.
+	// A key over the camera and a little left, a softer fill from the right, both shadowless.
+	ExamineLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("ExamineLight"));
+	ExamineLight->SetupAttachment(FirstPersonCamera);
+	ExamineLight->SetRelativeLocation(FVector(0.f, -14.f, 18.f));
+	ExamineLight->SetLightingChannels(false, true, false);
+	ExamineLight->SetIntensityUnits(ELightUnits::Candelas);
+	ExamineLight->SetIntensity(0.f);
+	ExamineLight->SetLightColor(FLinearColor(1.f, 0.86f, 0.68f));
+	ExamineLight->SetAttenuationRadius(160.f);
+	ExamineLight->SetSourceRadius(8.f);
+	ExamineLight->SetCastShadows(false);
+	ExamineLight->SetVolumetricScatteringIntensity(0.f);
+	ExamineLight->SetVisibility(false);
+
+	ExamineFill = CreateDefaultSubobject<UPointLightComponent>(TEXT("ExamineFill"));
+	ExamineFill->SetupAttachment(FirstPersonCamera);
+	ExamineFill->SetRelativeLocation(FVector(6.f, 26.f, -6.f));
+	ExamineFill->SetLightingChannels(false, true, false);
+	ExamineFill->SetIntensityUnits(ELightUnits::Candelas);
+	ExamineFill->SetIntensity(0.f);
+	ExamineFill->SetLightColor(FLinearColor(0.92f, 0.86f, 0.78f));
+	ExamineFill->SetAttenuationRadius(160.f);
+	ExamineFill->SetSourceRadius(12.f);
+	ExamineFill->SetCastShadows(false);
+	ExamineFill->SetVolumetricScatteringIntensity(0.f);
+	ExamineFill->SetVisibility(false);
+
 	LanternNearLight->SetVolumetricScatteringIntensity(0.f);
 	LanternNearLight->SetMobility(EComponentMobility::Movable);
 
@@ -172,6 +208,16 @@ void ADetectiveCharacter::BuildInputActions()
 	}
 
 	MappingContext->MapKey(InteractAction, EKeys::E);
+
+	// Examine: the wheel brings the held thing closer. E alone lifts it and sets it down (or keeps it).
+	ZoomAction = NewObject<UInputAction>(this, TEXT("IA_Zoom"));
+	ZoomAction->ValueType = EInputActionValueType::Axis1D;
+	MappingContext->MapKey(ZoomAction, EKeys::MouseWheelAxis);
+
+	CrouchAction = NewObject<UInputAction>(this, TEXT("IA_Crouch"));
+	CrouchAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(CrouchAction, EKeys::C);
+	MappingContext->MapKey(CrouchAction, EKeys::LeftControl);
 }
 
 void ADetectiveCharacter::BeginPlay()
@@ -179,6 +225,21 @@ void ADetectiveCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	BuildLanternArm();
+
+	// Holding something up to the eye: the room behind it goes out of focus and the edges darken.
+	// Blended in by UpdateExamine; at weight 0 the camera adds nothing to the room's own settings.
+	FPostProcessSettings& Look = FirstPersonCamera->PostProcessSettings;
+	Look.bOverride_DepthOfFieldFstop = true;
+	// The f-number also sets the exposure under the room's physical camera: f/1 brightened the whole
+	// frame by four stops. It stays at the default f/4, and the blur comes from a wide sensor instead.
+	Look.DepthOfFieldFstop = 4.f;
+	Look.bOverride_DepthOfFieldSensorWidth = true;
+	Look.DepthOfFieldSensorWidth = 110.f;
+	Look.bOverride_DepthOfFieldFocalDistance = true;
+	Look.DepthOfFieldFocalDistance = 30.f;
+	Look.bOverride_VignetteIntensity = true;
+	Look.VignetteIntensity = 0.9f;
+	FirstPersonCamera->PostProcessBlendWeight = 0.f;
 }
 
 void ADetectiveCharacter::BuildLanternArm()
@@ -262,6 +323,8 @@ void ADetectiveCharacter::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	UpdateLanternSway(DeltaTime);
 	UpdateLanternSwing(DeltaTime);
+	UpdateExamine(DeltaTime);
+	UpdateCrouchCamera(DeltaTime);
 }
 
 void ADetectiveCharacter::UpdateLanternSway(float DeltaTime)
@@ -401,11 +464,17 @@ void ADetectiveCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ADetectiveCharacter::HandleMove);
 		EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &ADetectiveCharacter::HandleLook);
 		EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleInteract);
+		EIC->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &ADetectiveCharacter::HandleZoom);
+		EIC->BindAction(CrouchAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCrouch);
 	}
 }
 
 void ADetectiveCharacter::HandleMove(const FInputActionValue& Value)
 {
+	if (IsExamining())
+	{
+		return;
+	}
 	const FVector2D Axis = Value.Get<FVector2D>();
 
 	if (!FMath::IsNearlyZero(Axis.X))
@@ -421,11 +490,296 @@ void ADetectiveCharacter::HandleMove(const FInputActionValue& Value)
 void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 {
 	const FVector2D Axis = Value.Get<FVector2D>();
+	if (IsExamining())
+	{
+		// The mouse turns the held thing instead of the head: across about the camera's up, up and
+		// down about its right. The turn is in the camera's frame, so "right" is always right.
+		if (!bExamineReturning)
+		{
+			const float Rate = FMath::DegreesToRadians(1.6f);
+			const FQuat Across(FVector::UpVector, Axis.X * Rate);
+			const FQuat Tip(FVector::RightVector, Axis.Y * Rate);
+			ExamineSpin = (Across * Tip * ExamineSpin).GetNormalized();
+		}
+		return;
+	}
 	AddControllerYawInput(Axis.X);
 	AddControllerPitchInput(Axis.Y);
 }
 
 void ADetectiveCharacter::HandleInteract(const FInputActionValue& Value)
 {
+	if (IsExamining())
+	{
+		if (!bExamineReturning)
+		{
+			const IExaminableInterface* Examinable = Cast<IExaminableInterface>(ExamineItem.Get());
+			EndExamine(Examinable && Examinable->IsTakeable());
+		}
+		return;
+	}
 	InteractionComponent->InteractWithFocusedTarget();
+}
+
+void ADetectiveCharacter::HandleZoom(const FInputActionValue& Value)
+{
+	if (IsExamining() && !bExamineReturning)
+	{
+		ExamineZoom = FMath::Clamp(ExamineZoom - Value.Get<float>() * 0.1f, 0.55f, 1.3f);
+	}
+}
+
+void ADetectiveCharacter::HandleCrouch(const FInputActionValue& Value)
+{
+	if (IsExamining())
+	{
+		return;
+	}
+	if (bIsCrouched)
+	{
+		UnCrouch();
+	}
+	else
+	{
+		Crouch();
+	}
+}
+
+// The capsule changes height in one frame and the camera, fixed to it, would jump with it. The jump
+// is put back on the camera here and eased out in Tick, so he sinks and rises instead of snapping.
+void ADetectiveCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	FirstPersonCamera->AddRelativeLocation(FVector(0.f, 0.f, ScaledHalfHeightAdjust));
+}
+
+void ADetectiveCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	FirstPersonCamera->AddRelativeLocation(FVector(0.f, 0.f, -ScaledHalfHeightAdjust));
+}
+
+void ADetectiveCharacter::UpdateCrouchCamera(float DeltaTime)
+{
+	FVector At = FirstPersonCamera->GetRelativeLocation();
+	if (!FMath::IsNearlyEqual(At.Z, EyeHeight, 0.01f))
+	{
+		At.Z = FMath::FInterpTo(At.Z, EyeHeight, DeltaTime, 7.f);
+		FirstPersonCamera->SetRelativeLocation(At);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Keys and examining.
+// ---------------------------------------------------------------------------------------------
+
+bool ADetectiveCharacter::HasKey(FName KeyId) const
+{
+	if (KeyId == TEXT("RoomKey"))
+	{
+		return bHasRoomKey;
+	}
+	return HeldKeys.Contains(KeyId);
+}
+
+void ADetectiveCharacter::AddKey(FName KeyId)
+{
+	if (KeyId == NAME_None)
+	{
+		return;
+	}
+	HeldKeys.Add(KeyId);
+	if (KeyId == TEXT("RoomKey"))
+	{
+		bHasRoomKey = true;
+	}
+}
+
+void ADetectiveCharacter::BeginExamine(AActor* Item)
+{
+	if (!Item || IsExamining() || !Item->Implements<UExaminableInterface>() || !Item->GetRootComponent())
+	{
+		return;
+	}
+
+	// Where it lies, so it goes back exactly there: on a drawer's leaf it is attached to the leaf.
+	USceneComponent* Root = Item->GetRootComponent();
+	ExamineHomeParent = Root->GetAttachParent();
+	ExamineHomeRelative = Root->GetRelativeTransform();
+	ExamineFrom = Item->GetActorTransform();
+	Item->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+
+	// Its visible size, in its own frame. The hit volume is hidden and left out.
+	FBox Body(ForceInit);
+	ExamineSavedChannels.Reset();
+	TInlineComponentArray<UPrimitiveComponent*> Parts(Item);
+	for (UPrimitiveComponent* Part : Parts)
+	{
+		if (!Part || !Part->IsRegistered() || Part->bHiddenInGame)
+		{
+			continue;
+		}
+		const FTransform ToItem = Part->GetComponentTransform().GetRelativeTransform(Item->GetActorTransform());
+		Body += Part->CalcBounds(ToItem).GetBox();
+
+		// Lit by the examine lights only (channel 1): not by the lantern, which at thirty centimetres
+		// either burns it white or, from under the fist, leaves it black.
+		ExamineSavedChannels.Emplace(Part, Part->LightingChannels);
+		Part->SetLightingChannels(false, true, false);
+	}
+	const FVector Extent = Body.IsValid ? Body.GetExtent() : FVector(5.f);
+	ExamineCentre = Body.IsValid ? Body.GetCenter() : FVector::ZeroVector;
+	ExamineRadius = Extent.Size();
+	ExamineDistance = FMath::Clamp(ExamineRadius * 2.6f, 16.f, 70.f);
+	ExamineZoom = 1.f;
+
+	// Held as it was seen, turned with the head. Something lying flat (a phone, a print) is tipped
+	// up so its face is towards him: pitch turns its top towards the camera.
+	const FRotator Control = GetControlRotation();
+	const FQuat Heading = FRotator(0.f, Control.Yaw, 0.f).Quaternion();
+	ExamineSpin = Heading.Inverse() * Item->GetActorQuat();
+	const bool bLiesFlat = FVector::DotProduct(Item->GetActorUpVector(), FVector::UpVector) > 0.9f
+		&& Extent.Z < 0.35f * FMath::Min(Extent.X, Extent.Y);
+	if (bLiesFlat)
+	{
+		ExamineSpin = FRotator(72.f, 0.f, 0.f).Quaternion() * ExamineSpin;
+	}
+
+	ExamineItem = Item;
+	ExamineLift = 0.f;
+	bExamineReturning = false;
+	bExamineTaking = false;
+}
+
+void ADetectiveCharacter::EndExamine(bool bTake)
+{
+	bExamineReturning = true;
+	bExamineTaking = bTake;
+	// Taken: from where it is held, not from where it lay. Put back: from where it lay.
+	if (!bTake)
+	{
+		if (const USceneComponent* Parent = ExamineHomeParent.Get())
+		{
+			ExamineFrom = ExamineHomeRelative * Parent->GetComponentTransform();
+		}
+	}
+}
+
+void ADetectiveCharacter::FinishPutBack()
+{
+	for (const TPair<TWeakObjectPtr<UPrimitiveComponent>, FLightingChannels>& Saved : ExamineSavedChannels)
+	{
+		if (UPrimitiveComponent* Part = Saved.Key.Get())
+		{
+			Part->SetLightingChannels(Saved.Value.bChannel0, Saved.Value.bChannel1, Saved.Value.bChannel2);
+		}
+	}
+	ExamineSavedChannels.Reset();
+
+	if (AActor* Item = ExamineItem.Get())
+	{
+		if (USceneComponent* Parent = ExamineHomeParent.Get())
+		{
+			Item->GetRootComponent()->AttachToComponent(Parent, FAttachmentTransformRules::KeepRelativeTransform);
+			Item->GetRootComponent()->SetRelativeTransform(ExamineHomeRelative);
+		}
+		else
+		{
+			Item->SetActorTransform(ExamineFrom);
+		}
+	}
+	if (LanternNearLight)
+	{
+		LanternNearLight->SetAttenuationRadius(LanternNearRadius);
+	}
+	ExamineItem = nullptr;
+	ExamineHomeParent = nullptr;
+	bExamineReturning = false;
+	bExamineTaking = false;
+	FirstPersonCamera->PostProcessBlendWeight = 0.f;
+	ExamineLight->SetVisibility(false);
+	ExamineFill->SetVisibility(false);
+}
+
+void ADetectiveCharacter::UpdateExamine(float DeltaTime)
+{
+	AActor* Item = ExamineItem.Get();
+	if (!Item)
+	{
+		if (ExamineHomeParent.IsValid() || ExamineSavedChannels.Num() > 0)
+		{
+			FinishPutBack();
+		}
+		return;
+	}
+
+	const float Step = DeltaTime / ExamineLiftTime;
+	ExamineLift = FMath::Clamp(ExamineLift + (bExamineReturning ? -Step : Step), 0.f, 1.f);
+
+	if (bExamineReturning && bExamineTaking && ExamineLift <= 0.6f)
+	{
+		// Kept: it goes into a pocket as it comes down out of view.
+		if (IExaminableInterface* Examinable = Cast<IExaminableInterface>(Item))
+		{
+			Examinable->OnTaken(this);
+		}
+		ExamineSavedChannels.Reset();
+		ExamineHomeParent = nullptr;
+		ExamineItem = nullptr;
+		Item->Destroy();
+		if (LanternNearLight)
+		{
+			LanternNearLight->SetAttenuationRadius(LanternNearRadius);
+		}
+		bExamineReturning = false;
+		bExamineTaking = false;
+		FirstPersonCamera->PostProcessBlendWeight = 0.f;
+		ExamineLight->SetVisibility(false);
+		ExamineFill->SetVisibility(false);
+		return;
+	}
+	if (bExamineReturning && ExamineLift <= 0.f)
+	{
+		FinishPutBack();
+		return;
+	}
+
+	// Held in front of the eye, a little right of the middle (the lantern hangs to the left), never
+	// so close that its near side is cut by the camera's near plane.
+	const FVector Scale = Item->GetActorScale3D();
+	const float Distance = FMath::Max(ExamineDistance * ExamineZoom, ExamineRadius * 0.65f + 11.f);
+	const FQuat Head = GetControlRotation().Quaternion();
+	const FVector Eye = FirstPersonCamera->GetComponentLocation();
+	const FQuat HeldTurn = Head * ExamineSpin;
+	const FVector HeldAt = Eye + Head.RotateVector(FVector(Distance, 2.5f, 0.5f)) - HeldTurn.RotateVector(ExamineCentre * Scale);
+
+	// Taking: it drops down and away under the frame instead of going back.
+	FVector FromAt = ExamineFrom.GetLocation();
+	FQuat FromTurn = ExamineFrom.GetRotation();
+	if (bExamineReturning && bExamineTaking)
+	{
+		FromAt = Eye + Head.RotateVector(FVector(Distance * 0.6f, 6.f, -28.f));
+		FromTurn = HeldTurn;
+	}
+	const float Eased = FMath::InterpEaseInOut(0.f, 1.f, ExamineLift, 2.f);
+	Item->SetActorLocationAndRotation(FMath::Lerp(FromAt, HeldAt, Eased), FQuat::Slerp(FromTurn, HeldTurn, Eased));
+
+	FirstPersonCamera->PostProcessSettings.DepthOfFieldFocalDistance = Distance;
+	FirstPersonCamera->PostProcessBlendWeight = Eased;
+	ExamineLight->SetVisibility(true);
+	ExamineLight->SetIntensity(ExamineCandelas * Eased);
+	ExamineFill->SetVisibility(true);
+	ExamineFill->SetIntensity(ExamineFillCandelas * Eased);
+}
+
+FText ADetectiveCharacter::GetExaminePrompt() const
+{
+	const IExaminableInterface* Examinable = Cast<const IExaminableInterface>(ExamineItem.Get());
+	if (!Examinable || bExamineReturning)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(Examinable->IsTakeable()
+		? TEXT("[E] Take      [Mouse] Turn      [Wheel] Closer")
+		: TEXT("[E] Put back      [Mouse] Turn      [Wheel] Closer"));
 }

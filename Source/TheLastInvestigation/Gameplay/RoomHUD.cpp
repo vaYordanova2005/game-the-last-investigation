@@ -21,6 +21,10 @@ void ARoomHUD::BeginPlay()
 		{
 			if (const ADetectiveCharacter* Character = WeakCharacter.Get())
 			{
+				if (Character->IsExamining())
+				{
+					return Character->GetExaminePrompt();
+				}
 				if (const UInteractionComponent* Interaction = Character->FindComponentByClass<UInteractionComponent>())
 				{
 					return Interaction->GetCurrentPromptText();

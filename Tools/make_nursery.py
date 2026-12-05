@@ -173,17 +173,14 @@ def nightstand():
     cbox(paint, 0.0, -16.2, 33.0, 40.0, 1.6, 48.0)
     cbox(paint, 0.0, 0.5, 10.0, 40.0, 33.0, 2.0)
     cbox(paint, 0.0, 0.5, 40.5, 40.0, 33.0, 2.0)
-    front = Part("Paint", bevel=0.5)
-    cbox(front, 0.0, 17.6, 48.6, 39.0, 1.8, 14.2)
+    # The drawer is its own model (nursery_nightstand_drawer): it opens in the game.
     legs = Part("Paint", bevel=0.3)
     for sx in (-1, 1):
         for sy in (-1, 1):
             tapered_leg(legs, sx * 20.5, sy * 15.5 + 0.5, 0.0, 10.0, 3.4, 2.4)
     inside = Part("Shadow")
     cbox(inside, 0.0, 0.5, 48.6, 39.6, 32.0, 15.0)
-    brass = Part("Brass")
-    knob(brass, 0.0, 18.4, 48.6, 1.3)
-    return [paint, top, front, legs, inside, brass]
+    return [paint, top, legs, inside]
 
 
 def wardrobe_door_shape(part, x0, x1, y_front, z0, z1, panel):
@@ -266,7 +263,8 @@ def desk():
     cbox(paint, 34.0, 0.0, 2.0, 38.0, 50.0, 4.0)
     fronts = Part("Paint", bevel=0.6, segments=2)
     brass = Part("Brass")
-    for z0, z1 in ((4.6, 26.0), (26.8, 48.0), (48.8, 70.0)):
+    # The top drawer is its own model (nursery_desk_drawer): it opens in the game.
+    for z0, z1 in ((4.6, 26.0), (26.8, 48.0)):
         cbox(fronts, 34.0, 26.2, (z0 + z1) * 0.5, 35.0, 1.8, z1 - z0)
         knob(brass, 34.0, 27.0, (z0 + z1) * 0.5 + 2.0, 1.3)
     legs = Part("Paint", bevel=0.3)
@@ -742,13 +740,46 @@ def dresser():
             cbox(fronts, 0.0, 22.6, zc, 85.0, 1.8, z1 - z0)
             for x in (-24.0, 24.0):
                 knob(brass, x, 23.4, zc + 1.0, 1.4)
-        else:
+        elif i == 2:
             for sx in (-1, 1):
                 cbox(fronts, sx * 21.4, 22.6, zc, 42.0, 1.8, z1 - z0)
                 knob(brass, sx * 21.4, 23.4, zc, 1.2)
+        # The top row (i == 3) is two nursery_dresser_drawer models: they open in the game.
     shadow = Part("Shadow")
     cbox(shadow, 0.0, 0.0, 47.0, 85.6, 42.0, 82.0)
     return [paint, top, fronts, brass, shadow]
+
+
+def small_drawer(width, height, depth, knob_r, knob_dz=0.0):
+    """A drawer, alone, for a painted case: its front (the face 1.8 out from the origin), a box behind
+    it running back along -Y, a brass knob. Origin at the middle of the front's back at its bottom;
+    it slides out along +Y."""
+    front = Part("Paint", bevel=0.6, segments=2)
+    cbox(front, 0.0, 0.9, height * 0.5, width, 1.8, height)
+    box_ = Part("Paint", bevel=0.2)
+    bw, t = width * 0.5 - 2.4, 1.0
+    z0, z1 = 1.0, height - 2.5
+    cbox(box_, 0.0, -depth * 0.5, z0 + 0.4, bw * 2.0, depth, 0.8)
+    for sx in (-1, 1):
+        cbox(box_, sx * (bw - t * 0.5), -depth * 0.5, (z0 + z1) * 0.5, t, depth, z1 - z0)
+    cbox(box_, 0.0, -depth + t * 0.5, (z0 + z1) * 0.5, bw * 2.0, t, z1 - z0)
+    inside = Part("Shadow")
+    cbox(inside, 0.0, -depth * 0.5, z0 + 0.85, bw * 2.0 - 2.0, depth - 2.0, 0.1)
+    brass = Part("Brass")
+    knob(brass, 0.0, 1.7, height * 0.5 + knob_dz, knob_r)
+    return [front, box_, inside, brass]
+
+
+def nightstand_drawer():
+    return small_drawer(39.0, 14.2, 28.0, 1.3)
+
+
+def desk_drawer():
+    return small_drawer(35.0, 21.2, 40.0, 1.3, 2.0)
+
+
+def dresser_drawer():
+    return small_drawer(42.0, 16.4, 34.0, 1.2)
 
 
 def tvstand():
@@ -1033,7 +1064,8 @@ MODELS = [
     ("girl_musicbox", musicbox), ("girl_sneaker", sneaker), ("girl_desklamp", desklamp),
     ("girl_pencilcase", pencilcase), ("girl_hairbrush", hairbrush), ("girl_hairbow", hairbow),
     ("girl_pajamas", pajamas), ("girl_pillow", pillow),
-    ("nursery_dresser", dresser), ("nursery_tvstand", tvstand), ("girl_tv", television), ("girl_laptop", laptop),
+    ("nursery_dresser", dresser), ("nursery_nightstand_drawer", nightstand_drawer),
+    ("nursery_desk_drawer", desk_drawer), ("nursery_dresser_drawer", dresser_drawer), ("nursery_tvstand", tvstand), ("girl_tv", television), ("girl_laptop", laptop),
     ("girl_mirror", mirror), ("nursery_coatrack", coatrack), ("girl_dress", dress), ("girl_cardigan", cardigan),
     ("girl_jacket", jacket), ("girl_scarf", scarf),
 ]

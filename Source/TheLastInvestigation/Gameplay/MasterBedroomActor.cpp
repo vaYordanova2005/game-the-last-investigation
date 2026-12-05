@@ -2,6 +2,8 @@
 #include "RoomBuildLibrary.h"
 #include "StormWindowActor.h"
 #include "ClueActor.h"
+#include "KeyPickupActor.h"
+#include "OpenableActor.h"
 #include "DustMotesComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/SceneComponent.h"
@@ -27,6 +29,11 @@ namespace
 		const TCHAR* WardrobeOpen = TEXT("bedroom_wardrobe_open");
 		const TCHAR* WardrobeDoor = TEXT("bedroom_wardrobe_door");
 		const TCHAR* Dresser = TEXT("bedroom_dresser");
+		const TCHAR* NightstandDrawer = TEXT("bedroom_nightstand_drawer");
+		const TCHAR* DresserDrawer = TEXT("bedroom_dresser_drawer");
+		const TCHAR* DresserDrawerLow = TEXT("bedroom_dresser_drawer_low");
+		const TCHAR* PrintFamily = TEXT("bedroom_print_family");
+		const TCHAR* PrintWedding = TEXT("bedroom_print_wedding");
 		const TCHAR* Media = TEXT("bedroom_media");
 		const TCHAR* Television = TEXT("bedroom_tv");
 		const TCHAR* Armchair = TEXT("bedroom_armchair");
@@ -996,7 +1003,16 @@ void AMasterBedroomActor::BuildBed(FRoomBuilder& Build)
 	{
 		const FVector Stand = NightstandSeat(Side);
 		Place(Build, BedroomProps::Nightstand, Stand, FRotator::ZeroRotator,
-			{ { TEXT("Paint"), MatPaint }, { TEXT("Shadow"), F(TEXT("Shadow")) }, { TEXT("Oak"), MatOak }, { TEXT("Metal"), F(TEXT("Metal")) } });
+			{ { TEXT("Paint"), MatPaint }, { TEXT("Inside"), MatInside }, { TEXT("Oak"), MatOak } });
+		// Its two drawers open (make_bedroom.py: the case's openings, the drawer alone).
+		for (const float RowZ : { 18.5f, 37.5f })
+		{
+			AOpenableActor* Drawer = SpawnDrawer(BedroomProps::NightstandDrawer, Stand + FVector(0.f, 20.f, RowZ), 48.f, 18.f, 26.f);
+			if (RowZ > 30.f)
+			{
+				(Side < 0 ? HisTopDrawer : HerTopDrawer) = Drawer;
+			}
+		}
 		Blocker(Build, Stand + FVector(0.f, 0.f, 29.f), FVector(52.f, 40.f, 58.f), 0.f);
 		Dust(Build, Stand + FVector(0.f, 0.f, NightstandTop), FVector2D(52.f, 40.f), 0.f, 0.38f);
 	}
@@ -1023,12 +1039,36 @@ void AMasterBedroomActor::BuildWardrobes(FRoomBuilder& Build)
 {
 	// Four built-in modules along the west wall, floor to a bulkhead under the ceiling, their doors
 	// facing the room. One has its right-hand door standing open on what is hanging inside.
+	// Every right-hand door opens on E (an AOpenableActor on its hinge); the left-hand leaves are
+	// part of the carcass. One stands open on what is hanging inside, as it was left.
 	const FRotator Turn(0.f, FacingYaw(EWall::West), 0.f);
 	for (int32 Module = 0; Module < 4; ++Module)
 	{
-		const bool bOpen = Module == OpenWardrobe;
-		Place(Build, bOpen ? BedroomProps::WardrobeOpen : BedroomProps::Wardrobe, WardrobeSeat(Module), Turn,
+		Place(Build, BedroomProps::WardrobeOpen, WardrobeSeat(Module), Turn,
 			{ { TEXT("Paint"), MatPaint }, { TEXT("Inside"), MatInside }, { TEXT("Shadow"), F(TEXT("Shadow")) }, { TEXT("Metal"), F(TEXT("Metal")) } });
+
+		// The hinge at the module's right edge at the back of the leaf (make_bedroom.py:
+		// wardrobe_door), opened by a negative yaw; at -90 the leaf stands square to the run, clear
+		// of the next module's face.
+		const FVector Hinge = WardrobeSeat(Module) + Turn.RotateVector(FVector(WardrobeModule * 0.5f - 0.2f, WardrobeDepth * 0.5f - 2.2f, 0.f));
+		const float LeafWidth = WardrobeModule * 0.5f - 0.4f;
+		AOpenableActor::FSetup Door;
+		Door.Motion = EOpenMotion::Swing;
+		Door.OpenAmount = -90.f;
+		Door.Duration = 0.9f;
+		Door.StartOpen = Module == OpenWardrobe ? 64.f / 90.f : 0.f;
+		Door.HitCentre = FVector(-LeafWidth * 0.5f, 1.1f, WardrobeHeight * 0.5f + 5.f);
+		Door.HitExtent = FVector(LeafWidth * 0.5f, 2.f, WardrobeHeight * 0.5f - 6.f);
+		Door.bBlocksPawn = true;
+		if (AOpenableActor* Leaf = SpawnOpenable(Hinge, Turn, Door))
+		{
+			FRoomBuilder L(Leaf, Leaf->GetLeaf());
+			if (UStaticMeshComponent* Mesh = L.Prop(BedroomProps::WardrobeDoor, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false))
+			{
+				Dress(Mesh, { { TEXT("Paint"), MatPaint }, { TEXT("Metal"), F(TEXT("Metal")) } });
+				BedroomNoDecals(Mesh);
+			}
+		}
 	}
 	const float RunMidY = (WardrobeStartY() + SouthY()) * 0.5f;
 	const float RunLength = SouthY() - WardrobeStartY();
@@ -1036,24 +1076,19 @@ void AMasterBedroomActor::BuildWardrobes(FRoomBuilder& Build)
 		FVector(WardrobeDepth, RunLength, Setup.Height - WardrobeHeight), MatPaintBox, false);
 	Blocker(Build, FVector(WestX() + WardrobeDepth * 0.5f, RunMidY, WardrobeHeight * 0.5f), FVector(WardrobeDepth + 4.f, RunLength, WardrobeHeight), 0.f);
 
+	// The other modules are not empty behind their doors: boxes on the low shelf, linen on the top one.
+	for (const int32 Module : { 0, 1, 3 })
+	{
+		USceneComponent* Shelves = BedroomPivot(this, RoomRoot, WardrobeSeat(Module), Turn, TEXT("WardrobeShelves"));
+		FRoomBuilder S(this, Shelves);
+		S.Box(FVector(-14.f + Module * 3.f, 2.f, 36.f + 6.f), FRotator(0.f, 4.f - Module * 3.f, 0.f), FVector(30.f, 18.f, 12.f), F(Module == 1 ? TEXT("Black") : TEXT("CoverC")), false);
+		Place(S, BedroomProps::FoldedClothes, FVector(4.f - Module * 2.f, -6.f, 226.f), FRotator(0.f, 90.f + Module * 3.f, 0.f),
+			{ { TEXT("Cloth1"), MatKnit }, { TEXT("Cloth2"), MatShirt }, { TEXT("Cloth3"), MatThrow } });
+	}
+
 	// The open module, worked in its own frame: X along the run (+X is world -Y), the front at +Y.
 	USceneComponent* Inside = BedroomPivot(this, RoomRoot, WardrobeSeat(OpenWardrobe), Turn, TEXT("WardrobeOpen"));
 	FRoomBuilder W(this, Inside);
-	// The right-hand door, on its hinge at the module's right edge at the back of the leaf, opened
-	// by a negative yaw (make_bedroom.py: wardrobe_door).
-	const float OpenYaw = -64.f;
-	if (UStaticMeshComponent* Door = W.Prop(BedroomProps::WardrobeDoor, FVector(WardrobeModule * 0.5f - 0.2f, WardrobeDepth * 0.5f - 2.2f, 0.f),
-		FRotator(0.f, OpenYaw, 0.f), 0.f, false))
-	{
-		Dress(Door, { { TEXT("Paint"), MatPaint }, { TEXT("Metal"), F(TEXT("Metal")) } });
-	}
-	// The open leaf stands out into the room: a blocker along it.
-	{
-		const FVector Hinge(WardrobeModule * 0.5f - 0.2f, WardrobeDepth * 0.5f, 0.f);
-		const FVector Leaf = FRotator(0.f, OpenYaw, 0.f).RotateVector(FVector(-WardrobeModule * 0.5f, 0.f, 0.f));
-		const FVector Centre = Inside->GetRelativeTransform().TransformPosition(Hinge + Leaf * 0.5f) + FVector(0.f, 0.f, WardrobeHeight * 0.5f);
-		Blocker(Build, Centre, FVector(WardrobeModule * 0.5f, 4.f, WardrobeHeight), Turn.Yaw + OpenYaw);
-	}
 
 	// What hangs behind it: two of his shirts and one of her dresses, fanned on the rail as clothes
 	// settle, so the doorway shows their shape rather than their edges (the nursery's wardrobe).
@@ -1077,7 +1112,24 @@ void AMasterBedroomActor::BuildDresser(FRoomBuilder& Build)
 {
 	const FVector Seat = DresserSeat();
 	Place(Build, BedroomProps::Dresser, Seat, FRotator::ZeroRotator,
-		{ { TEXT("Paint"), MatPaint }, { TEXT("Shadow"), F(TEXT("Shadow")) }, { TEXT("Metal"), F(TEXT("Metal")) } });
+		{ { TEXT("Paint"), MatPaint }, { TEXT("Inside"), MatInside }, { TEXT("Shadow"), F(TEXT("Shadow")) } });
+	// Six drawers in two columns (make_bedroom.py: dresser). The top right-hand one, as he faces
+	// it, is locked; its key is in his nightstand (BuildClues).
+	DresserLockedDrawer = nullptr;
+	for (const float ColumnX : { -40.f, 40.f })
+	{
+		struct FRow { float Z0; float Height; const TCHAR* Model; };
+		for (const FRow& Row : { FRow{ 10.f, 22.f, BedroomProps::DresserDrawerLow }, FRow{ 33.f, 24.f, BedroomProps::DresserDrawer }, FRow{ 58.f, 24.f, BedroomProps::DresserDrawer } })
+		{
+			const bool bLocked = ColumnX > 0.f && Row.Z0 > 50.f;
+			AOpenableActor* Drawer = SpawnDrawer(Row.Model, Seat + FVector(ColumnX, 22.f, Row.Z0), 77.f, Row.Height, 30.f,
+				bLocked ? FName(TEXT("DresserKey")) : NAME_None);
+			if (bLocked)
+			{
+				DresserLockedDrawer = Drawer;
+			}
+		}
+	}
 	Blocker(Build, Seat + FVector(0.f, 0.f, DresserTop * 0.5f), FVector(160.f, 48.f, DresserTop), 0.f);
 
 	// On it, her things: a vase with nothing in it, the tray with her perfume, the jewellery box, his
@@ -1530,6 +1582,65 @@ AClueActor* AMasterBedroomActor::SpawnClue(const FVector& LocalLocation, const F
 	return Clue;
 }
 
+AOpenableActor* AMasterBedroomActor::SpawnOpenable(const FVector& LocalLocation, const FRotator& Rotation, const AOpenableActor::FSetup& Args)
+{
+	const FTransform At(GetActorRotation() + Rotation, GetActorTransform().TransformPosition(LocalLocation));
+	AOpenableActor* Openable = GetWorld()->SpawnActorDeferred<AOpenableActor>(AOpenableActor::StaticClass(), At, this, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Openable)
+	{
+		return nullptr;
+	}
+	Openable->Configure(Args);
+	Openable->FinishSpawning(At);
+	Openables.Add(Openable);
+	return Openable;
+}
+
+AOpenableActor* AMasterBedroomActor::SpawnDrawer(const TCHAR* Model, const FVector& FrontAt, float Width, float Height, float Slide, FName RequiredKey)
+{
+	// The drawer model's origin is the middle of its front's back edge at the bottom of the opening,
+	// the front's face 1.8 out from it (make_bedroom.py: drawer). The hit volume is the front only,
+	// so what lies in an open drawer is found past it.
+	AOpenableActor::FSetup Args;
+	Args.Motion = EOpenMotion::Slide;
+	Args.OpenAmount = Slide;
+	Args.RequiredKey = RequiredKey;
+	Args.HitCentre = FVector(0.f, 0.75f, Height * 0.5f);
+	Args.HitExtent = FVector(Width * 0.5f - 0.4f, 1.3f, Height * 0.5f - 0.4f);
+	AOpenableActor* Drawer = SpawnOpenable(FrontAt, FRotator::ZeroRotator, Args);
+	if (Drawer)
+	{
+		FRoomBuilder D(Drawer, Drawer->GetLeaf());
+		if (UStaticMeshComponent* Mesh = D.Prop(Model, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false))
+		{
+			Dress(Mesh, { { TEXT("Paint"), MatPaint }, { TEXT("Inside"), MatInside }, { TEXT("Metal"), F(TEXT("Metal")) } });
+			// The top's dust is a decal reaching nine centimetres down; a drawer slides through it.
+			BedroomNoDecals(Mesh);
+		}
+	}
+	return Drawer;
+}
+
+AClueActor* AMasterBedroomActor::SpawnClueOn(AOpenableActor* Openable, const FVector& LeafLocation, const FRotator& LeafRotation)
+{
+	if (!Openable)
+	{
+		return nullptr;
+	}
+	const FTransform At = FTransform(LeafRotation, LeafLocation) * Openable->GetLeaf()->GetComponentTransform();
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AClueActor* Clue = GetWorld()->SpawnActor<AClueActor>(AClueActor::StaticClass(), At, SpawnParams);
+	if (Clue)
+	{
+		Clue->AttachToComponent(Openable->GetLeaf(), FAttachmentTransformRules::KeepWorldTransform);
+		Clues.Add(Clue);
+	}
+	return Clue;
+}
+
 void AMasterBedroomActor::BuildClues()
 {
 	// Set dressing only, as everywhere in the house until the game is built end to end: no text, no
@@ -1542,6 +1653,7 @@ void AMasterBedroomActor::BuildClues()
 		FRoomBuilder B(Clue, Clue->GetRootScene());
 		Dress(B.Prop(BedroomProps::Phone, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false),
 			{ { TEXT("Metal"), F(TEXT("Black")) }, { TEXT("Screen"), F(TEXT("Screen")) } });
+		Clue->MakeExaminable(false);
 	}
 	if (AClueActor* Clue = SpawnClue(Stand + FVector(9.f, 6.f, 0.f), FRotator(0.f, -14.f, 0.f)))
 	{
@@ -1551,12 +1663,48 @@ void AMasterBedroomActor::BuildClues()
 		// Her reading glasses folded on top of it.
 		Dress(B.Prop(BedroomProps::Glasses, FVector(1.f, -1.f, 3.3f), FRotator(0.f, 30.f, 0.f), 0.f, false),
 			{ { TEXT("Black"), F(TEXT("Black")) }, { TEXT("Glass"), MatGlass } });
+		Clue->MakeExaminable(false);
 	}
 	if (AClueActor* Clue = SpawnClue(Stand + FVector(-6.f, -12.f, 0.f), FRotator(0.f, -16.f, 0.f)))
 	{
 		FRoomBuilder B(Clue, Clue->GetRootScene());
 		Dress(B.Prop(BedroomProps::FrameWedding, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false),
 			{ { TEXT("Metal"), F(TEXT("Metal")) }, { TEXT("Glass"), MatGlass }, { TEXT("Pictures"), MatPictures }, { TEXT("Black"), F(TEXT("Black")) } });
+		Clue->MakeExaminable(false);
+	}
+
+	// In the drawers (the pilot of examining, 12-03). Her top drawer: a loose print of the three of
+	// them on the beach, to be kept. His: the small key to the dresser's locked drawer. The locked
+	// drawer: their wedding photograph, out of its frame.
+	auto Print = [this](AOpenableActor* Drawer, const TCHAR* Model, const FVector& At, float Yaw)
+	{
+		if (AClueActor* Clue = SpawnClueOn(Drawer, At, FRotator(0.f, Yaw, 0.f)))
+		{
+			FRoomBuilder B(Clue, Clue->GetRootScene());
+			if (UStaticMeshComponent* Card = B.Prop(Model, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false))
+			{
+				Dress(Card, { { TEXT("Pictures"), MatPictures } });
+				BedroomNoDecals(Card);
+			}
+			Clue->MakeExaminable(true);
+		}
+	};
+	// The drawer's floor is 2.4 over its origin (make_bedroom.py: drawer).
+	Print(HerTopDrawer, BedroomProps::PrintFamily, FVector(4.f, -17.f, 2.45f), 9.f);
+	Print(DresserLockedDrawer, BedroomProps::PrintWedding, FVector(-10.f, -18.f, 2.45f), -6.f);
+	if (HisTopDrawer)
+	{
+		const FTransform At = FTransform(FRotator(0.f, 38.f, 0.f), FVector(-9.f, -15.f, 2.45f)) * HisTopDrawer->GetLeaf()->GetComponentTransform();
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.Owner = this;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AKeyPickupActor* SmallKey = GetWorld()->SpawnActor<AKeyPickupActor>(AKeyPickupActor::StaticClass(), At, SpawnParams))
+		{
+			SmallKey->KeyId = TEXT("DresserKey");
+			SmallKey->SetActorScale3D(FVector(0.7f));
+			SmallKey->AttachToComponent(HisTopDrawer->GetLeaf(), FAttachmentTransformRules::KeepWorldTransform);
+			Keys.Add(SmallKey);
+		}
 	}
 
 	// The suitcase, in front of the wardrobes, its lid back.

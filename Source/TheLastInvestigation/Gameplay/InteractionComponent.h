@@ -24,7 +24,11 @@ public:
 	FText GetCurrentPromptText() const;
 
 	UPROPERTY(EditAnywhere, Category = "Interaction")
-	float TraceDistance = 220.f;
+	float TraceDistance = 320.f;
+
+	/** Radius (cm) of the fallback sweep when the exact line misses everything usable. */
+	UPROPERTY(EditAnywhere, Category = "Interaction")
+	float AimForgiveness = 9.f;
 
 private:
 	TWeakObjectPtr<AActor> FocusedActor;

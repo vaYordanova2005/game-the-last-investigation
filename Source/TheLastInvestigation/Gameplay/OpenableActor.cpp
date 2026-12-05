@@ -1,0 +1,160 @@
+#include "OpenableActor.h"
+#include "DetectiveCharacter.h"
+#include "Components/BoxComponent.h"
+#include "Components/SceneComponent.h"
+#include "Misc/CommandLine.h"
+#include "Engine/World.h"
+
+AOpenableActor::AOpenableActor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+
+	Hinge = CreateDefaultSubobject<USceneComponent>(TEXT("Hinge"));
+	SetRootComponent(Hinge);
+	Hinge->SetMobility(EComponentMobility::Movable);
+
+	// The leaf is a child of the hinge, never the root: the root's relative rotation is its world
+	// rotation (the 09-20 door bug).
+	Leaf = CreateDefaultSubobject<USceneComponent>(TEXT("Leaf"));
+	Leaf->SetupAttachment(Hinge);
+	Leaf->SetMobility(EComponentMobility::Movable);
+
+	HitVolume = CreateDefaultSubobject<UBoxComponent>(TEXT("HitVolume"));
+	HitVolume->SetupAttachment(Leaf);
+	HitVolume->SetMobility(EComponentMobility::Movable);
+	HitVolume->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	HitVolume->SetCollisionResponseToAllChannels(ECR_Ignore);
+	HitVolume->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	HitVolume->SetHiddenInGame(true);
+}
+
+void AOpenableActor::Configure(const FSetup& InSetup)
+{
+	Setup = InSetup;
+	// Dev flag shared with the doors: everything starts open and unlocked, to look inside in a still.
+	if (FParse::Param(FCommandLine::Get(), TEXT("OpenDoors")))
+	{
+		Setup.StartOpen = 1.f;
+		Setup.RequiredKey = NAME_None;
+	}
+	bLocked = Setup.RequiredKey != NAME_None;
+	Alpha = FMath::Clamp(Setup.StartOpen, 0.f, 1.f);
+	bOpen = Alpha > 0.f;
+
+	HitVolume->SetRelativeLocation(Setup.HitCentre);
+	HitVolume->SetBoxExtent(Setup.HitExtent);
+	if (Setup.bBlocksPawn)
+	{
+		HitVolume->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		HitVolume->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	}
+	ApplyAlpha();
+}
+
+void AOpenableActor::ApplyAlpha()
+{
+	// Ease in and out: a drawer starts against its runners' friction and a door is stopped by hand.
+	const float Eased = FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f);
+	FVector Offset = FVector::ZeroVector;
+	FRotator Turn = FRotator::ZeroRotator;
+	if (Setup.Motion == EOpenMotion::Slide)
+	{
+		Offset.Y = Setup.OpenAmount * Eased;
+	}
+	else
+	{
+		Turn.Yaw = Setup.OpenAmount * Eased;
+	}
+
+	// The rattle: a locked drawer gives a few millimetres and stops, a locked door a fraction of a degree.
+	if (Rattle > 0.f)
+	{
+		const float Shake = FMath::Sin(Rattle * 70.f) * FMath::Min(Rattle * 4.f, 1.f);
+		if (Setup.Motion == EOpenMotion::Slide)
+		{
+			Offset.Y += 0.25f * (Shake + 1.f);
+		}
+		else
+		{
+			Turn.Yaw += 0.35f * Shake * FMath::Sign(Setup.OpenAmount);
+		}
+	}
+	Leaf->SetRelativeLocationAndRotation(Offset, Turn);
+}
+
+void AOpenableActor::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	const float Target = bOpen ? 1.f : 0.f;
+	Alpha = FMath::FInterpConstantTo(Alpha, Target, DeltaTime, 1.f / FMath::Max(Setup.Duration, 0.05f));
+	Rattle = FMath::Max(Rattle - DeltaTime, 0.f);
+	ApplyAlpha();
+
+	if (FMath::IsNearlyEqual(Alpha, Target) && Rattle <= 0.f)
+	{
+		SetActorTickEnabled(false);
+	}
+}
+
+void AOpenableActor::Interact(AActor* Interactor)
+{
+	if (bLocked)
+	{
+		const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor);
+		if (!Detective || !Detective->HasKey(Setup.RequiredKey))
+		{
+			Rattle = 0.3f;
+			SetActorTickEnabled(true);
+			return;
+		}
+		bLocked = false;
+	}
+	bOpen = !bOpen;
+	SetActorTickEnabled(true);
+}
+
+FText AOpenableActor::GetInteractPrompt(const AActor* Interactor) const
+{
+	// No words beyond what the key does (the 09-30 decision): a locked drawer says "Open" like any
+	// other and rattles against its lock when tried.
+	if (bLocked)
+	{
+		const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor);
+		if (Detective && Detective->HasKey(Setup.RequiredKey))
+		{
+			return FText::FromString(TEXT("[E] Unlock"));
+		}
+	}
+	return FText::FromString(bOpen ? TEXT("[E] Close") : TEXT("[E] Open"));
+}
+
+AOpenableActor* AOpenableActor::SpawnAt(AActor* Owner, const FTransform& World, const FSetup& Args)
+{
+	UWorld* W = Owner ? Owner->GetWorld() : nullptr;
+	if (!W)
+	{
+		return nullptr;
+	}
+	AOpenableActor* Openable = W->SpawnActorDeferred<AOpenableActor>(AOpenableActor::StaticClass(), World, Owner, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Openable)
+	{
+		return nullptr;
+	}
+	Openable->Configure(Args);
+	Openable->FinishSpawning(World);
+	return Openable;
+}
+
+AOpenableActor::FSetup AOpenableActor::DrawerSetup(float Slide, float Width, float Height, float FrontY, float FrontZ0, float StartOpen)
+{
+	FSetup Args;
+	Args.Motion = EOpenMotion::Slide;
+	Args.OpenAmount = Slide;
+	Args.StartOpen = StartOpen;
+	Args.HitCentre = FVector(0.f, FrontY - 1.f, FrontZ0 + Height * 0.5f);
+	Args.HitExtent = FVector(Width * 0.5f - 0.4f, 1.3f, Height * 0.5f - 0.4f);
+	return Args;
+}

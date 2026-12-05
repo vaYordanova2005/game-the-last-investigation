@@ -1,4 +1,5 @@
 #include "NurseryActor.h"
+#include "OpenableActor.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
 #include "StormWindowActor.h"
@@ -959,11 +960,28 @@ void ANurseryActor::BuildBed(FRoomBuilder& Build)
 		FLinearColor(0.42f, 0.40f, 0.36f), 0.32f, 1.35f);
 }
 
+AOpenableActor* ANurseryActor::SpawnDrawer(const TCHAR* Model, const FVector& Seat, const FRotator& Turn, const FVector& FrontInCase,
+	float Width, float Height, float Slide)
+{
+	// make_nursery.py small_drawer(): origin at the middle of the front's back at its bottom, the
+	// face 1.8 out along +Y. FrontInCase is that point in the case's own frame.
+	const FTransform Shut = FTransform(FrontInCase) * FTransform(Turn, Seat) * RoomRoot->GetComponentTransform();
+	AOpenableActor* Drawer = AOpenableActor::SpawnAt(this, Shut, AOpenableActor::DrawerSetup(Slide, Width, Height, 1.8f, 0.f));
+	if (Drawer)
+	{
+		FRoomBuilder L(Drawer, Drawer->GetLeaf());
+		Dress(L.Prop(Model, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false),
+			{ { TEXT("Paint"), MatPink }, { TEXT("Brass"), MatBrass }, { TEXT("Shadow"), MatShadow } });
+	}
+	return Drawer;
+}
+
 void ANurseryActor::BuildNightstand(FRoomBuilder& Build)
 {
 	const FVector Seat = NightstandSeat();
 	const FRotator Turn(0.f, FacingYaw(EWall::South), 0.f);
 	Dress(Build.Prop(RoomProps::NurseryNightstand, Seat, Turn, 0.f, false), { { TEXT("Paint"), MatPink }, { TEXT("Brass"), MatBrass }, { TEXT("Shadow"), MatShadow } });
+	SpawnDrawer(TEXT("nursery_nightstand_drawer"), Seat, Turn, FVector(0.f, 16.7f, 41.5f), 39.f, 14.2f, 22.f);
 	NurseryPawnOnly(Build.Box(Seat + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, FVector(46.f, 38.f, 60.f), MatVoid));
 	Footprints.Add(FBox2D(FVector2D(Seat.X - 24.f, Seat.Y - 20.f), FVector2D(Seat.X + 24.f, Seat.Y + 20.f)));
 	const float Top = 60.f;
@@ -1056,6 +1074,7 @@ void ANurseryActor::BuildDesk(FRoomBuilder& Build)
 	const FVector Seat = DeskSeat();
 	const FRotator Turn(0.f, FacingYaw(EWall::East), 0.f);
 	Dress(Build.Prop(RoomProps::NurseryDesk, Seat, Turn, 0.f, false), { { TEXT("Paint"), MatPink }, { TEXT("Brass"), MatBrass }, { TEXT("Shadow"), MatShadow } });
+	SpawnDrawer(TEXT("nursery_desk_drawer"), Seat, Turn, FVector(34.f, 25.3f, 48.8f), 35.f, 21.2f, 30.f);
 	NurseryPawnOnly(Build.Box(Seat + FVector(0.f, 0.f, 40.f), Turn, FVector(112.f, 56.f, 80.f), MatVoid));
 	Footprints.Add(FBox2D(FVector2D(Seat.X - 28.f, Seat.Y - 56.f), FVector2D(Seat.X + 28.f, Seat.Y + 56.f)));
 
@@ -1481,6 +1500,10 @@ void ANurseryActor::BuildDresser(FRoomBuilder& Build)
 	const FVector Seat = DresserSeat();
 	const FRotator Turn(0.f, FacingYaw(EWall::South), 0.f);
 	Dress(Build.Prop(RoomProps::NurseryDresser, Seat, Turn, 0.f, false), { { TEXT("Paint"), MatPink }, { TEXT("Brass"), MatBrass }, { TEXT("Shadow"), MatShadow } });
+	for (const float Side : { -1.f, 1.f })
+	{
+		SpawnDrawer(TEXT("nursery_dresser_drawer"), Seat, Turn, FVector(Side * 21.4f, 21.7f, 72.2f), 42.f, 16.4f, 26.f);
+	}
 	NurseryPawnOnly(Build.Box(Seat + FVector(0.f, 0.f, 46.f), Turn, FVector(94.f, 47.f, 92.f), MatVoid));
 	Footprints.Add(FBox2D(FVector2D(Seat.X - 48.f, Seat.Y - 26.f), FVector2D(Seat.X + 48.f, Seat.Y + 26.f)));
 

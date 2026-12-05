@@ -1,4 +1,5 @@
 #include "StudyActor.h"
+#include "OpenableActor.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
 #include "StormWindowActor.h"
@@ -18,6 +19,7 @@ namespace
 	{
 		const TCHAR* DoorCase = TEXT("study_door_case");
 		const TCHAR* Desk = TEXT("study_desk");
+		const TCHAR* DeskDrawer = TEXT("study_desk_drawer");
 		const TCHAR* Tumbler = TEXT("study_tumbler");
 		const TCHAR* TumblerEmpty = TEXT("study_tumbler_empty");
 		const TCHAR* Phone = TEXT("study_phone");
@@ -980,6 +982,20 @@ void AStudyActor::BuildDesk(FRoomBuilder& Build)
 	const FVector Desk = DeskSeat();
 	KeepFloorDustOff(PlaceStudy(Build, StudyProps::Desk, Desk, FRotator::ZeroRotator));
 	Blocker(Build, Desk + FVector(0.f, 0.f, DeskTop * 0.5f), FVector(DeskW, DeskD, DeskTop));
+
+	// The top drawer of each pedestal opens on E (study_desk_drawer, built facing +Y, turned to the
+	// sitter). make_study.py desk(): pedestals 62 wide centred 82 off the middle, the top drawer's
+	// front from 56.3 to 70.7, its back at -D/2 + 2.2.
+	for (const float Side : { -1.f, 1.f })
+	{
+		const FTransform Shut = FTransform(FRotator(0.f, 180.f, 0.f), Desk + FVector(Side * 82.f, -DeskD * 0.5f + 2.2f, 56.3f))
+			* RoomRoot->GetComponentTransform();
+		if (AOpenableActor* Drawer = AOpenableActor::SpawnAt(this, Shut, AOpenableActor::DrawerSetup(30.f, 56.f, 14.4f, 1.6f, 0.f)))
+		{
+			FRoomBuilder L(Drawer, Drawer->GetLeaf());
+			PlaceStudy(L, StudyProps::DeskDrawer, FVector::ZeroVector, FRotator::ZeroRotator);
+		}
+	}
 
 	// His chair behind it, pushed back and turned, as when somebody gets up and goes: the library's tall
 	// buttoned tub in the burgundy leather, its mahogany in the black lacquer.
