@@ -317,6 +317,10 @@ def desk():
         for height in (16.0, 18.0, 24.0):
             z0 = z - height
             cbox(shadow, (x0 + x1) / 2, -D / 2 + 1.6, (z0 + z) / 2, x1 - x0 - 5.0, 0.6, height - 1.0)
+            if height == 16.0:
+                # The top drawer of each pedestal is study_desk_drawer: it opens in the game.
+                z = z0
+                continue
             box(lacquer, x0 + 3.0, x1 - 3.0, -D / 2 + 0.6, -D / 2 + 2.2, z0 + 0.8, z - 0.8)
             bead_rect(gilt, x0 + 5.0, x1 - 5.0, z0 + 2.6, z - 2.6, -D / 2 + 0.5, radius=0.25)
             # A gilt bail pull on two roses.
@@ -345,6 +349,28 @@ def desk():
     box(lacquer, -kx + 4.0, kx - 4.0, -D / 2 + 1.0, -D / 2 + 2.4, body_z1 - 10.0, body_z1 - 1.0)
     cbox(shadow, 0.0, -D / 2 + 0.9, body_z1 - 5.5, 3.0, 0.3, 1.6)
     return [lacquer, top, leather, gilt, shadow]
+
+
+def desk_drawer():
+    """The top drawer of a pedestal of his desk, alone: the lacquer front with its gilt bead and bail
+    pull, a lacquer tray behind. Built facing +Y (the game turns it to the sitter): origin at the
+    middle of the front's back at its bottom, the face 1.6 out, the tray back along -Y."""
+    lacquer = Part("Lacquer", bevel=0.4)
+    gilt = Part("Gilt")
+    shadow = Part("Shadow")
+    hw, h, d = 28.0, 14.4, 50.0
+    box(lacquer, -hw, hw, 0.0, 1.6, 0.0, h)
+    bead_rect(gilt, -hw + 2.0, hw - 2.0, 1.8, h - 1.8, 1.7, radius=0.25)
+    for rx in (-5.5, 5.5):
+        ellipsoid(gilt, (rx, 1.9, 8.2), (1.4, 0.5, 1.4), rings=6, sides=12)
+    tube(gilt, [(-5.5, 2.0, 8.2), (-4.5, 3.2, 5.2), (4.5, 3.2, 5.2), (5.5, 2.0, 8.2)], 0.45, sides=8)
+    bw = hw - 2.5
+    box(lacquer, -bw, bw, -d, 0.0, 0.6, 1.4)
+    for sx in (-1, 1):
+        box(lacquer, sx * bw - (1.0 if sx > 0 else 0.0), sx * bw + (0.0 if sx > 0 else 1.0), -d, 0.0, 0.6, h - 2.5)
+    box(lacquer, -bw, bw, -d, -d + 1.0, 0.6, h - 2.5)
+    box(shadow, -bw + 1.0, bw - 1.0, -d + 1.0, -0.2, 1.4, 1.5)
+    return [lacquer, gilt, shadow]
 
 
 def tumbler(part_glass=None, part_liquor=None, x=0.0, y=0.0, level=2.6, matrix=None):
@@ -1015,6 +1041,7 @@ MODELS = [
     ("study_door", door),
     ("study_door_case", door_case),
     ("study_desk", desk),
+    ("study_desk_drawer", desk_drawer),
     ("study_tumbler", tumbler_model),
     ("study_tumbler_empty", tumbler_empty),
     ("study_phone", phone),

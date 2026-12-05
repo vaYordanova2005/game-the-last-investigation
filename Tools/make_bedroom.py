@@ -234,7 +234,7 @@ def cover(part, x0, x1, y0, y1, top, side_fall, foot_fall, thick, seed, head_fal
     solid_grid(part, grid, thick)
 
 
-def picture_quad(part, corners, name, thickness=0.05):
+def picture_quad(part, corners, name, thickness=0.05, flip_s=False):
     """A print or a canvas face: a closed thin box whose front shows one rectangle of the atlas,
     corners (bl, br, tr, tl) of the face as seen from the front. The back goes the way (right x up)
     points, which in the game's left-handed frame is away from whoever reads it (the 10-22 note)."""
@@ -247,7 +247,7 @@ def picture_quad(part, corners, name, thickness=0.05):
     back = [bm.verts.new(v + n) for v in (bl, br, tr, tl)]
     face = bm.faces.new(front)
     for loop, (s, t) in zip(face.loops, ((0, 1), (1, 1), (1, 0), (0, 0))):
-        loop[uv].uv = ((x + s * w) / ATLAS, 1.0 - (y + t * h) / ATLAS)
+        loop[uv].uv = ((x + ((1 - s) if flip_s else s) * w) / ATLAS, 1.0 - (y + t * h) / ATLAS)
     edge = ((x + 2) / ATLAS, 1.0 - (y + 2) / ATLAS)
     for f in ([back[3], back[2], back[1], back[0]], [front[0], back[0], back[1], front[1]], [front[1], back[1], back[2], front[2]],
               [front[2], back[2], back[3], front[3]], [front[3], back[3], back[0], front[0]]):
@@ -338,21 +338,76 @@ def bed():
 
 
 def nightstand():
-    """A white two-drawer nightstand on four oak legs, a long steel pull on each drawer. 52 x 40."""
+    """A white two-drawer nightstand on four oak legs: the case, its two drawer openings left open
+    for bedroom_nightstand_drawer (the drawers open in the game). 52 x 40."""
     paint = Part("Paint", bevel=0.6)
-    shadow = Part("Shadow")
+    inside = Part("Inside")
     oak = Part("Oak")
-    metal = Part("Metal")
     w, d = 52.0, 40.0
-    box(paint, -w * 0.5, w * 0.5, -d * 0.5, d * 0.5, 16, NIGHTSTAND_TOP)
+    face = d * 0.5
     for sx in (-1, 1):
         for sy in (-1, 1):
             tapered_round_leg(oak, sx * (w * 0.5 - 5), sy * (d * 0.5 - 5), 0, 16.5, 1.5, 0.9, (sx * 1.2, sy * 1.2))
-    face = d * 0.5
-    for z0, z1 in ((18.5, 36.5), (37.5, 55.5)):
-        drawer_front(paint, shadow, -w * 0.5 + 2, w * 0.5 - 2, z0, z1, face)
-        bar_handle(metal, -12, 12, z1 - 4.5, face + 1.8, proud=1.8, radius=0.45)
-    return [paint, shadow, oak, metal]
+    # Sides, top, bottom, the rail between the drawers, the back.
+    box(paint, -w * 0.5, -w * 0.5 + 2, -face, face, 16, NIGHTSTAND_TOP)
+    box(paint, w * 0.5 - 2, w * 0.5, -face, face, 16, NIGHTSTAND_TOP)
+    box(paint, -w * 0.5, w * 0.5, -face, face, NIGHTSTAND_TOP - 2.5, NIGHTSTAND_TOP)
+    box(paint, -w * 0.5, w * 0.5, -face, face, 16, 18.5)
+    box(paint, -w * 0.5, w * 0.5, -face, face, 36.5, 37.5)
+    box(inside, -w * 0.5 + 2, w * 0.5 - 2, -face, -face + 1.5, 18.5, NIGHTSTAND_TOP - 2.5)
+    return [paint, inside, oak]
+
+
+def drawer(width, height, depth, handle):
+    """A drawer, alone: the flush front, the box behind it, a steel bar pull. Origin at the middle of
+    the front's back edge at the bottom of the opening: the front's face is at Y 1.8, the box runs
+    back along -Y, it slides out along +Y."""
+    paint = Part("Paint", bevel=0.4)
+    inside = Part("Inside")
+    metal = Part("Metal")
+    gap = 0.35
+    hw = width * 0.5
+    box(paint, -hw + gap, hw - gap, -0.3, 1.8, gap, height - gap)
+    bw = hw - 1.6
+    t = 1.2
+    z0, z1 = 1.4, height - 3.0
+    box(inside, -bw, bw, -depth, -0.3, z0, z0 + 1.0)
+    box(inside, -bw, -bw + t, -depth, -0.3, z0, z1)
+    box(inside, bw - t, bw, -depth, -0.3, z0, z1)
+    box(inside, -bw, bw, -depth, -depth + t, z0, z1)
+    bar_handle(metal, -handle * 0.5, handle * 0.5, height - 4.5, 1.8, proud=1.8, radius=0.45)
+    return [paint, inside, metal]
+
+
+def nightstand_drawer():
+    return drawer(48.0, 18.0, 34.0, 24.0)
+
+
+def dresser_drawer_low():
+    return drawer(77.0, 22.0, 40.0, 32.0)
+
+
+def dresser_drawer():
+    return drawer(77.0, 24.0, 40.0, 32.0)
+
+
+def print_card(name, w, h):
+    """A loose print lying face up, picture side up, the top of the picture at +Y. Origin under its
+    middle. The corners are laid so the face is on top; that winding reads the picture mirrored,
+    so its U is flipped back (checked in a -RoomShotExamine still, 12-03)."""
+    pictures = Part("Pictures")
+    pictures.uv_fn = no_uvs
+    z = 0.06
+    picture_quad(pictures, [(w * 0.5, -h * 0.5, z), (-w * 0.5, -h * 0.5, z), (-w * 0.5, h * 0.5, z), (w * 0.5, h * 0.5, z)], name, 0.05, flip_s=True)
+    return [pictures]
+
+
+def print_family():
+    return print_card("family", 15.0, 12.0)
+
+
+def print_wedding():
+    return print_card("wedding", 10.0, 12.5)
 
 
 def bench():
@@ -434,20 +489,23 @@ def wardrobe_door():
 # ---------------------------------------------------------------------------------------------
 
 def dresser():
-    """A long white dresser, six drawers in two columns, steel pulls, on a recessed plinth. 160 x 48."""
+    """A long white dresser on a recessed plinth: the case, six drawer openings in two columns left
+    open for bedroom_dresser_drawer(_low) (the drawers open in the game). 160 x 48."""
     paint = Part("Paint", bevel=0.6)
+    inside = Part("Inside")
     shadow = Part("Shadow")
-    metal = Part("Metal")
     w, d = 160.0, 48.0
-    cbox(shadow, 0, -1, 4, w - 8, d - 8, 8)
-    box(paint, -w * 0.5, w * 0.5, -d * 0.5, d * 0.5 - 2, 8, DRESSER_TOP)
     face = d * 0.5 - 2
-    rows = ((10, 32), (33, 57), (58, DRESSER_TOP - 2))
-    for cx in (-w * 0.25, w * 0.25):
-        for z0, z1 in rows:
-            drawer_front(paint, shadow, cx - w * 0.25 + 1.5, cx + w * 0.25 - 1.5, z0, z1, face)
-            bar_handle(metal, cx - 16, cx + 16, z1 - 5, face + 1.8, proud=2.0, radius=0.5)
-    return [paint, shadow, metal]
+    cbox(shadow, 0, -1, 4, w - 8, d - 8, 8)
+    box(paint, -w * 0.5, -w * 0.5 + 1.5, -d * 0.5, face, 8, DRESSER_TOP)
+    box(paint, w * 0.5 - 1.5, w * 0.5, -d * 0.5, face, 8, DRESSER_TOP)
+    box(paint, -0.75, 0.75, -d * 0.5, face, 8, DRESSER_TOP)
+    box(paint, -w * 0.5, w * 0.5, -d * 0.5, face, DRESSER_TOP - 2, DRESSER_TOP)
+    box(paint, -w * 0.5, w * 0.5, -d * 0.5, face, 8, 10)
+    for z0, z1 in ((32, 33), (57, 58)):
+        box(paint, -w * 0.5, w * 0.5, -d * 0.5, face, z0, z1)
+    box(inside, -w * 0.5 + 1.5, w * 0.5 - 1.5, -d * 0.5, -d * 0.5 + 1.5, 10, DRESSER_TOP - 2)
+    return [paint, inside, shadow]
 
 
 def media_cabinet():
@@ -1130,6 +1188,11 @@ MODELS = [
     ("bedroom_wardrobe_open", wardrobe_open),
     ("bedroom_wardrobe_door", wardrobe_door),
     ("bedroom_dresser", dresser),
+    ("bedroom_nightstand_drawer", nightstand_drawer),
+    ("bedroom_dresser_drawer", dresser_drawer),
+    ("bedroom_dresser_drawer_low", dresser_drawer_low),
+    ("bedroom_print_family", print_family),
+    ("bedroom_print_wedding", print_wedding),
     ("bedroom_media", media_cabinet),
     ("bedroom_tv", television),
     ("bedroom_armchair", armchair),

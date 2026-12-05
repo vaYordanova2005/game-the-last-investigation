@@ -30,14 +30,40 @@ public:
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void UnPossessed() override;
 
-	/** Set once the room key has been picked up; the door checks this. */
+	/** Set once the room key has been picked up; the door checks this. Same as HasKey(TEXT("RoomKey")). */
 	UPROPERTY(BlueprintReadOnly, Category = "Investigation")
 	bool bHasRoomKey = false;
+
+	/** Keys are carried unseen: no inventory screen, only whether he has one. */
+	bool HasKey(FName KeyId) const;
+	void AddKey(FName KeyId);
+
+	/**
+	 * Lifts Item (an IExaminableInterface actor) up in front of the camera: the mouse turns it, the
+	 * wheel brings it closer, E puts it back where it was, or keeps it if it is takeable (a key, a
+	 * loose print). One key for all of it, the user's call. He does not walk while he holds it.
+	 */
+	void BeginExamine(AActor* Item);
+	bool IsExamining() const { return ExamineItem.IsValid(); }
+	/** The control line while something is held; empty otherwise. */
+	FText GetExaminePrompt() const;
 
 private:
 	void HandleMove(const FInputActionValue& Value);
 	void HandleLook(const FInputActionValue& Value);
 	void HandleInteract(const FInputActionValue& Value);
+	void HandleZoom(const FInputActionValue& Value);
+	void HandleCrouch(const FInputActionValue& Value);
+	void UpdateCrouchCamera(float DeltaTime);
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+
+	/** Moves the held thing towards (or back from) its place in front of the eye. */
+	void UpdateExamine(float DeltaTime);
+	/** Starts the thing back to where it came from, or keeps it. */
+	void EndExamine(bool bTake);
+	/** Attaches it back where it was found, restores its lighting, and lets him walk again. */
+	void FinishPutBack();
 
 	void BuildInputActions();
 
@@ -91,6 +117,18 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Lantern")
 	TObjectPtr<UDetectiveLanternComponent> LanternController;
 
+	/**
+	 * The lantern's light on a thing held up to the eye: the lantern lifted beside the face, above
+	 * and to the left. Channel 2 only (the held thing is moved to it), off unless something is held.
+	 * The near light under the fist reaches it only from below and behind, which left it black.
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "Interaction")
+	TObjectPtr<UPointLightComponent> ExamineLight;
+
+	/** The softer light from the right on a held thing, channel 1 like ExamineLight. */
+	UPROPERTY(VisibleAnywhere, Category = "Interaction")
+	TObjectPtr<UPointLightComponent> ExamineFill;
+
 	UPROPERTY(VisibleAnywhere, Category = "Interaction")
 	TObjectPtr<UInteractionComponent> InteractionComponent;
 
@@ -107,6 +145,46 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> ZoomAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> CrouchAction;
+
+	TSet<FName> HeldKeys;
+
+	// Examine state. The held actor is detached from wherever it lay and placed every frame in the
+	// camera's frame; HomeParent/HomeRelative put it back exactly.
+	TWeakObjectPtr<AActor> ExamineItem;
+	TWeakObjectPtr<USceneComponent> ExamineHomeParent;
+	FTransform ExamineHomeRelative;
+	/** Where it was in the world when it was picked up, for the lift (a parent may be gone or moved; this is only the start). */
+	FTransform ExamineFrom;
+	/** The middle of its visible bounds in its own frame, and their radius: what is centred and how far off it is held. */
+	FVector ExamineCentre = FVector::ZeroVector;
+	float ExamineDistance = 30.f;
+	float ExamineRadius = 10.f;
+	float ExamineZoom = 1.f;
+	/** Its turn in the camera's frame. */
+	FQuat ExamineSpin = FQuat::Identity;
+	/** 0 where it lay, 1 held in front of the eye. */
+	float ExamineLift = 0.f;
+	bool bExamineReturning = false;
+	bool bExamineTaking = false;
+	TArray<TPair<TWeakObjectPtr<UPrimitiveComponent>, FLightingChannels>> ExamineSavedChannels;
+	/** The backs given to flat paper while it is held (BeginExamine). */
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> ExamineBacks;
+	void RemoveExamineBacks();
+
+	/** Things that can be picked up within reach are drawn into custom depth, which M_PickupOutline lines. */
+	void UpdatePickupOutlines(float DeltaTime);
+	TArray<TWeakObjectPtr<AActor>> Pickables;
+	float OutlineClock = 0.f;
+	float OutlineScan = 1.f;
+
+	UPROPERTY(VisibleAnywhere, Category = "Interaction")
+	TObjectPtr<class UPostProcessComponent> OutlinePost;
 
 	// Sway state. SwayLag is in centimetres of trailing offset, not an angle: the arm is heavy and
 	// gets left behind by a fast turn, then swings back.
@@ -127,6 +205,10 @@ private:
 
 public:
 	/** Where the fist holds the bail, in the camera's frame (cm): forward, right, up. */
+	/** The camera over the capsule's centre (cm), standing and crouched alike. */
+	static constexpr float EyeHeight = 74.f;
+	/** The capsule's half height crouched (90 standing): the eye drops about 40cm. */
+	static constexpr float CrouchedHalfHeight = 50.f;
 	static constexpr float GripForward = 58.f;
 	static constexpr float GripRight = -20.f;
 	static constexpr float GripUp = -6.f;
@@ -139,4 +221,10 @@ public:
 	/** LanternNearLight: candelas at an even burn, and how far it reaches (past the fist, short of anything else). */
 	static constexpr float LanternNearCandelas = 6.f;
 	static constexpr float LanternNearRadius = 45.f;
+	/** ExamineLight's candelas when fully lifted. */
+	static constexpr float ExamineCandelas = 40.f;
+	/** ExamineFill's candelas when fully lifted. */
+	static constexpr float ExamineFillCandelas = 14.f;
+	/** Seconds to lift a thing to the eye or set it down. */
+	static constexpr float ExamineLiftTime = 0.35f;
 };

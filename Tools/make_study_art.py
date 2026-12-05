@@ -75,6 +75,39 @@ def print_border(grey, seed, border=6):
     return age_paper(out, seed + 1, foxing=0.6, damp=0.0, edge=0.6, dust=0.3)
 
 
+FAMILY_SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Art", "Source", "Reference", "Photos", "wedding_chapel.png")
+# Crop of the source (x, y, w, h), 4:3 like the print: the two of them at the altar.
+FAMILY_CROP = (183, 0, 804, 603)
+
+
+MAN_SOURCE = os.path.join(os.path.dirname(FAMILY_SOURCE), "man_portrait.png")
+# Crop of the source (x, y, w, h), 4:5 like the portrait's cell: from the top of his head down.
+MAN_CROP = (0, 0, 355, 444)
+
+
+def man_portrait():
+    """The user's portrait of the man in the dark suit (made in Google Flow), behind the desk."""
+    x, y, w, h = MAN_CROP
+    img = Image.open(MAN_SOURCE).convert("RGB").crop((x, y, x + w, y + h))
+    return np.asarray(img, dtype=np.float32) / 255.0
+
+
+CAR_SOURCE = os.path.join(os.path.dirname(FAMILY_SOURCE), "family_car.png")
+# Crop of the source (x, y, w, h), 4:3 like the print, under the black strip along its top.
+CAR_CROP = (72, 10, 816, 612)
+
+
+def family_print(seed, border=6, source=None, crop=None):
+    """The user's photograph (made in Google Flow; the wedding by default), as a colour print with a
+    border."""
+    x, y, w, h = crop or FAMILY_CROP
+    img = Image.open(source or FAMILY_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((180, 132), Image.LANCZOS)
+    rgb = np.asarray(img, dtype=np.float32) / 255.0 * 0.9 + 0.03
+    out = np.ones((132 + border * 2, 180 + border * 2, 3), dtype=np.float32) * np.array([0.86, 0.84, 0.78])
+    out[border:border + 132, border:border + 180] = rgb
+    return age_paper(out, seed + 1, foxing=0.3, damp=0.0, edge=0.5, dust=0.3)
+
+
 def scene(kind, w, h, seed):
     """One photograph, greyscale in [0, 1]."""
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -457,11 +490,12 @@ def build_pictures():
 
     board, board_h = build_board()
     put("board", board, board_h * 0.6, 0.92)
-    put("portrait", make_portrait(901), noise(512, 640, 120, 902, octaves=2) * 0.5 - crackle(512, 640, 903, 70.0) * 0.4, 0.36)
+    put("portrait", man_portrait() if os.path.exists(MAN_SOURCE) else make_portrait(901), noise(512, 640, 120, 902, octaves=2) * 0.5 - crackle(512, 640, 903, 70.0) * 0.4, 0.36)
     put("map", make_city_map(911), None, 0.8)
     put("folder", make_folder(921), None, 0.9)
-    put("photo_a", print_border(scene("road", 180, 132, 931), 932), None, 0.5)
-    put("photo_b", print_border(scene("figures", 180, 132, 933), 934), None, 0.5)
+    put("photo_a", family_print(932) if os.path.exists(FAMILY_SOURCE) else print_border(scene("road", 180, 132, 931), 932), None, 0.5)
+    put("photo_b", family_print(934, source=CAR_SOURCE, crop=CAR_CROP) if os.path.exists(CAR_SOURCE)
+        else print_border(scene("figures", 180, 132, 933), 934), None, 0.5)
 
     arm = np.stack([np.ones_like(rough), rough, np.zeros_like(rough)], axis=-1)
     save_set("study_pictures", out, normal_from_height(height, 2.0), to_u8(arm))

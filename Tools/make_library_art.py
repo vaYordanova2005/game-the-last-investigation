@@ -946,6 +946,33 @@ def portrait_head(rgb, w, h, cx, cy, rx, ry, skin, hair, hair_shape, seed):
     return rgb
 
 
+MOTHER_DAUGHTER_SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Art", "Source", "Reference",
+                                      "Photos", "mother_daughter_garden.png")
+# Crop of the source (x, y, w, h), 4:5 like the cell: the two of them, the house behind.
+MOTHER_DAUGHTER_CROP = (287, 0, 487, 609)
+
+
+def mother_daughter_photo():
+    """The user's photograph of the woman and the girl in the garden (made in Google Flow), over the
+    mantel, under a light varnish like the old man's portrait across the room."""
+    x, y, w, h = MOTHER_DAUGHTER_CROP
+    img = Image.open(MOTHER_DAUGHTER_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((512, 640), Image.LANCZOS)
+    return varnish(np.asarray(img, dtype=np.float32) / 255.0, 607, amount=0.4)
+
+
+GRANDFATHER_SOURCE = os.path.join(os.path.dirname(MOTHER_DAUGHTER_SOURCE), "grandfather_porch.png")
+# Crop of the source (x, y, w, h), 4:5 like the cell: the girl and the old man on the porch step.
+GRANDFATHER_CROP = (65, 0, 494, 618)
+
+
+def grandfather_photo():
+    """The user's photograph of the girl laughing with an old man on a porch (made in Google Flow),
+    over the arch in place of the old man's portrait, under the same light varnish."""
+    x, y, w, h = GRANDFATHER_CROP
+    img = Image.open(GRANDFATHER_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((512, 640), Image.LANCZOS)
+    return varnish(np.asarray(img, dtype=np.float32) / 255.0, 617, amount=0.4)
+
+
 def make_mother_and_daughter(seed):
     """Over the mantel: the woman seated in dark green, the little girl standing at her shoulder in
     white with a ribbon, a dark curtain and a column behind them."""
@@ -1001,8 +1028,8 @@ def make_old_man(seed):
 
 def build_paintings():
     out = np.zeros((1024, 1024, 3), dtype=np.float32)
-    out[0:640, 0:512] = make_mother_and_daughter(601)
-    out[0:640, 512:1024] = make_old_man(611)
+    out[0:640, 0:512] = mother_daughter_photo() if os.path.exists(MOTHER_DAUGHTER_SOURCE) else make_mother_and_daughter(601)
+    out[0:640, 512:1024] = grandfather_photo() if os.path.exists(GRANDFATHER_SOURCE) else make_old_man(611)
     out[640:] = 0.05
     # Oil paint is glossier than anything else on these walls, which is how a painting reads as a
     # painting under a lantern: varnish at about 0.35.

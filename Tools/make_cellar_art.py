@@ -483,6 +483,24 @@ def make_bin_chart(seed):
     return age_paper(rgb, seed, foxing=1.2, damp=1.0, edge=1.0, dust=0.8)
 
 
+HOUSE_SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Art", "Source", "Reference", "Photos",
+                            "house_night.png")
+# Crop of the source (x, y, w, h) at the print plane's 26 x 32 (WineCellarActor.cpp), the house in the
+# middle. The cell is square and the plane stretches it, so the crop is squashed into it.
+HOUSE_CROP = (345, 0, 585, 720)
+
+
+def house_print():
+    """The user's still of the house at night, as the print in the alcove's frame: lifted out of the
+    dark (it hangs in a cellar lit by a lantern) and given a white border."""
+    x, y, w, h = HOUSE_CROP
+    img = Image.open(HOUSE_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((CELL - 28, CELL - 28), Image.LANCZOS)
+    rgb = np.clip((np.asarray(img, dtype=np.float32) / 255.0) ** 0.75 * 1.5, 0, 1)
+    out = np.ones((CELL, CELL, 3), dtype=np.float32) * np.array([0.86, 0.84, 0.78])
+    out[14:CELL - 14, 14:CELL - 14] = rgb
+    return out
+
+
 def make_engraving(seed):
     """A small engraved view of a chateau among its vines, for a frame in the alcove."""
     w, h = CELL * SS, CELL * SS
@@ -516,7 +534,7 @@ def build_paper():
     for k, page in enumerate(pages):
         atlas[2 * CELL:3 * CELL, k * CELL:k * CELL + PAGE_W] = page
     atlas[3 * CELL:4 * CELL, 0:2 * CELL] = make_bin_chart(25)
-    atlas[3 * CELL:4 * CELL, 2 * CELL:3 * CELL] = make_engraving(26)
+    atlas[3 * CELL:4 * CELL, 2 * CELL:3 * CELL] = house_print() if os.path.exists(HOUSE_SOURCE) else make_engraving(26)
     Image.fromarray((np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(TEXTURES, "wine_paper_Diffuse.png"))
     flat = np.zeros((64, 64, 3), dtype=np.uint8)
     flat[...] = (128, 128, 255)

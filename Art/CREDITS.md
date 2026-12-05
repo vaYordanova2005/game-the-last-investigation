@@ -139,3 +139,31 @@ https://www.naturalearthdata.com — public domain: no permission needed, commer
 | File | Used for |
 |---|---|
 | `ne_50m_land.geojson` (1:50m land polygons, via github.com/nvkelso/natural-earth-vector) | the coastlines on the library's globe and its framed map of the world; kept in `Art/Source/Reference/`, fetched by `Tools/make_library_art.py` if missing |
+
+## The user's own photographs (made in Google Flow)
+
+The family's photographs and portraits were made by the user in Google Flow and are kept in
+`Art/Source/Reference/Photos/` (not in git; the bake scripts fall back to the drawn pictures without them):
+the girl with her violin in the garden, her birthday in the garden and at the party, the school fete,
+the concert, the piano lesson, the woman and the girl hugging and under umbrellas, the wedding (the altar,
+the kiss, the cake, the first dance), the family in the cabin, on the shore, on a trip and by the ruins,
+the man in the dark suit, and the house at night (a still from the game).
+
+## Unsplash (Unsplash License: free, commercial use allowed, no permission needed)
+
+https://unsplash.com/license
+
+| Photo | Photographer | Used for |
+|---|---|---|
+| [Lush green conical mountains under a hazy sky](https://unsplash.com/photos/lush-green-conical-mountains-under-a-hazy-sky-hBEIZOrIpRs) | Willian Justen de Vasconcellos | a holiday print on the darkroom's drying line (`karst_mountains.png`) |
+| [The Great Wall of China winding through lush green mountains](https://unsplash.com/photos/the-great-wall-of-china-winding-through-lush-green-mountains-nIbZlqTuzc0) | Tom Podmore | a print on the darkroom's dry bench (`great_wall.png`) |
+
+## Pixabay (Pixabay Content License: free, commercial use allowed, no attribution required)
+
+https://pixabay.com/service/license-summary/
+
+| Photo | Author | Used for |
+|---|---|---|
+| [Cow in the forest](https://pixabay.com/photos/cow-curious-cow-horns-cattle-10562193/) | ahmetyuksek | a print on the darkroom's drying line (`cow.png`) |
+| [Surfer on ocean wave at sunset](https://pixabay.com/photos/surfer-beach-man-waves-surfing-1838958/) | Pexels (uploader) | the print in the darkroom's fixer tray (`surfer.png`) |
+| [Traditional Chinese street and pagoda at sunset](https://pixabay.com/photos/road-bildings-sunset-chinese-7845696/) | PicElysium | the oval picture over the living room's commode (`pagoda_street.png`) |

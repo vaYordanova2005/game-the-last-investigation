@@ -344,6 +344,13 @@ public:
 	 */
 	UMaterialInstanceDynamic* Surface(const FRoomSurface& Set, const FLinearColor& Tint = FLinearColor::White, float RoughnessScale = 1.f);
 
+	/**
+	 * A photograph baked onto an imported frame's own artwork UVs (Tools/make_living_photos.py): the
+	 * set's instance with its tiling at one and no offset, since the model's UVs already cover the
+	 * sheet, and the tint the bedroom's pictures use (paler burns out under the lantern).
+	 */
+	UMaterialInstanceDynamic* Print(const TCHAR* Set);
+
 	/** A plain untextured colour, for water, soot, paint and the black under the floorboards. */
 	UMaterialInstanceDynamic* Flat(const FLinearColor& Color, float Roughness = 0.92f, float Metallic = 0.f) const;
 

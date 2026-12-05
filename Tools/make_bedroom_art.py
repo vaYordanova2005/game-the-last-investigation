@@ -62,6 +62,56 @@ def photo_finish(rgb, seed):
     return age_paper(np.asarray(img, dtype=np.float32) / 255.0, seed + 1, foxing=0.0, damp=0.0, edge=0.15, dust=0.25)
 
 
+WEDDING_DANCE_SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Art", "Source", "Reference",
+                                    "Photos", "wedding_dance.png")
+# Crop of the source (x, y, w, h) at the canvas's 1024 x 658: the two of them dancing in the middle.
+WEDDING_DANCE_CROP = (20, 0, 941, 605)
+
+
+def make_wedding_dance():
+    """The user's photograph of their first dance (made in Google Flow), printed on the canvas over
+    the bed in place of the abstract."""
+    if not os.path.exists(WEDDING_DANCE_SOURCE):
+        return make_artwork()
+    x, y, w, h = WEDDING_DANCE_CROP
+    cw, ch = PICTURES["artwork"][2:]
+    img = Image.open(WEDDING_DANCE_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((cw, ch), Image.LANCZOS)
+    # A night-time photograph shares a material tint set for the pale abstract: lift it a little.
+    return np.clip((np.asarray(img, dtype=np.float32) / 255.0) ** 0.85 * 1.15, 0, 1)
+
+
+WEDDING_CAKE_SOURCE = os.path.join(os.path.dirname(WEDDING_DANCE_SOURCE), "wedding_cake.png")
+# Crop of the source (x, y, w, h), 4:5 like the print: the two of them over the cake.
+WEDDING_CAKE_CROP = (125, 0, 493, 616)
+
+
+def make_wedding_cake():
+    """The user's photograph of the two of them cutting the cake (made in Google Flow), in the
+    wedding frame on her nightstand. The darkroom's contact sheet still draws make_wedding()."""
+    if not os.path.exists(WEDDING_CAKE_SOURCE):
+        return make_wedding()
+    x, y, w, h = WEDDING_CAKE_CROP
+    cw, ch = PICTURES["wedding"][2:]
+    img = Image.open(WEDDING_CAKE_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((cw, ch), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1311)
+
+
+FAMILY_CHINA_SOURCE = os.path.join(os.path.dirname(WEDDING_DANCE_SOURCE), "family_china.png")
+# Crop of the source (x, y, w, h), 5:4 like the print: the three of them, from the top.
+FAMILY_CHINA_CROP = (0, 0, 728, 582)
+
+
+def make_family_china():
+    """The user's photograph of the three of them on a trip (made in Google Flow), in the family
+    frame. The darkroom's contact sheet still draws make_family()."""
+    if not os.path.exists(FAMILY_CHINA_SOURCE):
+        return make_family()
+    x, y, w, h = FAMILY_CHINA_CROP
+    cw, ch = PICTURES["family"][2:]
+    img = Image.open(FAMILY_CHINA_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((cw, ch), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1313)
+
+
 def make_artwork():
     """Large soft sweeps of colour across a canvas, the way a decorator's abstract is painted: a
     broad stone-grey arc, a sand band under it, one charcoal stroke, a fine line of gold leaf."""
@@ -166,7 +216,7 @@ def make_family():
 
 def build_pictures():
     out = np.ones((SIZE, SIZE, 3), dtype=np.float32) * np.array([0.86, 0.84, 0.80])
-    for name, make in (("artwork", make_artwork), ("wedding", make_wedding), ("family", make_family)):
+    for name, make in (("artwork", make_wedding_dance), ("wedding", make_wedding_cake), ("family", make_family_china)):
         x, y, w, h = PICTURES[name]
         out[y:y + h, x:x + w] = make()
     # Canvas is matt; the prints keep a little of their gloss under the glass.

@@ -162,6 +162,10 @@ private:
 	/** Puts the room's materials on a generated model's named slots. */
 	void Dress(UStaticMeshComponent* Mesh, const TMap<FName, UMaterialInterface*>& Slots) const;
 
+	/** A drawer that opens on E, of a case at Seat/Turn: FrontInCase is the drawer model's origin in the case's frame. */
+	class AOpenableActor* SpawnDrawer(const TCHAR* Model, const FVector& Seat, const FRotator& Turn, const FVector& FrontInCase,
+		float Width, float Height, float Slide);
+
 	/** One of her drawings, from the baked atlas: Index 0..7, on a plane facing Normal, its top towards Up. */
 	UStaticMeshComponent* Drawing(FRoomBuilder& Build, int32 Index, const FVector& Centre, const FVector& Normal, const FVector& Up, float Scale = 1.f);
 	/** A drawing taped to a wall, a little crooked, with tape at the top corners (and sometimes the bottom). */

@@ -517,6 +517,18 @@ UMaterialInstanceDynamic* FRoomBuilder::Emissive(const FLinearColor& Tint, float
 	return Instance;
 }
 
+UMaterialInstanceDynamic* FRoomBuilder::Print(const TCHAR* Set)
+{
+	const FRoomSurface PrintSet{ Set, 100.f };
+	UMaterialInstanceDynamic* Instance = Surface(PrintSet, FLinearColor(0.30f, 0.29f, 0.27f));
+	if (Instance)
+	{
+		Instance->SetVectorParameterValue(TEXT("TilingXY"), FLinearColor(1.f, 1.f, 0.f, 1.f));
+		Instance->SetVectorParameterValue(TEXT("UVOffset"), FLinearColor(0.f, 0.f, 0.f, 1.f));
+	}
+	return Instance;
+}
+
 UMaterialInstanceDynamic* FRoomBuilder::Surface(const FRoomSurface& Set, const FLinearColor& Tint, float RoughnessScale)
 {
 	if (!Owner || !Set.Set)

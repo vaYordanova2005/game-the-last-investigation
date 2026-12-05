@@ -69,9 +69,16 @@ void AKeyPickupActor::Interact(AActor* Interactor)
 {
 	if (ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor))
 	{
-		Detective->bHasRoomKey = true;
+		Detective->BeginExamine(this);
 	}
-	Destroy();
+}
+
+void AKeyPickupActor::OnTaken(ADetectiveCharacter* Detective)
+{
+	if (Detective)
+	{
+		Detective->AddKey(KeyId);
+	}
 }
 
 FText AKeyPickupActor::GetInteractPrompt(const AActor* /*Interactor*/) const

@@ -3,6 +3,7 @@
 #include "ClueActor.h"
 #include "StormWindowActor.h"
 #include "DustMotesComponent.h"
+#include "OpenableActor.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -1243,9 +1244,20 @@ void ALibraryActor::BuildDesk(FRoomBuilder& Build)
 
 	// The drawer he had open, pulled out and left: the top one of the left-hand pedestal, the family's
 	// papers in it.
-	const FVector DrawerFront(DeskWidth * 0.5f - 23.f, -DeskDepth * 0.5f - 30.f, 54.f);
-	Place(D, LibraryProps::DeskDrawer, DrawerFront, FRotator(0.f, 180.f, 0.f),
-		{ { TEXT("Mahogany"), MatMahogany }, { TEXT("Oak"), MatOak }, { TEXT("Brass"), MatBrass } });
+	// It opens and shuts on E (AOpenableActor), and starts open by DeskDrawerSlide: shut, the front
+	// lies flush with the pedestal's (make_library.py: the fronts' face at -hd + 1, the drawer's 2 in
+	// front of its origin).
+	{
+		const FTransform Shut = FTransform(FRotator(0.f, 180.f, 0.f), FVector(DeskWidth * 0.5f - 23.f, -DeskDepth * 0.5f + 3.f, 54.f))
+			* DeskFrame->GetComponentTransform();
+		DeskDrawer = AOpenableActor::SpawnAt(this, Shut, AOpenableActor::DrawerSetup(DeskDrawerSlide, 44.f, 16.f, 2.f, 0.f, 1.f));
+		if (DeskDrawer)
+		{
+			FRoomBuilder L(DeskDrawer, DeskDrawer->GetLeaf());
+			Place(L, LibraryProps::DeskDrawer, FVector::ZeroVector, FRotator::ZeroRotator,
+				{ { TEXT("Mahogany"), MatMahogany }, { TEXT("Oak"), MatOak }, { TEXT("Brass"), MatBrass } });
+		}
+	}
 
 	// His chair, pushed back from the desk and turned, as it is when somebody gets up in a hurry: a
 	// tall buttoned leather tub on a swivel, 68 over the arms by 67 deep and 121 to the top of its back
@@ -1409,8 +1421,15 @@ void ALibraryActor::BuildDecor(FRoomBuilder& Build)
 		{ { TEXT("Oak"), MatOak }, { TEXT("Brass"), MatBrass }, { TEXT("Shadow"), F(TEXT("Shadow")) } });
 	KeepWallDecalsOff(Filing);
 	KeepFloorDustOff(Filing);
-	KeepWallDecalsOff(Place(Fi, LibraryProps::FilingDrawer, FVector(0.f, 33.f + 34.f, 71.f), FRotator::ZeroRotator,
-		{ { TEXT("Oak"), MatOak }, { TEXT("Brass"), MatBrass }, { TEXT("Card"), F(TEXT("Card")) } }));
+	// The second drawer opens and shuts on E and starts pulled out 34 on its runners; shut, its front
+	// is flush with the others (make_library.py: the cabinet's face at 33.5, the drawer's 0.5 past its origin).
+	if (AOpenableActor* Drawer = AOpenableActor::SpawnAt(this, FTransform(FVector(0.f, 33.f, 71.f)) * FilingFrame->GetComponentTransform(),
+			AOpenableActor::DrawerSetup(34.f, 45.f, 28.f, 0.5f, 0.f, 1.f)))
+	{
+		FRoomBuilder L(Drawer, Drawer->GetLeaf());
+		KeepWallDecalsOff(Place(L, LibraryProps::FilingDrawer, FVector::ZeroVector, FRotator::ZeroRotator,
+			{ { TEXT("Oak"), MatOak }, { TEXT("Brass"), MatBrass }, { TEXT("Card"), F(TEXT("Card")) } }));
+	}
 	Blocker(Fi, FVector(0.f, 14.f, 68.f), FVector(52.f, 96.f, 136.f));
 	Dust(Fi, FVector(0.f, 0.f, 135.f), FVector2D(66.f, 50.f), 0.45f);
 
@@ -1681,6 +1700,11 @@ void ALibraryActor::BuildClues()
 	const FVector Drawer = Desk.TransformPosition(FVector(DeskWidth * 0.5f - 23.f, -DeskDepth * 0.5f - 30.f + 15.f, 55.2f));
 	if (AClueActor* Papers = SpawnClue(Drawer, FRotator(0.f, 180.f, 0.f)))
 	{
+		// In the drawer: they go in and out with it.
+		if (DeskDrawer)
+		{
+			Papers->AttachToComponent(DeskDrawer->GetLeaf(), FAttachmentTransformRules::KeepWorldTransform);
+		}
 		FRoomBuilder B(Papers, Papers->GetRootScene());
 		Paper(B, TEXT("letter"), FVector(0.f, 4.f, 0.4f), FVector::UpVector, FVector(0.f, 1.f, 0.f), 19.f, 26.8f);
 		Paper(B, TEXT("card"), FVector(4.f, -10.f, 1.1f), FVector::UpVector, FVector(0.2f, 1.f, 0.f).GetSafeNormal(), 15.f, 9.4f);

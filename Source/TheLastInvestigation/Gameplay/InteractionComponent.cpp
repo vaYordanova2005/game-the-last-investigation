@@ -1,5 +1,6 @@
 #include "InteractionComponent.h"
 #include "InteractableInterface.h"
+#include "DetectiveCharacter.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -16,6 +17,12 @@ void UInteractionComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 
 	FocusedActor = nullptr;
 
+	// Nothing is looked for while he holds something up to his eye.
+	if (const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(GetOwner()); Detective && Detective->IsExamining())
+	{
+		return;
+	}
+
 	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
 	const APlayerController* PC = OwnerPawn ? Cast<APlayerController>(OwnerPawn->GetController()) : nullptr;
 	if (!PC || !PC->PlayerCameraManager)
@@ -30,12 +37,19 @@ void UInteractionComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	FCollisionQueryParams Params;
 	Params.AddIgnoredActor(GetOwner());
 
-	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	// The exact line first; if it lands on nothing usable, a fat sweep along the same line, so a
+	// drawer front or a small key is found without lining the eye up to the centimetre.
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params)
+		&& Hit.GetActor() && Hit.GetActor()->Implements<UInteractableInterface>())
 	{
-		if (Hit.GetActor() && Hit.GetActor()->Implements<UInteractableInterface>())
-		{
-			FocusedActor = Hit.GetActor();
-		}
+		FocusedActor = Hit.GetActor();
+		return;
+	}
+	if (GetWorld()->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_Visibility,
+			FCollisionShape::MakeSphere(AimForgiveness), Params)
+		&& Hit.GetActor() && Hit.GetActor()->Implements<UInteractableInterface>())
+	{
+		FocusedActor = Hit.GetActor();
 	}
 }
 

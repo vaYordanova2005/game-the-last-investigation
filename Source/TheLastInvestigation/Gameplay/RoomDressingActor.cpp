@@ -1324,8 +1324,15 @@ void ARoomDressingActor::BuildBookcaseContents(const FVector& Spot, const FRotat
 
 	// The one thing in this room somebody chose to keep where they would see it: a small frame,
 	// stood on the shelf rather than hung, and knocked off square.
-	if (UStaticMeshComponent* Frame = Shelf.PropSeated(RoomProps::PictureFrame, FVector(-14.f * S, Front, ShelfZ[3]), FRotator(0.f, -168.f, 5.f), 26.f, /*bBlockingCollision*/ false))
+	//
+	// It is stood on its long side (pitch 90 turns the frame in its own plane), since its print is
+	// the user's landscape photograph of the man and the old housekeeper, baked a quarter turn round
+	// onto the artwork UVs by Tools/make_living_photos.py. Prop() scales by the authored height,
+	// so 26 is still the long side, lying along the shelf. Yaw 12, not the old -168: at -168 the
+	// frame showed the room its back.
+	if (UStaticMeshComponent* Frame = Shelf.PropSeated(RoomProps::PictureFrame, FVector(-14.f * S, Front, ShelfZ[3]), FRotator(90.f, 12.f, 0.f), 26.f, /*bBlockingCollision*/ false))
 	{
+		Frame->SetMaterial(1, Shelf.Print(TEXT("maid_photo")));
 		// hanging_picture_frame_01 ships with its frame and its glass still on WorldGridMaterial —
 		// the engine checkerboard — and only its artwork slot textured. On a shelf at eye height
 		// that is a bright grey grid panel sitting where the photograph is supposed to be, which

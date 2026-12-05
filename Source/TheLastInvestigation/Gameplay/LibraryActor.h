@@ -14,6 +14,7 @@ class UMaterialInterface;
 class UDustMotesComponent;
 class AStormWindowActor;
 class AClueActor;
+class AOpenableActor;
 
 /** Where the library meets the stair hall, handed over by the hall that spawns it. */
 struct FLibrarySetup
@@ -277,6 +278,13 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AClueActor>> Clues;
+
+	/** The desk drawer he left open (it opens and shuts on E); the family's papers lie in it. */
+	UPROPERTY()
+	TObjectPtr<AOpenableActor> DeskDrawer;
+
+	/** How far the desk drawer comes out, and how far it stands out when the game starts. */
+	static constexpr float DeskDrawerSlide = 33.f;
 
 	/** The book rows (library_books_a..j), the leaning group and the two piles: one instanced set each. */
 	UPROPERTY(Transient)

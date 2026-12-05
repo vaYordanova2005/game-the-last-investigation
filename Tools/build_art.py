@@ -1754,6 +1754,74 @@ def rebuild_models():
     build_models(master)
 
 
+OUTLINE_PATH = MATERIAL_PACKAGE + "/M_PickupOutline"
+
+# Draws a thin line just outside anything rendered into custom depth (the things the detective can
+# pick up near him, ADetectiveCharacter::UpdatePickupOutlines), only where that thing is not hidden
+# behind something else: a neighbour pixel counts if its custom depth is in front of the scene there.
+# Ids: 1 SceneDepth, 13 CustomDepth, 14 PostProcessInput0. The inputs are only there so the
+# compiler binds those scene textures; the lookups are done here.
+OUTLINE_CODE = r"""
+float2 uv = GetDefaultSceneTextureUV(Parameters, 14);
+float2 px = View.BufferSizeAndInvSize.zw * Thickness;
+float3 col = SceneTextureLookup(uv, 14, false).rgb;
+float own = SceneTextureLookup(uv, 13, false).r;
+if (own < 100000.0) { return col; }
+float edge = 0.0;
+const float2 dirs[8] = { float2(1,0), float2(-1,0), float2(0,1), float2(0,-1),
+                         float2(0.7,0.7), float2(-0.7,0.7), float2(0.7,-0.7), float2(-0.7,-0.7) };
+for (int i = 0; i < 8; i++)
+{
+    float2 at = uv + dirs[i] * px;
+    float d = SceneTextureLookup(at, 13, false).r;
+    float s = SceneTextureLookup(at, 1, false).r;
+    if (d < 100000.0 && d <= s + 1.5) { edge = 1.0; }
+}
+float keep = SceneTextureLookup(uv, 1, false).r + CD.r * 0.0 + SD.r * 0.0 + PP.r * 0.0;
+return lerp(col, Color.rgb, edge * Strength);
+"""
+
+
+def build_outline_master():
+    """M_PickupOutline: post process, after tonemapping. A soft warm line round what can be picked up."""
+    if ASSET_LIB.does_asset_exist(OUTLINE_PATH):
+        ASSET_LIB.delete_asset(OUTLINE_PATH)
+    material = ASSET_TOOLS.create_asset("M_PickupOutline", MATERIAL_PACKAGE, unreal.Material, unreal.MaterialFactoryNew())
+    material.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
+    try:
+        material.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING)
+    except Exception as error:
+        unreal.log_warning("blendable_location: {}".format(error))
+
+    def scene(index, y):
+        node = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionSceneTexture, -900, y)
+        node.set_editor_property("scene_texture_id", index)
+        return node
+
+    names = ["CD", "SD", "PP", "Color", "Strength", "Thickness"]
+    out = custom_node(material, OUTLINE_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT3, names, -300, 0)
+    color = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -900, 300)
+    color.set_editor_property("parameter_name", "Color")
+    color.set_editor_property("default_value", unreal.LinearColor(1.0, 0.86, 0.55, 1.0))
+    strength = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionScalarParameter, -900, 400)
+    strength.set_editor_property("parameter_name", "Strength")
+    strength.set_editor_property("default_value", 0.45)
+    thickness = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionScalarParameter, -900, 500)
+    thickness.set_editor_property("parameter_name", "Thickness")
+    thickness.set_editor_property("default_value", 1.5)
+    sources = {
+        "CD": scene(unreal.SceneTextureId.PPI_CUSTOM_DEPTH, -200),
+        "SD": scene(unreal.SceneTextureId.PPI_SCENE_DEPTH, -50),
+        "PP": scene(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0, 100),
+        "Color": color, "Strength": strength, "Thickness": thickness,
+    }
+    for name in names:
+        MAT_LIB.connect_material_expressions(sources[name], "", out, name)
+    MAT_LIB.connect_material_property(out, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MAT_LIB.recompile_material(material)
+    ASSET_LIB.save_loaded_asset(material)
+
+
 STANDALONE_STAGES = {
     "glass": build_glass_master,
     "emissive": build_emissive_master,
@@ -1766,6 +1834,7 @@ STANDALONE_STAGES = {
     "usage": rebuild_usage,
     "storm": build_storm_masters,
     "rain": build_rain_master,
+    "outline": build_outline_master,
 }
 
 

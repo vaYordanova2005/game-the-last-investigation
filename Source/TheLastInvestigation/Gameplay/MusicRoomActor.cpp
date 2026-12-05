@@ -1553,6 +1553,8 @@ void AMusicRoomActor::BuildClues()
 		const FVector Foot = Desk + Up * (-DeskH * 0.5f - 0.35f + H * 0.5f) + Normal * 0.5f;
 		if (AClueActor* Music = SpawnClue(Foot, FRotator::ZeroRotator))
 		{
+			// Not one to pick up and turn over (the user's call, 12-05).
+			Music->SetNeverExamine();
 			// The clue sits between the two sheets, turned by nothing, so the room's vectors are its own.
 			// The reader's left is -Right: the first page there, the unfinished one on the right.
 			FRoomBuilder B(Music, Music->GetRootScene());
@@ -1572,14 +1574,15 @@ void AMusicRoomActor::BuildClues()
 		}
 	}
 
-	// The photographs on the sideboard: the woman at her cello in this room, the girl with her first
-	// violin and her mother at her shoulder, the two of them taking a bow.
+	// The photographs on the sideboard: the girl with her violin in the garden (the user's photograph)
+	// and the two of them taking a bow. The woman-at-her-cello print (photo_a) was removed on the
+	// user's call.
 	const FTransform Board(FRotator(0.f, FacingYaw(EWall::East), 0.f), SideboardSeat());
 	if (AClueActor* Photos = SpawnClue(Board.TransformPosition(FVector(-16.f, -12.f, SideboardTop)), FRotator(0.f, FacingYaw(EWall::East), 0.f)))
 	{
 		FRoomBuilder B(Photos, Photos->GetRootScene());
 		const TPair<FVector, float> Seats[3] = { { FVector(6.f, -3.f, 0.f), -6.f }, { FVector(-18.f, -1.f, 0.f), 10.f }, { FVector(28.f, 2.f, 0.f), -14.f } };
-		for (int32 i = 0; i < 3; ++i)
+		for (int32 i = 1; i < 3; ++i)
 		{
 			// Within the reach of the dust on the sideboard's top, which would smear down their faces.
 			MusicNoDecals(Place(B, MusicProps::Photos[i], Seats[i].Key, FRotator(0.f, Seats[i].Value, 0.f),
@@ -1590,6 +1593,8 @@ void AMusicRoomActor::BuildClues()
 	// Her music notebook, open on the sideboard in front of them: exercises in pencil, notes in ink.
 	if (AClueActor* Notebook = SpawnClue(Board.TransformPosition(FVector(8.f, 9.f, SideboardTop + 0.4f)), FRotator::ZeroRotator))
 	{
+		// Not one to pick up and turn over (the user's call, 12-05).
+		Notebook->SetNeverExamine();
 		FRoomBuilder B(Notebook, Notebook->GetRootScene());
 		// Read from the room, facing the wall: the top of the page is towards the wall, and the reader's
 		// right is the sideboard's +X.

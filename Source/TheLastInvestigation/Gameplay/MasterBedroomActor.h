@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "OpenableActor.h"
 #include "MasterBedroomActor.generated.h"
 
 class FRoomBuilder;
@@ -11,6 +12,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UDustMotesComponent;
 class AClueActor;
+class AKeyPickupActor;
 
 /** The shell the bedroom is fitted into, handed over by Room01 (AInvestigationRoomActor). */
 struct FMasterBedroomSetup
@@ -237,6 +239,15 @@ private:
 
 	AClueActor* SpawnClue(const FVector& LocalLocation, const FRotator& Rotation);
 
+	/** A drawer or cupboard door that opens on E (AOpenableActor), its hinge or closed front at LocalLocation in the room's frame. */
+	AOpenableActor* SpawnOpenable(const FVector& LocalLocation, const FRotator& Rotation, const AOpenableActor::FSetup& Args);
+
+	/** One drawer of the nightstands or the dresser: the drawer model on an AOpenableActor sliding out along the front's +Y. */
+	AOpenableActor* SpawnDrawer(const TCHAR* Model, const FVector& FrontAt, float Width, float Height, float Slide, FName RequiredKey = NAME_None);
+
+	/** A clue built and placed inside a drawer (or on any leaf), so it moves with it. */
+	AClueActor* SpawnClueOn(AOpenableActor* Openable, const FVector& LeafLocation, const FRotator& LeafRotation);
+
 	UPROPERTY(VisibleAnywhere, Category = "Bedroom")
 	TObjectPtr<USceneComponent> RoomRoot;
 
@@ -250,6 +261,22 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AClueActor>> Clues;
+
+	UPROPERTY()
+	TArray<TObjectPtr<AOpenableActor>> Openables;
+
+	UPROPERTY()
+	TArray<TObjectPtr<AKeyPickupActor>> Keys;
+
+	/** The dresser drawer that needs the small key; BuildClues puts something in it. */
+	UPROPERTY()
+	TObjectPtr<AOpenableActor> DresserLockedDrawer;
+
+	/** The nightstands' top drawers: his (Side -1) and hers (Side 1). */
+	UPROPERTY()
+	TObjectPtr<AOpenableActor> HisTopDrawer;
+	UPROPERTY()
+	TObjectPtr<AOpenableActor> HerTopDrawer;
 
 	FMasterBedroomSetup Setup;
 	FRandomStream Random;

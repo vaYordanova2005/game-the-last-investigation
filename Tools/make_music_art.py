@@ -637,7 +637,23 @@ def make_photo_a():
     return photo_finish(rgb, 583)
 
 
+PHOTO_B_SOURCE = os.path.join(ROOT, "Art", "Source", "Reference", "Photos", "girl_violin_garden.png")
+# Crop of the source (x, y, w, h), 0.8 wide to high like the cell: the girl and her violin, the house behind.
+PHOTO_B_CROP = (362, 0, 482, 602)
+
+
 def make_photo_b():
+    """The girl with her violin in the garden, the house behind her: the user's photograph (made in
+    Google Flow), cropped to the print and aged like the other prints."""
+    w, h = PAPER["photo_b"][2:]
+    if os.path.exists(PHOTO_B_SOURCE):
+        x, y, cw, ch = PHOTO_B_CROP
+        img = Image.open(PHOTO_B_SOURCE).convert("RGB").crop((x, y, x + cw, y + ch)).resize((w, h), Image.LANCZOS)
+        return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 594)
+    return make_photo_b_drawn()
+
+
+def make_photo_b_drawn():
     """The girl, younger, with the violin under her chin and her mother bending to fix her bow arm."""
     w, h = 256, 320
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -655,6 +671,22 @@ def make_photo_b():
     bow = soft_shape(w, h, lambda d: d.line([(110, 210), (230, 130)], fill=255, width=2), 0.8)
     rgb = paint(rgb, bow, (0.12, 0.07, 0.04), None, 0.9)
     return photo_finish(rgb, 594, crease=True)
+
+
+CONCERT_DUO_SOURCE = os.path.join(os.path.dirname(PHOTO_B_SOURCE), "concert_duo.png")
+# Crop of the source (x, y, w, h), 5:4 like the cell, above the dark strip along its foot.
+CONCERT_DUO_CROP = (195, 0, 750, 600)
+
+
+def make_concert_duo():
+    """The user's photograph of the girl and her mother playing on a concert stage (made in Google
+    Flow), in place of the drawn bow, aged like the other prints."""
+    if not os.path.exists(CONCERT_DUO_SOURCE):
+        return make_photo_c()
+    w, h = PAPER["photo_c"][2:]
+    x, y, cw, ch = CONCERT_DUO_CROP
+    img = Image.open(CONCERT_DUO_SOURCE).convert("RGB").crop((x, y, x + cw, y + ch)).resize((w, h), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 601)
 
 
 def make_photo_c():
@@ -695,7 +727,7 @@ def build_paper():
         "certificate_c": lambda: make_certificate("certificate_c", 555, "DIPLOMA", "VIOLONCELLO", True),
         "photo_a": make_photo_a,
         "photo_b": make_photo_b,
-        "photo_c": make_photo_c,
+        "photo_c": make_concert_duo,
         "cover": make_cover,
     }
     for name, make in makers.items():
@@ -790,6 +822,17 @@ def build_books():
 # ---------------------------------------------------------------------------------------------
 
 def make_cellist(seed):
+    """The user's photograph of the girl with her violin in the garden (Google Flow), as the big
+    portrait on the west wall, under a light varnish like the paintings beside it."""
+    if os.path.exists(PHOTO_B_SOURCE):
+        w, h = PAINTINGS["cellist"][2:]
+        x, y, cw, ch = PHOTO_B_CROP
+        img = Image.open(PHOTO_B_SOURCE).convert("RGB").crop((x, y, x + cw, y + ch)).resize((w, h), Image.LANCZOS)
+        return varnish(np.asarray(img, dtype=np.float32) / 255.0, seed + 6, amount=0.4)
+    return make_cellist_painted(seed)
+
+
+def make_cellist_painted(seed):
     """The woman at her cello, in oils: seated in dark green, the instrument between her knees, the
     bow drawn across it, a window and a curtain behind her. The library's portrait is the same woman."""
     w, h = 512, 640
@@ -815,6 +858,22 @@ def make_cellist(seed):
     return varnish(np.clip(rgb, 0, 1), seed + 6, amount=1.0)
 
 
+SCHOOL_FEST_SOURCE = os.path.join(os.path.dirname(PHOTO_B_SOURCE), "school_fest_violin.png")
+# Crop of the source (x, y, w, h), 4:3 like the cell: the girl playing on the stage, to the knees.
+SCHOOL_FEST_CROP = (0, 70, 583, 437)
+
+
+def make_school_fest(seed):
+    """The user's photograph of the girl playing at the school fete (made in Google Flow), in the
+    river landscape's frame, under a light varnish like the portrait."""
+    if not os.path.exists(SCHOOL_FEST_SOURCE):
+        return make_river(seed)
+    w, h = PAINTINGS["river"][2:]
+    x, y, cw, ch = SCHOOL_FEST_CROP
+    img = Image.open(SCHOOL_FEST_SOURCE).convert("RGB").crop((x, y, x + cw, y + ch)).resize((w, h), Image.LANCZOS)
+    return varnish(np.asarray(img, dtype=np.float32) / 255.0, seed + 6, amount=0.4)
+
+
 def make_river(seed):
     """A river at dusk between dark trees, the last light on the water and a spire far off."""
     w, h = 512, 384
@@ -835,6 +894,22 @@ def make_river(seed):
     spire = soft_shape(w, h, lambda d: d.polygon([(250, horizon - 30), (255, horizon - 80), (260, horizon - 30)], fill=255), 1.5)
     rgb = paint(rgb, spire, (0.16, 0.14, 0.12), None, 0.9)
     return varnish(np.clip(rgb, 0, 1), seed + 4, amount=1.1)
+
+
+PIANO_LESSON_SOURCE = os.path.join(os.path.dirname(PHOTO_B_SOURCE), "piano_lesson.png")
+# Crop of the source (x, y, w, h), 4:3 like the cell, above the black strip along its foot.
+PIANO_LESSON_CROP = (110, 0, 800, 600)
+
+
+def make_piano_lesson(seed):
+    """The user's photograph of the woman and the girl at the piano (made in Google Flow), in the
+    still life's frame, under a light varnish like the portrait across the room."""
+    if not os.path.exists(PIANO_LESSON_SOURCE):
+        return make_still_life(seed)
+    w, h = PAINTINGS["still_life"][2:]
+    x, y, cw, ch = PIANO_LESSON_CROP
+    img = Image.open(PIANO_LESSON_SOURCE).convert("RGB").crop((x, y, x + cw, y + ch)).resize((w, h), Image.LANCZOS)
+    return varnish(np.asarray(img, dtype=np.float32) / 255.0, seed + 6, amount=0.4)
 
 
 def make_still_life(seed):
@@ -870,7 +945,7 @@ def make_still_life(seed):
 def build_paintings():
     out = np.zeros((1024, 1024, 3), dtype=np.float32)
     out[...] = 0.05
-    for name, make, seed in (("cellist", make_cellist, 801), ("river", make_river, 811), ("still_life", make_still_life, 821)):
+    for name, make, seed in (("cellist", make_cellist, 801), ("river", make_school_fest, 811), ("still_life", make_piano_lesson, 821)):
         x, y, w, h = PAINTINGS[name]
         out[y:y + h, x:x + w] = make(seed)
     arm = np.zeros((1024, 1024, 3), dtype=np.float32)

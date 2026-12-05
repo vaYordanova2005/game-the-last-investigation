@@ -1,4 +1,8 @@
 #include "RoomGameModeBase.h"
+#include "ClueActor.h"
+#include "ExaminableInterface.h"
+#include "DetectiveCharacter.h"
+#include "EngineUtils.h"
 #include "Components/LightComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Character.h"
@@ -32,6 +36,8 @@ void ARoomGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
 	EnsureRoomSpawned();
+	// Every room has built its clues by now; the small ones become things he can pick up and look at.
+	GetWorldTimerManager().SetTimerForNextTick([World = GetWorld()]() { AClueActor::MakeSmallCluesExaminable(World); });
 	ScheduleHeadlessScreenshot();
 }
 
@@ -127,6 +133,31 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 			// desk in between turned one stair-hall shot a full quarter turn off its mark.
 			PC->SetIgnoreLookInput(true);
 			PC->SetIgnoreMoveInput(true);
+
+			// -RoomShotExamine: lift the examinable thing nearest the eye up to it, for checking
+			// how a held object looks (it is lifted in the 0.35 s before the capture).
+			if (FParse::Param(FCommandLine::Get(), TEXT("RoomShotExamine")))
+			{
+				if (ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(PC->GetPawn()))
+				{
+					AActor* Nearest = nullptr;
+					float Best = 300.f;
+					for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+					{
+						const AClueActor* AsClue = Cast<AClueActor>(*It);
+						if (It->Implements<UExaminableInterface>() && (!AsClue || AsClue->IsExaminable()))
+						{
+							const float Away = FVector::Dist(It->GetActorLocation(), Detective->GetPawnViewLocation());
+							if (Away < Best)
+							{
+								Best = Away;
+								Nearest = *It;
+							}
+						}
+					}
+					Detective->BeginExamine(Nearest);
+				}
+			}
 		}
 
 		// Not in the same frame as the move. Occlusion culling decides what to draw from the
