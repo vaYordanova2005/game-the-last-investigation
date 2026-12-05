@@ -1654,7 +1654,8 @@ void AMasterBedroomActor::BuildClues()
 		FRoomBuilder B(Clue, Clue->GetRootScene());
 		Dress(B.Prop(BedroomProps::Phone, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false),
 			{ { TEXT("Metal"), F(TEXT("Black")) }, { TEXT("Screen"), F(TEXT("Screen")) } });
-		Clue->MakeExaminable(false);
+		// The phone and the novel are not ones to pick up (the user's call, 12-05).
+		Clue->SetNeverExamine();
 	}
 	if (AClueActor* Clue = SpawnClue(Stand + FVector(9.f, 6.f, 0.f), FRotator(0.f, -14.f, 0.f)))
 	{
@@ -1664,7 +1665,7 @@ void AMasterBedroomActor::BuildClues()
 		// Her reading glasses folded on top of it.
 		Dress(B.Prop(BedroomProps::Glasses, FVector(1.f, -1.f, 3.3f), FRotator(0.f, 30.f, 0.f), 0.f, false),
 			{ { TEXT("Black"), F(TEXT("Black")) }, { TEXT("Glass"), MatGlass } });
-		Clue->MakeExaminable(false);
+		Clue->SetNeverExamine();
 	}
 	if (AClueActor* Clue = SpawnClue(Stand + FVector(-6.f, -12.f, 0.f), FRotator(0.f, -16.f, 0.f)))
 	{

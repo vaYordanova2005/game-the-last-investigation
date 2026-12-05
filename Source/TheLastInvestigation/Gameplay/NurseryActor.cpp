@@ -1672,6 +1672,8 @@ void ANurseryActor::BuildClues()
 		const FRotator Turn(0.f, FacingYaw(EWall::East), 0.f);
 		if (AClueActor* Clue = SpawnClue(Seat + Turn.RotateVector(FVector(-14.f, -2.f, 0.f)) + FVector(0.f, 0.f, DeskTop), FRotator(0.f, Turn.Yaw + 8.f, 0.f)))
 		{
+			// Not one to pick up (the user's call, 12-05).
+			Clue->SetNeverExamine();
 			FRoomBuilder B(Clue, Clue->GetRootScene());
 			Dress(B.Prop(RoomProps::Tablet, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false),
 				{ { TEXT("Case"), F(TEXT("Case")) }, { TEXT("Screen"), F(TEXT("Screen")) }, { TEXT("Lens"), F(TEXT("Lens")) } });
@@ -1749,6 +1751,8 @@ void ANurseryActor::BuildClues()
 		const FRotator Turn(0.f, FacingYaw(EWall::South), 0.f);
 		if (AClueActor* Clue = SpawnClue(Seat + Turn.RotateVector(FVector(-8.f, -2.f, 92.f)), Turn + FRotator(0.f, -10.f, 0.f)))
 		{
+			// Not one to pick up (the user's call, 12-05).
+			Clue->SetNeverExamine();
 			FRoomBuilder B(Clue, Clue->GetRootScene());
 			Dress(B.Prop(RoomProps::Laptop, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false),
 				{ { TEXT("Case"), F(TEXT("LaptopCase")) }, { TEXT("Keys"), F(TEXT("Keys")) }, { TEXT("Screen"), F(TEXT("Screen")) } });

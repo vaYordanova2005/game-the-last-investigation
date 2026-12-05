@@ -4,6 +4,8 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "EngineUtils.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 
 AClueActor::AClueActor()
 {
@@ -115,7 +117,23 @@ void AClueActor::MakeSmallCluesExaminable(UWorld* World, float MaxHalfSize)
 			const FTransform ToActor = Part->GetComponentTransform().GetRelativeTransform(Clue->GetActorTransform());
 			Body += Part->CalcBounds(ToActor).GetBox();
 		}
-		if (bFurniture || !Body.IsValid)
+		// One thing per place: a pile (letters on one another, frames side by side, a book with glasses
+		// on it) is several objects under one clue, and which of them E would lift cannot be told.
+		// Two or more loose sheets, or two or more imported models, make a pile.
+		int32 Sheets = 0;
+		int32 Models = 0;
+		for (const UPrimitiveComponent* Part : Parts)
+		{
+			const UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Part);
+			if (!Mesh || Mesh->bHiddenInGame || !Mesh->GetStaticMesh())
+			{
+				continue;
+			}
+			const FString Path = Mesh->GetStaticMesh()->GetPathName();
+			Sheets += Path.StartsWith(TEXT("/Engine/BasicShapes/Plane")) ? 1 : 0;
+			Models += Path.StartsWith(TEXT("/Game/")) ? 1 : 0;
+		}
+		if (bFurniture || !Body.IsValid || Sheets >= 2 || Models >= 2)
 		{
 			continue;
 		}
