@@ -204,14 +204,15 @@ private:
 	bool bSwingPrimed = false;
 
 public:
-	/** Where the fist holds the bail, in the camera's frame (cm): forward, right, up. */
 	/** The camera over the capsule's centre (cm), standing and crouched alike. */
 	static constexpr float EyeHeight = 74.f;
 	/** The capsule's half height crouched (90 standing): the eye drops about 40cm. */
 	static constexpr float CrouchedHalfHeight = 50.f;
-	static constexpr float GripForward = 58.f;
-	static constexpr float GripRight = -20.f;
-	static constexpr float GripUp = -6.f;
+	/** Where the fist holds the bail, in the camera's frame (cm): forward, right, up. Low in the
+	 *  frame's left third and far enough out to stay small (was 58, -20, -6: it filled the left half). */
+	static constexpr float GripForward = 70.f;
+	static constexpr float GripRight = -31.f;
+	static constexpr float GripUp = -15.f;
 	/** The hand's turn about the vertical: the bail's wire runs forward and a little left, the forearm back off the frame's lower-left corner. */
 	static constexpr float HandYaw = -45.f;
 	/** The wick's top under the bail's top: make_lantern.py, FLAME_ROOT (BAIL_TOP - WICK_TOP). */
