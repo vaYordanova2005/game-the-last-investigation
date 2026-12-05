@@ -1122,8 +1122,9 @@ void AMasterBedroomActor::BuildDresser(FRoomBuilder& Build)
 		for (const FRow& Row : { FRow{ 10.f, 22.f, BedroomProps::DresserDrawerLow }, FRow{ 33.f, 24.f, BedroomProps::DresserDrawer }, FRow{ 58.f, 24.f, BedroomProps::DresserDrawer } })
 		{
 			const bool bLocked = ColumnX > 0.f && Row.Z0 > 50.f;
-			AOpenableActor* Drawer = SpawnDrawer(Row.Model, Seat + FVector(ColumnX, 22.f, Row.Z0), 77.f, Row.Height, 30.f,
-				bLocked ? FName(TEXT("DresserKey")) : NAME_None);
+			// Not locked: the user did not ask for a lock (12-05). bLocked only names the drawer the
+			// wedding print lies in.
+			AOpenableActor* Drawer = SpawnDrawer(Row.Model, Seat + FVector(ColumnX, 22.f, Row.Z0), 77.f, Row.Height, 30.f);
 			if (bLocked)
 			{
 				DresserLockedDrawer = Drawer;
@@ -1692,21 +1693,6 @@ void AMasterBedroomActor::BuildClues()
 	// The drawer's floor is 2.4 over its origin (make_bedroom.py: drawer).
 	Print(HerTopDrawer, BedroomProps::PrintFamily, FVector(4.f, -17.f, 2.45f), 9.f);
 	Print(DresserLockedDrawer, BedroomProps::PrintWedding, FVector(-10.f, -18.f, 2.45f), -6.f);
-	if (HisTopDrawer)
-	{
-		const FTransform At = FTransform(FRotator(0.f, 38.f, 0.f), FVector(-9.f, -15.f, 2.45f)) * HisTopDrawer->GetLeaf()->GetComponentTransform();
-		FActorSpawnParameters SpawnParams;
-		SpawnParams.Owner = this;
-		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (AKeyPickupActor* SmallKey = GetWorld()->SpawnActor<AKeyPickupActor>(AKeyPickupActor::StaticClass(), At, SpawnParams))
-		{
-			SmallKey->KeyId = TEXT("DresserKey");
-			SmallKey->SetActorScale3D(FVector(0.7f));
-			SmallKey->AttachToComponent(HisTopDrawer->GetLeaf(), FAttachmentTransformRules::KeepWorldTransform);
-			Keys.Add(SmallKey);
-		}
-	}
-
 	// The suitcase, in front of the wardrobes, its lid back.
 	const FVector CaseAt(-262.f, 32.f, 0.f);
 	const FRotator CaseTurn(0.f, 78.f, 0.f);
