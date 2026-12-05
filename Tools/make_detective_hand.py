@@ -7,8 +7,8 @@ and exports it as an FBX the art pipeline imports.
 The only part of him the player ever sees. It used to be a sleeve, a cuff and five boxes, which
 read as a toy; this is the same MakeHuman body the hanged man is made from (Tools/make_hanged_man.py,
 MPFB and the CC0 system assets, see the 2026-11-24 log), in the same dark suit, with the fingers
-curled round a wire and the wrist bent a little under the lantern's weight. Only the forearm and
-the hand are kept: the elbow is behind the camera's edge.
+curled round a wire and the wrist bent a little under the lantern's weight. The hand, the forearm and
+most of the upper arm are kept, so the sleeve always runs out of frame.
 
 Frame (centimetres): the ORIGIN is where the bail's wire passes through the fist. Local +X runs
 along the wire, from the index finger to the little finger; local +Z is the back of the hand, the
@@ -53,9 +53,11 @@ THUMB = (("thumb_01", (8.0, 0.0, -22.0)), ("thumb_02", (22.0, 0.0, -6.0)), ("thu
 # The lantern pulls the wrist down a little and towards the little finger.
 WRIST = (24.0, 0.0, 8.0)
 
-# Everything within this of the forearm-and-hand line is kept, from this far past the elbow.
+# Everything within this of the arm-and-hand line is kept: the forearm, the hand, and the upper arm
+# from the elbow to this fraction of the way to the shoulder. Cut at the elbow, the sleeve's end came
+# into frame on a bigger screen; the upper arm runs it back past the camera.
 KEEP_RADIUS = 0.10
-KEEP_FROM = 0.03
+KEEP_UPPER_ARM = 0.7
 
 
 def build():
@@ -91,6 +93,7 @@ def build():
         return rig.matrix_world @ (bone.head if end == "head" else bone.tail)
 
     marks = {
+        "shoulder": world("upperarm_l"),
         "elbow": world("lowerarm_l"),
         "wrist": world("hand_l"),
         "index_knuckle": world("index_01_l"),
@@ -119,14 +122,15 @@ def build():
 
 
 def keep_arm(obj, marks):
-    """Throws away every face of obj that is not on the forearm or the hand."""
+    """Throws away every face of obj that is not on the arm or the hand (the torso goes)."""
     elbow, wrist, tip = marks["elbow"], marks["wrist"], marks["tip"]
-    axis = (wrist - elbow).normalized()
+    cut = elbow + (marks["shoulder"] - elbow) * KEEP_UPPER_ARM
+    axis = (elbow - cut).normalized()
 
     def near(co):
-        if (co - elbow).dot(axis) < KEEP_FROM:
+        if (co - cut).dot(axis) < 0.0:
             return False
-        for a, b in ((elbow, wrist), (wrist, tip)):
+        for a, b in ((cut, elbow), (elbow, wrist), (wrist, tip)):
             ab = b - a
             t = max(0.0, min(1.0, (co - a).dot(ab) / ab.length_squared))
             if (co - (a + ab * t)).length < KEEP_RADIUS:
@@ -219,7 +223,9 @@ def main():
     f = to_game(forearm.normalized() * 0.01)
     print("HAND forearm direction (game) ({:.3f}, {:.3f}, {:.3f})".format(f.x, f.y, f.z))
     print("HAND wrist (game) {}  fingertip (game) {}".format(tuple(round(c, 1) for c in to_game(wrist)), tuple(round(c, 1) for c in to_game(tip))))
-    print("HAND elbow cut (game) {}".format(tuple(round(c, 1) for c in to_game(inverse @ marks["elbow"]))))
+    cut = marks["elbow"] + (marks["shoulder"] - marks["elbow"]) * KEEP_UPPER_ARM
+    print("HAND elbow (game) {}  arm cut (game) {}".format(tuple(round(c, 1) for c in to_game(inverse @ marks["elbow"])),
+                                                         tuple(round(c, 1) for c in to_game(inverse @ cut))))
     preview(hand)
 
 
