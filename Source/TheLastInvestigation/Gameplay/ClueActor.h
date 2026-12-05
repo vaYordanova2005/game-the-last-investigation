@@ -37,6 +37,9 @@ public:
 
 	bool IsExaminable() const { return bExaminable; }
 
+	/** MakeSmallCluesExaminable leaves this one as set dressing, however small it is. */
+	void SetNeverExamine() { bNeverExamine = true; }
+
 	/**
 	 * Every clue in the house that is small enough to hold in one hand (its visible bounds under
 	 * MaxHalfSize on every axis) and is not furniture (no visible part blocks the pawn) becomes
@@ -58,5 +61,6 @@ private:
 
 	bool bExaminable = false;
 	bool bTakeable = false;
+	bool bNeverExamine = false;
 	FName KeyId = NAME_None;
 };

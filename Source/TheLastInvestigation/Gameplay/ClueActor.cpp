@@ -94,7 +94,7 @@ void AClueActor::MakeSmallCluesExaminable(UWorld* World, float MaxHalfSize)
 	for (TActorIterator<AClueActor> It(World); It; ++It)
 	{
 		AClueActor* Clue = *It;
-		if (Clue->bExaminable)
+		if (Clue->bExaminable || Clue->bNeverExamine)
 		{
 			continue;
 		}

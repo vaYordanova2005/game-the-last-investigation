@@ -173,6 +173,18 @@ private:
 	bool bExamineReturning = false;
 	bool bExamineTaking = false;
 	TArray<TPair<TWeakObjectPtr<UPrimitiveComponent>, FLightingChannels>> ExamineSavedChannels;
+	/** The backs given to flat paper while it is held (BeginExamine). */
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> ExamineBacks;
+	void RemoveExamineBacks();
+
+	/** Things that can be picked up within reach are drawn into custom depth, which M_PickupOutline lines. */
+	void UpdatePickupOutlines(float DeltaTime);
+	TArray<TWeakObjectPtr<AActor>> Pickables;
+	float OutlineClock = 0.f;
+	float OutlineScan = 1.f;
+
+	UPROPERTY(VisibleAnywhere, Category = "Interaction")
+	TObjectPtr<class UPostProcessComponent> OutlinePost;
 
 	// Sway state. SwayLag is in centimetres of trailing offset, not an angle: the arm is heavy and
 	// gets left behind by a fast turn, then swings back.

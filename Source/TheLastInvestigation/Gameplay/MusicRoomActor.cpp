@@ -1553,6 +1553,8 @@ void AMusicRoomActor::BuildClues()
 		const FVector Foot = Desk + Up * (-DeskH * 0.5f - 0.35f + H * 0.5f) + Normal * 0.5f;
 		if (AClueActor* Music = SpawnClue(Foot, FRotator::ZeroRotator))
 		{
+			// Not one to pick up and turn over (the user's call, 12-05).
+			Music->SetNeverExamine();
 			// The clue sits between the two sheets, turned by nothing, so the room's vectors are its own.
 			// The reader's left is -Right: the first page there, the unfinished one on the right.
 			FRoomBuilder B(Music, Music->GetRootScene());
@@ -1591,6 +1593,8 @@ void AMusicRoomActor::BuildClues()
 	// Her music notebook, open on the sideboard in front of them: exercises in pencil, notes in ink.
 	if (AClueActor* Notebook = SpawnClue(Board.TransformPosition(FVector(8.f, 9.f, SideboardTop + 0.4f)), FRotator::ZeroRotator))
 	{
+		// Not one to pick up and turn over (the user's call, 12-05).
+		Notebook->SetNeverExamine();
 		FRoomBuilder B(Notebook, Notebook->GetRootScene());
 		// Read from the room, facing the wall: the top of the page is towards the wall, and the reader's
 		// right is the sideboard's +X.

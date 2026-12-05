@@ -1565,6 +1565,8 @@ void ALivingRoomActor::BuildClues()
 		const FVector Desk = PianoOrigin() + Turn.RotateVector(PianoDeskCentre());
 		if (AClueActor* Music = SpawnClue(Desk, Turn))
 		{
+			// Not one to pick up and turn over (the user's call, 12-05).
+			Music->SetNeverExamine();
 			FRoomBuilder B(Music, Music->GetRootScene());
 			// Open like a book on the desk: two pages, each turned a few degrees off the desk's face
 			// so there is a crease down the middle, standing just in front of it.

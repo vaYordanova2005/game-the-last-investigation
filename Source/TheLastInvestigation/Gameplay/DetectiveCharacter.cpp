@@ -19,6 +19,9 @@
 #include "InputMappingContext.h"
 #include "InputAction.h"
 #include "InputModifiers.h"
+#include "Components/PostProcessComponent.h"
+#include "ClueActor.h"
+#include "EngineUtils.h"
 
 namespace
 {
@@ -129,7 +132,9 @@ ADetectiveCharacter::ADetectiveCharacter()
 	ExamineLight->SetIntensity(0.f);
 	ExamineLight->SetLightColor(FLinearColor(1.f, 0.86f, 0.68f));
 	ExamineLight->SetAttenuationRadius(160.f);
-	ExamineLight->SetSourceRadius(8.f);
+	ExamineLight->SetSourceRadius(1.f);
+	// A phone's glass mirrored the light itself as a white disc across its screen.
+	ExamineLight->SetSpecularScale(0.15f);
 	ExamineLight->SetCastShadows(false);
 	ExamineLight->SetVolumetricScatteringIntensity(0.f);
 	ExamineLight->SetVisibility(false);
@@ -142,13 +147,19 @@ ADetectiveCharacter::ADetectiveCharacter()
 	ExamineFill->SetIntensity(0.f);
 	ExamineFill->SetLightColor(FLinearColor(0.92f, 0.86f, 0.78f));
 	ExamineFill->SetAttenuationRadius(160.f);
-	ExamineFill->SetSourceRadius(12.f);
+	ExamineFill->SetSourceRadius(1.f);
+	ExamineFill->SetSpecularScale(0.15f);
 	ExamineFill->SetCastShadows(false);
 	ExamineFill->SetVolumetricScatteringIntensity(0.f);
 	ExamineFill->SetVisibility(false);
 
 	LanternNearLight->SetVolumetricScatteringIntensity(0.f);
 	LanternNearLight->SetMobility(EComponentMobility::Movable);
+
+	// The line round what can be picked up (M_PickupOutline): unbound, so it applies wherever he is.
+	OutlinePost = CreateDefaultSubobject<UPostProcessComponent>(TEXT("OutlinePost"));
+	OutlinePost->SetupAttachment(GetCapsuleComponent());
+	OutlinePost->bUnbound = true;
 
 	LanternController = CreateDefaultSubobject<UDetectiveLanternComponent>(TEXT("LanternController"));
 	InteractionComponent = CreateDefaultSubobject<UInteractionComponent>(TEXT("InteractionComponent"));
@@ -225,6 +236,15 @@ void ADetectiveCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	BuildLanternArm();
+
+	if (UMaterialInterface* Outline = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_PickupOutline.M_PickupOutline")))
+	{
+		OutlinePost->Settings.WeightedBlendables.Array.Add(FWeightedBlendable(1.f, Outline));
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("M_PickupOutline not found: run Tools/build_art.py -ArtStage=outline"));
+	}
 
 	// Holding something up to the eye: the room behind it goes out of focus and the edges darken.
 	// Blended in by UpdateExamine; at weight 0 the camera adds nothing to the room's own settings.
@@ -325,6 +345,7 @@ void ADetectiveCharacter::Tick(float DeltaTime)
 	UpdateLanternSwing(DeltaTime);
 	UpdateExamine(DeltaTime);
 	UpdateCrouchCamera(DeltaTime);
+	UpdatePickupOutlines(DeltaTime);
 }
 
 void ADetectiveCharacter::UpdateLanternSway(float DeltaTime)
@@ -627,6 +648,32 @@ void ADetectiveCharacter::BeginExamine(AActor* Item)
 		ExamineSavedChannels.Emplace(Part, Part->LightingChannels);
 		Part->SetLightingChannels(false, true, false);
 	}
+
+	// Paper laid as a flat engine Plane has one face: turned over in the hand it vanished. Each gets
+	// a back for as long as it is held, the same sheet turned over a hair behind it.
+	for (UPrimitiveComponent* Part : Parts)
+	{
+		UStaticMeshComponent* Sheet = Cast<UStaticMeshComponent>(Part);
+		if (!Sheet || Sheet->bHiddenInGame || !Sheet->GetStaticMesh()
+			|| Sheet->GetStaticMesh()->GetName() != TEXT("Plane"))
+		{
+			continue;
+		}
+		UStaticMeshComponent* Back = NewObject<UStaticMeshComponent>(Item);
+		Back->SetStaticMesh(Sheet->GetStaticMesh());
+		for (int32 Slot = 0; Slot < Sheet->GetNumMaterials(); ++Slot)
+		{
+			Back->SetMaterial(Slot, Sheet->GetMaterial(Slot));
+		}
+		Back->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Back->SetCastShadow(false);
+		Back->SetMobility(EComponentMobility::Movable);
+		Back->SetupAttachment(Sheet);
+		Back->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -0.02f), FRotator(0.f, 0.f, 180.f));
+		Back->SetLightingChannels(false, true, false);
+		Back->RegisterComponent();
+		ExamineBacks.Add(Back);
+	}
 	const FVector Extent = Body.IsValid ? Body.GetExtent() : FVector(5.f);
 	ExamineCentre = Body.IsValid ? Body.GetCenter() : FVector::ZeroVector;
 	ExamineRadius = Extent.Size();
@@ -665,6 +712,66 @@ void ADetectiveCharacter::EndExamine(bool bTake)
 	}
 }
 
+void ADetectiveCharacter::UpdatePickupOutlines(float DeltaTime)
+{
+	OutlineClock -= DeltaTime;
+	if (OutlineClock > 0.f)
+	{
+		return;
+	}
+	OutlineClock = 0.2f;
+
+	// The list of things that can be picked up, gathered again now and then (rooms are built once,
+	// and a taken thing is destroyed, which the weak pointers notice).
+	OutlineScan -= 0.2f;
+	if (OutlineScan <= 0.f)
+	{
+		OutlineScan = 5.f;
+		Pickables.Reset();
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			const AClueActor* Clue = Cast<AClueActor>(*It);
+			if (It->Implements<UExaminableInterface>() && (!Clue || Clue->IsExaminable()))
+			{
+				Pickables.Add(*It);
+			}
+		}
+	}
+
+	// Lined while within reach and not in his hand.
+	const FVector Eye = FirstPersonCamera->GetComponentLocation();
+	const float Reach = InteractionComponent ? InteractionComponent->TraceDistance : 320.f;
+	for (const TWeakObjectPtr<AActor>& Weak : Pickables)
+	{
+		AActor* Item = Weak.Get();
+		if (!Item)
+		{
+			continue;
+		}
+		const bool bShow = Item != ExamineItem.Get() && FVector::DistSquared(Item->GetActorLocation(), Eye) < FMath::Square(Reach);
+		TInlineComponentArray<UPrimitiveComponent*> Parts(Item);
+		for (UPrimitiveComponent* Part : Parts)
+		{
+			if (Part && !Part->bHiddenInGame && Part->bRenderCustomDepth != bShow)
+			{
+				Part->SetRenderCustomDepth(bShow);
+			}
+		}
+	}
+}
+
+void ADetectiveCharacter::RemoveExamineBacks()
+{
+	for (const TWeakObjectPtr<UStaticMeshComponent>& Back : ExamineBacks)
+	{
+		if (UStaticMeshComponent* B = Back.Get())
+		{
+			B->DestroyComponent();
+		}
+	}
+	ExamineBacks.Reset();
+}
+
 void ADetectiveCharacter::FinishPutBack()
 {
 	for (const TPair<TWeakObjectPtr<UPrimitiveComponent>, FLightingChannels>& Saved : ExamineSavedChannels)
@@ -675,6 +782,7 @@ void ADetectiveCharacter::FinishPutBack()
 		}
 	}
 	ExamineSavedChannels.Reset();
+	RemoveExamineBacks();
 
 	if (AActor* Item = ExamineItem.Get())
 	{
@@ -724,6 +832,7 @@ void ADetectiveCharacter::UpdateExamine(float DeltaTime)
 			Examinable->OnTaken(this);
 		}
 		ExamineSavedChannels.Reset();
+		RemoveExamineBacks();
 		ExamineHomeParent = nullptr;
 		ExamineItem = nullptr;
 		Item->Destroy();

@@ -1845,6 +1845,8 @@ void AKitchenActor::BuildClues()
 		const FVector At(WestX() + 250.f, SouthY() - CounterDepth * 0.5f + 4.f, F + CounterHeight);
 		if (AClueActor* Book = SpawnClue(At, FRotator::ZeroRotator))
 		{
+			// Not one to pick up and turn over (the user's call, 12-05).
+			Book->SetNeverExamine();
 			FRoomBuilder B(Book, Book->GetRootScene());
 			UMaterialInterface* Boards = B.Flat(FLinearColor(0.035f, 0.018f, 0.012f), 0.85f);
 			const float Yaw = 6.f;
