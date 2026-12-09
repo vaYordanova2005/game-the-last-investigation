@@ -1,5 +1,6 @@
 #include "RoomHUD.h"
 #include "../UI/SInteractionPrompt.h"
+#include "../UI/SNotebook.h"
 #include "DetectiveCharacter.h"
 #include "InteractionComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -21,9 +22,18 @@ void ARoomHUD::BeginPlay()
 		{
 			if (const ADetectiveCharacter* Character = WeakCharacter.Get())
 			{
+				if (Character->IsNotebookOpen())
+				{
+					return FText::GetEmpty();
+				}
 				if (Character->IsExamining())
 				{
 					return Character->GetExaminePrompt();
+				}
+				const FText Toast = Character->GetNotebookToast();
+				if (!Toast.IsEmpty())
+				{
+					return Toast;
 				}
 				if (const UInteractionComponent* Interaction = Character->FindComponentByClass<UInteractionComponent>())
 				{
@@ -39,6 +49,9 @@ void ARoomHUD::BeginPlay()
 		});
 
 	GEngine->GameViewport->AddViewportWidgetContent(PromptWidget.ToSharedRef());
+
+	SAssignNew(NotebookWidget, SNotebook).Character(WeakCharacter);
+	GEngine->GameViewport->AddViewportWidgetContent(NotebookWidget.ToSharedRef(), 10);
 }
 
 void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -48,6 +61,11 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		GEngine->GameViewport->RemoveViewportWidgetContent(PromptWidget.ToSharedRef());
 	}
 	PromptWidget.Reset();
+	if (NotebookWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(NotebookWidget.ToSharedRef());
+	}
+	NotebookWidget.Reset();
 
 	Super::EndPlay(EndPlayReason);
 }

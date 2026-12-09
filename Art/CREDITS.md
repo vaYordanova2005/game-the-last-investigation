@@ -129,8 +129,11 @@ https://static.makehumancommunity.org — the body and his clothes are built in 
 | `Art/Source/Textures/study_*` | `Tools/make_study_art.py` | the case board, the portrait of the man in the black hat, the city map, the case file's cover, two prints, the burgundy carpet |
 | `Art/Source/Models/exterior_*` | `Tools/make_exterior.py` (Blender) | the black double front door, the porch's posts and brackets, the gable finials, the turret's spire, the chimney pots, the louvred shutters |
 | `Art/Source/Textures/exterior_ivy_*` | `Tools/make_exterior_art.py` | the ivy on the walls |
+| `Content/UI/notebook_spread.png` | `Tools/make_notebook_art.py` | the open notebook's leather and pages |
 
 The stained-glass inscription, the wine labels, the crate brands, the library's spines, maps and calendar and the music room's scores, programme, certificates and spines are set in Cinzel (SIL Open Font License, `Content/Fonts/OFL.txt`).
+
+The words in the notebook are set in Caveat by The Caveat Project Authors (SIL Open Font License, `Content/Fonts/OFL-Caveat.txt`), from Google Fonts.
 
 ## Natural Earth (public domain)
 

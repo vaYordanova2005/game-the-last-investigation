@@ -25,6 +25,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "LanternPickupActor.h"
 #include "MasterBedroomActor.h"
+#include "NotebookEntries.h"
 
 namespace
 {
@@ -236,6 +237,19 @@ void ADetectiveCharacter::BuildInputActions()
 	ToggleLanternAction = NewObject<UInputAction>(this, TEXT("IA_ToggleLantern"));
 	ToggleLanternAction->ValueType = EInputActionValueType::Boolean;
 	MappingContext->MapKey(ToggleLanternAction, EKeys::L);
+
+	// The notebook. A and D move him as well, but he does not move while it is open.
+	NotebookAction = NewObject<UInputAction>(this, TEXT("IA_Notebook"));
+	NotebookAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(NotebookAction, EKeys::Tab);
+	NotebookPrevAction = NewObject<UInputAction>(this, TEXT("IA_NotebookPrev"));
+	NotebookPrevAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(NotebookPrevAction, EKeys::A);
+	MappingContext->MapKey(NotebookPrevAction, EKeys::Left);
+	NotebookNextAction = NewObject<UInputAction>(this, TEXT("IA_NotebookNext"));
+	NotebookNextAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(NotebookNextAction, EKeys::D);
+	MappingContext->MapKey(NotebookNextAction, EKeys::Right);
 }
 
 void ADetectiveCharacter::BeginPlay()
@@ -352,6 +366,7 @@ void ADetectiveCharacter::Tick(float DeltaTime)
 	UpdateLanternSwing(DeltaTime);
 	UpdateExamine(DeltaTime);
 	UpdateWakeUp(DeltaTime);
+	NotebookToastTime = FMath::Max(NotebookToastTime - DeltaTime, 0.f);
 	if (!bWaking && WakeRigDrop > 0.f)
 	{
 		WakeRigDrop = FMath::FInterpTo(WakeRigDrop, 0.f, DeltaTime, 4.5f);
@@ -501,12 +516,15 @@ void ADetectiveCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		EIC->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &ADetectiveCharacter::HandleZoom);
 		EIC->BindAction(CrouchAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCrouch);
 		EIC->BindAction(ToggleLanternAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleToggleLantern);
+		EIC->BindAction(NotebookAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNotebook);
+		EIC->BindAction(NotebookPrevAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNotebookPrev);
+		EIC->BindAction(NotebookNextAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNotebookNext);
 	}
 }
 
 void ADetectiveCharacter::HandleMove(const FInputActionValue& Value)
 {
-	if (bWaking)
+	if (bWaking || bNotebookOpen)
 	{
 		return;
 	}
@@ -528,7 +546,7 @@ void ADetectiveCharacter::HandleMove(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 {
-	if (bWaking)
+	if (bWaking || bNotebookOpen)
 	{
 		return;
 	}
@@ -552,7 +570,7 @@ void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleInteract(const FInputActionValue& Value)
 {
-	if (bWaking)
+	if (bWaking || bNotebookOpen)
 	{
 		return;
 	}
@@ -578,7 +596,7 @@ void ADetectiveCharacter::HandleZoom(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleCrouch(const FInputActionValue& Value)
 {
-	if (IsExamining() || bWaking)
+	if (IsExamining() || bWaking || bNotebookOpen)
 	{
 		return;
 	}
@@ -597,11 +615,67 @@ void ADetectiveCharacter::HandleCrouch(const FInputActionValue& Value)
 void ADetectiveCharacter::HandleToggleLantern(const FInputActionValue& Value)
 {
 	// Only a lantern in his hand: the one he wakes beside is cold until he has picked it up.
-	if (bWaking || !bCarryingLantern)
+	if (bWaking || !bCarryingLantern || bNotebookOpen)
 	{
 		return;
 	}
 	SetLanternLit(!bLanternLit);
+}
+
+void ADetectiveCharacter::HandleNotebook(const FInputActionValue& Value)
+{
+	if (bWaking || IsExamining())
+	{
+		return;
+	}
+	bNotebookOpen = !bNotebookOpen;
+	if (bNotebookOpen)
+	{
+		NotebookToastTime = 0.f;
+		GetCharacterMovement()->StopMovementImmediately();
+	}
+}
+
+void ADetectiveCharacter::HandleNotebookPrev(const FInputActionValue& Value)
+{
+	if (bNotebookOpen)
+	{
+		NotebookPage = FMath::Max(NotebookPage - 1, 0);
+	}
+}
+
+void ADetectiveCharacter::HandleNotebookNext(const FInputActionValue& Value)
+{
+	if (bNotebookOpen)
+	{
+		NotebookPage = FMath::Clamp(NotebookPage + 1, 0, FMath::Max(NotebookPages.Num() - 1, 0));
+	}
+}
+
+void ADetectiveCharacter::AddNotebookEntry(FName EntryId)
+{
+	if (EntryId.IsNone() || NotebookPages.Contains(EntryId) || !NotebookEntries::Find(EntryId))
+	{
+		return;
+	}
+	NotebookPages.Add(EntryId);
+	// Opened next time on the page just found.
+	NotebookPage = NotebookPages.Num() - 1;
+	NotebookToastTime = 4.5f;
+}
+
+void ADetectiveCharacter::OpenNotebookAt(int32 Page)
+{
+	NotebookPage = FMath::Clamp(Page, 0, FMath::Max(NotebookPages.Num() - 1, 0));
+	bNotebookOpen = true;
+	NotebookToastTime = 0.f;
+}
+
+FText ADetectiveCharacter::GetNotebookToast() const
+{
+	return NotebookToastTime > 0.f && !bNotebookOpen
+		? NSLOCTEXT("Detective", "NotebookAdded", "Added to the notebook   [Tab]")
+		: FText::GetEmpty();
 }
 
 void ADetectiveCharacter::SetLanternLit(bool bLit)
@@ -958,6 +1032,11 @@ void ADetectiveCharacter::BeginExamine(AActor* Item)
 
 void ADetectiveCharacter::EndExamine(bool bTake)
 {
+	// Looked at: its words go into the notebook, taken or put back.
+	if (const IExaminableInterface* Examinable = Cast<IExaminableInterface>(ExamineItem.Get()))
+	{
+		AddNotebookEntry(Examinable->GetNotebookEntry());
+	}
 	bExamineReturning = true;
 	bExamineTaking = bTake;
 	// Taken: from where it is held, not from where it lay. Put back: from where it lay.

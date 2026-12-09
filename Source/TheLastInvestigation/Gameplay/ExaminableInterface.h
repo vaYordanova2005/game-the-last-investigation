@@ -27,4 +27,7 @@ public:
 
 	/** Called once it has been taken, just before the actor is destroyed. */
 	virtual void OnTaken(ADetectiveCharacter* Detective) = 0;
+
+	/** The notebook page its words open once it has been looked at (NotebookEntries), or none. */
+	virtual FName GetNotebookEntry() const { return NAME_None; }
 };

@@ -40,6 +40,9 @@ public:
 	/** MakeSmallCluesExaminable leaves this one as set dressing, however small it is. */
 	void SetNeverExamine() { bNeverExamine = true; }
 
+	/** The notebook page that looking at it opens (NotebookEntries). */
+	void SetNotebookEntry(FName InEntry) { NotebookEntry = InEntry; }
+
 	/**
 	 * Every clue in the house that is small enough to hold in one hand (its visible bounds under
 	 * MaxHalfSize on every axis) and is not furniture (no visible part blocks the pawn) becomes
@@ -51,6 +54,7 @@ public:
 	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
 	virtual bool IsTakeable() const override { return bTakeable; }
 	virtual void OnTaken(ADetectiveCharacter* Detective) override;
+	virtual FName GetNotebookEntry() const override { return NotebookEntry; }
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Clue")
@@ -63,4 +67,5 @@ private:
 	bool bTakeable = false;
 	bool bNeverExamine = false;
 	FName KeyId = NAME_None;
+	FName NotebookEntry = NAME_None;
 };

@@ -2,6 +2,7 @@
 #include "ClueActor.h"
 #include "ExaminableInterface.h"
 #include "DetectiveCharacter.h"
+#include "NotebookEntries.h"
 #include "EngineUtils.h"
 #include "Components/LightComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -147,6 +148,20 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 			PC->SetIgnoreLookInput(true);
 			PC->SetIgnoreMoveInput(true);
 
+			// -RoomShotNotebook=<page>: every page found and the notebook open at that one (1-based),
+			// for checking its look (with -RoomShotUI).
+			int32 NotebookShotPage = 0;
+			if (FParse::Value(FCommandLine::Get(), TEXT("-RoomShotNotebook="), NotebookShotPage))
+			{
+				if (ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(PC->GetPawn()))
+				{
+					for (const FNotebookEntry& Entry : NotebookEntries::All())
+					{
+						Detective->AddNotebookEntry(Entry.Id);
+					}
+					Detective->OpenNotebookAt(NotebookShotPage - 1);
+				}
+			}
 			// -RoomShotExamine: lift the examinable thing nearest the eye up to it, for checking
 			// how a held object looks (it is lifted in the 0.35 s before the capture).
 			if (FParse::Param(FCommandLine::Get(), TEXT("RoomShotExamine")))

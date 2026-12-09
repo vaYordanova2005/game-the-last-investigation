@@ -61,13 +61,27 @@ public:
 	bool IsWakingUp() const { return bWaking; }
 
 	/**
-	 * Sets the lantern down, burning, on the floor beside him (ahead and to the right of where he
-	 * faces), hides the hand and leaves an ALanternPickupActor there for E. The waking does it.
+	 * Sets the lantern down, gone out, on the edge of the bed (AMasterBedroomActor::LanternRestSpot),
+	 * hides the hand and leaves an ALanternPickupActor there for E. The waking does it.
 	 */
 	void PutLanternDown();
 	/** Takes the lantern back into the hand; the arm comes up into the frame with it. */
 	void PickUpLantern();
 	bool IsCarryingLantern() const { return bCarryingLantern; }
+
+	/**
+	 * The notebook: the words of the things he has found, one page each, in the order found
+	 * (NotebookEntries). Tab opens and closes it; A/D or the arrows turn the pages. He does not move
+	 * while it is open.
+	 */
+	void AddNotebookEntry(FName EntryId);
+	const TArray<FName>& GetNotebookPages() const { return NotebookPages; }
+	bool IsNotebookOpen() const { return bNotebookOpen; }
+	int32 GetNotebookPage() const { return NotebookPage; }
+	/** Opens the notebook at a page (0-based, clamped): for stills of it (-RoomShotNotebook). */
+	void OpenNotebookAt(int32 Page);
+	/** The line that says a page has just been added, while it shows; empty otherwise. */
+	FText GetNotebookToast() const;
 
 private:
 	void HandleMove(const FInputActionValue& Value);
@@ -78,6 +92,9 @@ private:
 	/** L: puts the lantern out or lights it again (the flame and both of its lights). */
 	void HandleToggleLantern(const FInputActionValue& Value);
 	void SetLanternLit(bool bLit);
+	void HandleNotebook(const FInputActionValue& Value);
+	void HandleNotebookPrev(const FInputActionValue& Value);
+	void HandleNotebookNext(const FInputActionValue& Value);
 	void UpdateCrouchCamera(float DeltaTime);
 	void UpdateWakeUp(float DeltaTime);
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
@@ -179,6 +196,21 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> ToggleLanternAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> NotebookAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> NotebookPrevAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> NotebookNextAction;
+
+	TArray<FName> NotebookPages;
+	bool bNotebookOpen = false;
+	int32 NotebookPage = 0;
+	/** Seconds left of the "added to the notebook" line. */
+	float NotebookToastTime = 0.f;
 
 	bool bLanternLit = true;
 	/** Lit at least once since he woke: the L hint is shown until then. */

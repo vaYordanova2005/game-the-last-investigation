@@ -5,8 +5,9 @@
 #include "RoomHUD.generated.h"
 
 class SInteractionPrompt;
+class SNotebook;
 
-/** Hosts the interaction-prompt Slate widget, following the same viewport-widget pattern as the main menu. */
+/** Hosts the interaction prompt and the notebook (Slate widgets), following the same viewport-widget pattern as the main menu. */
 UCLASS()
 class ARoomHUD : public AHUD
 {
@@ -18,4 +19,5 @@ public:
 
 private:
 	TSharedPtr<SInteractionPrompt> PromptWidget;
+	TSharedPtr<SNotebook> NotebookWidget;
 };

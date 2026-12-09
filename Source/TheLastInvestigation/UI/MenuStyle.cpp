@@ -40,4 +40,14 @@ namespace MenuStyle
 	{
 		return LoadFont(TEXT("Cinzel-Regular.ttf"), 20);
 	}
+
+	FSlateFontInfo Cinzel(float Size, bool bBold)
+	{
+		return LoadFont(bBold ? TEXT("Cinzel-Bold.ttf") : TEXT("Cinzel-Regular.ttf"), Size);
+	}
+
+	FSlateFontInfo HandFont(float Size)
+	{
+		return LoadFont(TEXT("Caveat-Regular.ttf"), Size);
+	}
 }
