@@ -97,6 +97,7 @@ PICTURES = {
     "artwork": (0, 0, 1024, 658),
     "wedding": (0, 680, 256, 320),
     "family": (280, 680, 320, 256),
+    "kiss": (620, 680, 256, 320),
 }
 
 # Shared with MasterBedroomActor.h.
@@ -407,7 +408,9 @@ def print_family():
 
 
 def print_wedding():
-    return print_card("wedding", 10.0, 12.5)
+    # The kiss at the altar, not the framed cake on her nightstand: the notebook's page about
+    # Eleanor is about this photograph (12-09).
+    return print_card("kiss", 10.0, 12.5)
 
 
 def bench():

@@ -1,4 +1,5 @@
 #include "MasterBedroomActor.h"
+#include "NotebookEntries.h"
 #include "RoomBuildLibrary.h"
 #include "StormWindowActor.h"
 #include "ClueActor.h"
@@ -1676,9 +1677,9 @@ void AMasterBedroomActor::BuildClues()
 	}
 
 	// In the drawers (the pilot of examining, 12-03). Her top drawer: a loose print of the three of
-	// them on the beach, to be kept. His: the small key to the dresser's locked drawer. The locked
-	// drawer: their wedding photograph, out of its frame.
-	auto Print = [this](AOpenableActor* Drawer, const TCHAR* Model, const FVector& At, float Yaw)
+	// them on a trip (family_china), to be kept. The dresser's top right drawer (no longer locked, 12-05): their
+	// wedding photograph, out of its frame. What she wrote on the backs opens a notebook page each.
+	auto Print = [this](AOpenableActor* Drawer, const TCHAR* Model, const FVector& At, float Yaw, FName Entry)
 	{
 		if (AClueActor* Clue = SpawnClueOn(Drawer, At, FRotator(0.f, Yaw, 0.f)))
 		{
@@ -1689,11 +1690,12 @@ void AMasterBedroomActor::BuildClues()
 				BedroomNoDecals(Card);
 			}
 			Clue->MakeExaminable(true);
+			Clue->SetNotebookEntry(Entry);
 		}
 	};
 	// The drawer's floor is 2.4 over its origin (make_bedroom.py: drawer).
-	Print(HerTopDrawer, BedroomProps::PrintFamily, FVector(4.f, -17.f, 2.45f), 9.f);
-	Print(DresserLockedDrawer, BedroomProps::PrintWedding, FVector(-10.f, -18.f, 2.45f), -6.f);
+	Print(HerTopDrawer, BedroomProps::PrintFamily, FVector(4.f, -17.f, 2.45f), 9.f, NotebookEntries::TripPhoto);
+	Print(DresserLockedDrawer, BedroomProps::PrintWedding, FVector(-10.f, -18.f, 2.45f), -6.f, NotebookEntries::WeddingPhoto);
 	// The suitcase, in front of the wardrobes, its lid back.
 	const FVector CaseAt(-262.f, 32.f, 0.f);
 	const FRotator CaseTurn(0.f, 78.f, 0.f);

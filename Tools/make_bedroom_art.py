@@ -12,6 +12,7 @@ below, shared with Tools/make_bedroom.py, whose frames carry UVs into it) of
               white room, and the only thing in the house that was never meant to look old.
     wedding   the wedding photograph on her nightstand: the two of them on the steps of a church.
     family    the family photograph on the cabinet under the television: the three of them on a beach.
+    kiss      the loose wedding print in the dresser drawer: the kiss at the altar (the user's photo).
 
 and bedroom_paint: the room's white paint, tileable, one repeat every 120cm (MasterBedroomActor.cpp:
 BedroomPaint). Painted plaster that was smooth when it was done: a faint roller stipple, the
@@ -42,6 +43,7 @@ PICTURES = {
     "artwork": (0, 0, 1024, 658),
     "wedding": (0, 680, 256, 320),
     "family": (280, 680, 320, 256),
+    "kiss": (620, 680, 256, 320),
 }
 
 
@@ -94,6 +96,22 @@ def make_wedding_cake():
     cw, ch = PICTURES["wedding"][2:]
     img = Image.open(WEDDING_CAKE_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((cw, ch), Image.LANCZOS)
     return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1311)
+
+
+WEDDING_KISS_SOURCE = os.path.join(os.path.dirname(WEDDING_DANCE_SOURCE), "wedding_kiss.png")
+# Crop of the source (x, y, w, h), 4:5 like the print: the two of them at the altar.
+WEDDING_KISS_CROP = (90, 0, 485, 606)
+
+
+def make_wedding_kiss():
+    """The user's photograph of the kiss at the altar, the loose print in the dresser drawer: the
+    notebook's page about Eleanor is about this photograph and is drawn from it (12-09)."""
+    if not os.path.exists(WEDDING_KISS_SOURCE):
+        return make_wedding()
+    x, y, w, h = WEDDING_KISS_CROP
+    cw, ch = PICTURES["kiss"][2:]
+    img = Image.open(WEDDING_KISS_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((cw, ch), Image.LANCZOS)
+    return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1317)
 
 
 FAMILY_CHINA_SOURCE = os.path.join(os.path.dirname(WEDDING_DANCE_SOURCE), "family_china.png")
@@ -216,14 +234,14 @@ def make_family():
 
 def build_pictures():
     out = np.ones((SIZE, SIZE, 3), dtype=np.float32) * np.array([0.86, 0.84, 0.80])
-    for name, make in (("artwork", make_wedding_dance), ("wedding", make_wedding_cake), ("family", make_family_china)):
+    for name, make in (("artwork", make_wedding_dance), ("wedding", make_wedding_cake), ("family", make_family_china), ("kiss", make_wedding_kiss)):
         x, y, w, h = PICTURES[name]
         out[y:y + h, x:x + w] = make()
     # Canvas is matt; the prints keep a little of their gloss under the glass.
     arm = np.zeros((SIZE, SIZE, 3), dtype=np.float32)
     arm[..., 0] = 1.0
     arm[..., 1] = 0.88
-    for name in ("wedding", "family"):
+    for name in ("wedding", "family", "kiss"):
         x, y, w, h = PICTURES[name]
         arm[y:y + h, x:x + w, 1] = 0.45
     height = noise(SIZE, SIZE, 260, 741, octaves=2) * 0.3
