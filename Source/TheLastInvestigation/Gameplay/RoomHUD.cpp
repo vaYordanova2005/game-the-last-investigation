@@ -27,8 +27,13 @@ void ARoomHUD::BeginPlay()
 				}
 				if (const UInteractionComponent* Interaction = Character->FindComponentByClass<UInteractionComponent>())
 				{
-					return Interaction->GetCurrentPromptText();
+					const FText Prompt = Interaction->GetCurrentPromptText();
+					if (!Prompt.IsEmpty())
+					{
+						return Prompt;
+					}
 				}
+				return Character->GetHintPrompt();
 			}
 			return FText::GetEmpty();
 		});

@@ -22,6 +22,9 @@
 #include "Components/PostProcessComponent.h"
 #include "ClueActor.h"
 #include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
+#include "LanternPickupActor.h"
+#include "MasterBedroomActor.h"
 
 namespace
 {
@@ -229,6 +232,10 @@ void ADetectiveCharacter::BuildInputActions()
 	CrouchAction->ValueType = EInputActionValueType::Boolean;
 	MappingContext->MapKey(CrouchAction, EKeys::C);
 	MappingContext->MapKey(CrouchAction, EKeys::LeftControl);
+
+	ToggleLanternAction = NewObject<UInputAction>(this, TEXT("IA_ToggleLantern"));
+	ToggleLanternAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(ToggleLanternAction, EKeys::L);
 }
 
 void ADetectiveCharacter::BeginPlay()
@@ -344,6 +351,12 @@ void ADetectiveCharacter::Tick(float DeltaTime)
 	UpdateLanternSway(DeltaTime);
 	UpdateLanternSwing(DeltaTime);
 	UpdateExamine(DeltaTime);
+	UpdateWakeUp(DeltaTime);
+	if (!bWaking && WakeRigDrop > 0.f)
+	{
+		WakeRigDrop = FMath::FInterpTo(WakeRigDrop, 0.f, DeltaTime, 4.5f);
+		WakeRigDrop = WakeRigDrop < 0.05f ? 0.f : WakeRigDrop;
+	}
 	UpdateCrouchCamera(DeltaTime);
 	UpdatePickupOutlines(DeltaTime);
 }
@@ -396,13 +409,13 @@ void ADetectiveCharacter::UpdateLanternSway(float DeltaTime)
 		FMath::Clamp(PitchRate * 0.02f, -6.f, 6.f));
 	SwayLag = FMath::VInterpTo(SwayLag, LagTarget, DeltaTime, 7.f);
 
-	LanternRig->SetRelativeLocation(Stride + SwayLag);
+	LanternRig->SetRelativeLocation(Stride + SwayLag + FVector(0.f, 0.f, -WakeRigDrop));
 	LanternRig->SetRelativeRotation(FRotator(SwayLag.Z * 0.7f, SwayLag.Y * 0.9f, -SwayLag.Y * 0.6f));
 }
 
 void ADetectiveCharacter::UpdateLanternSwing(float DeltaTime)
 {
-	if (!LanternMesh || !LanternRig || DeltaTime <= KINDA_SMALL_NUMBER)
+	if (!LanternMesh || !LanternRig || !bCarryingLantern || DeltaTime <= KINDA_SMALL_NUMBER)
 	{
 		return;
 	}
@@ -487,11 +500,16 @@ void ADetectiveCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleInteract);
 		EIC->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &ADetectiveCharacter::HandleZoom);
 		EIC->BindAction(CrouchAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCrouch);
+		EIC->BindAction(ToggleLanternAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleToggleLantern);
 	}
 }
 
 void ADetectiveCharacter::HandleMove(const FInputActionValue& Value)
 {
+	if (bWaking)
+	{
+		return;
+	}
 	if (IsExamining())
 	{
 		return;
@@ -510,6 +528,10 @@ void ADetectiveCharacter::HandleMove(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 {
+	if (bWaking)
+	{
+		return;
+	}
 	const FVector2D Axis = Value.Get<FVector2D>();
 	if (IsExamining())
 	{
@@ -530,6 +552,10 @@ void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleInteract(const FInputActionValue& Value)
 {
+	if (bWaking)
+	{
+		return;
+	}
 	if (IsExamining())
 	{
 		if (!bExamineReturning)
@@ -552,7 +578,7 @@ void ADetectiveCharacter::HandleZoom(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleCrouch(const FInputActionValue& Value)
 {
-	if (IsExamining())
+	if (IsExamining() || bWaking)
 	{
 		return;
 	}
@@ -564,6 +590,42 @@ void ADetectiveCharacter::HandleCrouch(const FInputActionValue& Value)
 	{
 		Crouch();
 	}
+}
+
+// Visibility, not intensity: the lantern component sets the lights' intensity and the flame's scale
+// every frame for the flicker, and a hidden component keeps its values but neither lights nor draws.
+void ADetectiveCharacter::HandleToggleLantern(const FInputActionValue& Value)
+{
+	// Only a lantern in his hand: the one he wakes beside is cold until he has picked it up.
+	if (bWaking || !bCarryingLantern)
+	{
+		return;
+	}
+	SetLanternLit(!bLanternLit);
+}
+
+void ADetectiveCharacter::SetLanternLit(bool bLit)
+{
+	bLanternLit = bLit;
+	bLanternEverLit |= bLit;
+	for (USceneComponent* Part : { static_cast<USceneComponent*>(LanternLight), static_cast<USceneComponent*>(LanternNearLight),
+								   static_cast<USceneComponent*>(FlameMesh) })
+	{
+		if (Part)
+		{
+			Part->SetVisibility(bLit);
+		}
+	}
+}
+
+FText ADetectiveCharacter::GetHintPrompt() const
+{
+	// Until he has lit it once: the one thing the game tells him about the lantern.
+	if (bCarryingLantern && !bLanternLit && !bLanternEverLit && !bWaking)
+	{
+		return NSLOCTEXT("Detective", "LightLanternHint", "[L] Light the lantern");
+	}
+	return FText::GetEmpty();
 }
 
 // The capsule changes height in one frame and the camera, fixed to it, would jump with it. The jump
@@ -582,11 +644,207 @@ void ADetectiveCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHe
 
 void ADetectiveCharacter::UpdateCrouchCamera(float DeltaTime)
 {
+	if (bWaking)
+	{
+		return;
+	}
 	FVector At = FirstPersonCamera->GetRelativeLocation();
 	if (!FMath::IsNearlyEqual(At.Z, EyeHeight, 0.01f))
 	{
 		At.Z = FMath::FInterpTo(At.Z, EyeHeight, DeltaTime, 7.f);
 		FirstPersonCamera->SetRelativeLocation(At);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// The waking.
+// ---------------------------------------------------------------------------------------------
+
+namespace
+{
+	/** Piecewise linear through (time, value) keys; held at the ends. */
+	float WakeCurve(float T, std::initializer_list<FVector2f> Keys)
+	{
+		const FVector2f* Prev = nullptr;
+		for (const FVector2f& Key : Keys)
+		{
+			if (T <= Key.X)
+			{
+				if (!Prev)
+				{
+					return Key.Y;
+				}
+				const float Alpha = (T - Prev->X) / FMath::Max(Key.X - Prev->X, KINDA_SMALL_NUMBER);
+				return FMath::Lerp(Prev->Y, Key.Y, FMath::SmoothStep(0.f, 1.f, Alpha));
+			}
+			Prev = &Key;
+		}
+		return Prev ? Prev->Y : 0.f;
+	}
+}
+
+void ADetectiveCharacter::BeginWakeUp(float StartAt, bool bHold)
+{
+	bWaking = true;
+	bWakeHold = bHold;
+	WakeTime = StartAt;
+	WakeYaw = GetControlRotation().Yaw;
+	// The game mode starts this as the player logs in, before the rooms have run BeginPlay: there is no
+	// floor yet to trace, and a lantern put down now went in under the boards. It goes down on the
+	// first frame of the waking instead; the hand is out of sight from the start.
+	bLanternToFloor = true;
+	if (HandMesh)
+	{
+		HandMesh->SetVisibility(false);
+	}
+	if (HasActorBegunPlay() && GetWorld() && GetWorld()->HasBegunPlay())
+	{
+		bLanternToFloor = false;
+		PutLanternDown();
+	}
+	UpdateWakeUp(0.f);
+}
+
+void ADetectiveCharacter::PutLanternDown()
+{
+	if (!bCarryingLantern || !LanternMesh || !GetWorld())
+	{
+		return;
+	}
+
+	// On the edge of the bed, where it is seen (on the floor beside him nobody looked down).
+	// Beside him on the floor if the room is not there.
+	const FRotator Facing(0.f, GetControlRotation().Yaw, 0.f);
+	FVector Spot = GetActorLocation() + Facing.RotateVector(FVector(40.f, 52.f, 0.f));
+	float RestYaw = Facing.Yaw + 70.f;
+	bool bOnBed = false;
+	for (TActorIterator<AMasterBedroomActor> It(GetWorld()); It; ++It)
+	{
+		Spot = It->LanternRestSpot();
+		RestYaw = It->GetActorRotation().Yaw + 205.f;
+		bOnBed = true;
+		break;
+	}
+	FHitResult Floor;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(LanternFloor), false, this);
+	// The bedding over the mattress, if it answers a trace; otherwise the mattress top.
+	FHitResult Bedding;
+	if (bOnBed && GetWorld()->LineTraceSingleByChannel(Bedding, Spot + FVector(0.f, 0.f, 40.f), Spot - FVector(0.f, 0.f, 10.f), ECC_Visibility, Params))
+	{
+		Spot.Z = Bedding.ImpactPoint.Z;
+	}
+	if (!bOnBed && GetWorld()->LineTraceSingleByChannel(Floor, Spot + FVector(0.f, 0.f, 50.f), Spot - FVector(0.f, 0.f, 300.f), ECC_Visibility, Params))
+	{
+		Spot = Floor.ImpactPoint;
+	}
+	else if (!bOnBed)
+	{
+		Spot.Z -= GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	}
+
+	// The mesh's origin is the top of its bail; stand its foot on the floor.
+	float FootBelowOrigin = 0.f;
+	if (const UStaticMesh* LanternShape = LanternMesh->GetStaticMesh())
+	{
+		FootBelowOrigin = -LanternShape->GetBoundingBox().Min.Z;
+	}
+	LanternMesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	LanternMesh->SetWorldLocationAndRotation(Spot + FVector(0.f, 0.f, FootBelowOrigin), FRotator(0.f, RestYaw, 0.f));
+	if (HandMesh)
+	{
+		HandMesh->SetVisibility(false);
+	}
+	bCarryingLantern = false;
+	// He wakes in the dark: the lantern beside him has gone out. The pickup outline is what finds it.
+	SetLanternLit(false);
+	bLanternEverLit = false;
+	LanternMesh->SetRenderCustomDepth(true);
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	GetWorld()->SpawnActor<ALanternPickupActor>(Spot, FRotator(0.f, Facing.Yaw, 0.f), SpawnParams);
+	UE_LOG(LogTemp, Log, TEXT("Wake: lantern set down at %s (%s)"), *Spot.ToString(), bOnBed ? TEXT("on the bed") : Floor.bBlockingHit ? TEXT("floor") : TEXT("no floor found"));
+}
+
+void ADetectiveCharacter::PickUpLantern()
+{
+	if (bCarryingLantern || !LanternMesh || !LanternRig)
+	{
+		return;
+	}
+	LanternMesh->AttachToComponent(LanternRig, FAttachmentTransformRules::KeepRelativeTransform);
+	LanternMesh->SetRelativeLocationAndRotation(FVector(GripForward, GripRight, GripUp), FRotator(0.f, HandYaw, 0.f));
+	if (HandMesh)
+	{
+		HandMesh->SetVisibility(true);
+	}
+	bCarryingLantern = true;
+	LanternMesh->SetRenderCustomDepth(false);
+	bSwingPrimed = false;
+	// The arm comes up into the frame from below.
+	WakeRigDrop = 45.f;
+}
+
+void ADetectiveCharacter::UpdateWakeUp(float DeltaTime)
+{
+	if (!bWaking)
+	{
+		return;
+	}
+	if (bLanternToFloor && DeltaTime > 0.f)
+	{
+		bLanternToFloor = false;
+		PutLanternDown();
+	}
+	if (!bWakeHold)
+	{
+		WakeTime += DeltaTime;
+	}
+	const float T = WakeTime;
+	const float Standing = EyeHeight;
+	const float Lying = WakeLyingEye - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+
+	// Lying on his back with the head turned a little: looking up at the man over him, feet to
+	// head. Then up to an elbow, a breath, and up onto his feet, ending on the waking pose's
+	// slight downward look.
+	const float Breath = FMath::Sin(T * 1.9f) * 0.8f;
+	const float EyeZ = WakeCurve(T, { {7.5f, Lying}, {9.0f, Lying + 34.f}, {9.8f, Lying + 36.f}, {11.8f, Standing + 3.f}, {WakeDuration, Standing} })
+		+ (T < 7.5f ? Breath : 0.f);
+	const float Back = WakeCurve(T, { {7.5f, -18.f}, {9.0f, -12.f}, {11.8f, 0.f} });
+	const float Pitch = WakeCurve(T, { {3.f, 34.f}, {7.5f, 31.f}, {9.0f, 20.f}, {9.8f, 18.f}, {11.8f, -9.f}, {WakeDuration, -7.f} })
+		+ (T < 7.5f ? Breath * 0.6f : 0.f);
+	const float Roll = WakeCurve(T, { {7.5f, 11.f}, {9.0f, 5.f}, {11.8f, -2.f}, {WakeDuration, 0.f} });
+
+	FirstPersonCamera->SetRelativeLocation(FVector(Back, 0.f, EyeZ));
+	if (AController* PC = GetController())
+	{
+		PC->SetControlRotation(FRotator(Pitch, WakeYaw, Roll));
+	}
+
+	// The eyes: black, half open, shut again, open, a last slow blink, open.
+	if (APlayerController* Player = Cast<APlayerController>(GetController()))
+	{
+		if (Player->PlayerCameraManager)
+		{
+			const float Shut = WakeCurve(T, { {1.2f, 1.f}, {1.9f, 0.45f}, {2.3f, 1.f}, {2.6f, 1.f}, {3.4f, 0.2f}, {3.9f, 0.15f},
+											  {4.2f, 0.7f}, {4.6f, 0.05f}, {5.2f, 0.f} });
+			Player->PlayerCameraManager->SetManualCameraFade(Shut, FLinearColor::Black, false);
+		}
+	}
+
+	if (!bWakeHold && T >= WakeDuration)
+	{
+		bWaking = false;
+		FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, EyeHeight));
+		if (APlayerController* Player = Cast<APlayerController>(GetController()))
+		{
+			Player->SetControlRotation(FRotator(-7.f, WakeYaw, 0.f));
+			if (Player->PlayerCameraManager)
+			{
+				Player->PlayerCameraManager->StopCameraFade();
+				Player->PlayerCameraManager->SetManualCameraFade(0.f, FLinearColor::Black, false);
+			}
+		}
 	}
 }
 
