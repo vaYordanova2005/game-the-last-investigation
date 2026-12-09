@@ -48,6 +48,16 @@ public:
 	static FVector GetWakeLocation() { return FVector(228.f, -110.f, 100.f); }
 	static FRotator GetWakeRotation() { return FRotator(-7.f, 128.f, 0.f); }
 
+	/**
+	 * Where the game actually begins (2026-12-05): on the floor a metre and a half behind the
+	 * hanged man (AMasterBedroomActor::HookRestPoint, about (95, 65); he faces yaw 25, so his back
+	 * is to this spot), facing him, so the first thing the detective sees as his eyes open is the
+	 * body over him (ADetectiveCharacter::BeginWakeUp). Standing, he faces the TV wall past the
+	 * body. GetWakeLocation/GetWakeRotation stay the frame -RoomShot offsets are measured from.
+	 */
+	static FVector GetFirstWakeLocation() { return FVector(158.f, -71.f, 100.f); }
+	static FRotator GetFirstWakeRotation() { return FRotator(-7.f, 115.f, 0.f); }
+
 	virtual void BeginPlay() override;
 
 private:

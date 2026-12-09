@@ -65,7 +65,20 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 	{
 		// Put the camera back where the detective woke up. The window has been taking mouse input
 		// for the whole delay, so without this the shot is of whatever the desk mouse last did.
-		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		APlayerController* WakePC = GetWorld()->GetFirstPlayerController();
+		float WakeAt = 0.f;
+		ADetectiveCharacter* Waking = WakePC ? Cast<ADetectiveCharacter>(WakePC->GetPawn()) : nullptr;
+		if (Waking && FParse::Value(FCommandLine::Get(), TEXT("-RoomShotWake="), WakeAt))
+		{
+			// -RoomShotWake=<seconds>: a still of the opening, held that far into the waking.
+			Waking->SetActorLocationAndRotation(AInvestigationRoomActor::GetFirstWakeLocation(), FRotator::ZeroRotator);
+			// -RoomShotYaw turns it, as it turns every other shot.
+			float WakeShotYaw = 0.f;
+			FParse::Value(FCommandLine::Get(), TEXT("-RoomShotYaw="), WakeShotYaw);
+			WakePC->SetControlRotation(AInvestigationRoomActor::GetFirstWakeRotation() + FRotator(0.f, WakeShotYaw, 0.f));
+			Waking->BeginWakeUp(WakeAt, /*bHold*/ true);
+		}
+		else if (APlayerController* PC = WakePC)
 		{
 			// -RoomShotX/-RoomShotY/-RoomShotZ stand the camera somewhere else in the room, one
 			// axis each because a single comma-separated vector argument has to survive the shell,
@@ -218,6 +231,17 @@ void ARoomGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController
 		if (FParse::Value(FCommandLine::Get(), TEXT("-StartYaw="), Facing.Yaw) || bMoved)
 		{
 			Facing.Pitch = 0.f;
+			bMoved = true;
+		}
+		// The game begins with him coming to on the floor under the hanged man. Not when he is
+		// started elsewhere, nor in a -RoomShot (which shows the waking only with -RoomShotWake).
+		float ShotSeconds = 0.f;
+		const bool bWake = !bMoved && !FParse::Param(FCommandLine::Get(), TEXT("NoWake"))
+			&& !FParse::Value(FCommandLine::Get(), TEXT("-RoomShot="), ShotSeconds);
+		if (bWake)
+		{
+			Start = AInvestigationRoomActor::GetFirstWakeLocation();
+			Facing = AInvestigationRoomActor::GetFirstWakeRotation();
 		}
 
 		Pawn->SetActorLocationAndRotation(Start, FRotator::ZeroRotator);
@@ -225,6 +249,13 @@ void ARoomGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController
 		// slight downward pitch is a man opening his eyes on the floor, not a camera on a tripod.
 		NewPlayer->SetControlRotation(Facing);
 		UE_LOG(LogTemp, Log, TEXT("Room01: player placed at %s"), *Pawn->GetActorLocation().ToString());
+		if (bWake)
+		{
+			if (ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Pawn))
+			{
+				Detective->BeginWakeUp();
+			}
+		}
 
 		// -Fly: no gravity, for looking at the house from outside, where nothing collides
 		// (AMansionExteriorActor). The detective moves at the height he was started at.

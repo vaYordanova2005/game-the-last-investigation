@@ -119,6 +119,13 @@ public:
 	static constexpr float NorthWallGap = 3.f;
 	static constexpr float MediaWallGap = 2.f;
 
+	/** Where the lantern stands, gone out, when he wakes (world space): on the edge of the bed near
+	 *  its foot, on his side. Z is over the mattress by the throw on it (the bedding does not answer a trace). */
+	FVector LanternRestSpot() const
+	{
+		return GetActorTransform().TransformPosition(FVector(BedX + 78.f, -Setup.Depth * 0.5f + Setup.WallThickness * 0.5f + NorthWallGap + BedLength - 30.f, MattressTop + 5.f));
+	}
+
 private:
 	enum class EWall : uint8 { North, South, East, West };
 
@@ -170,12 +177,12 @@ private:
 	/** The bottom of the hook's bend: the centre of the rod where a rope hung on it rests. */
 	FVector HookRestPoint() const { return HookAnchor() + FVector(0.f, HookBendRadius, -HookShankLength - HookBendRadius); }
 	/**
-	 * Which way the hanged man faces (his front, local +Y): his back to where the detective wakes,
-	 * a little off square. The detective's eye is half a metre under the hanged man's head, so a
-	 * bowed face turned even three-quarters towards him is looked up into; with the back to him it
-	 * never is, and as the body turns on the rope (Tick) the most it gives is the line of a jaw.
+	 * Which way the hanged man faces (his front, local +Y): towards where the detective comes to on
+	 * the floor (AInvestigationRoomActor::GetFirstWakeLocation), so he wakes under the face (the
+	 * user's call, 2026-12-05; it was his back, yaw 25). The head is lit only by its faint rim light
+	 * (lighting channel 2), so from below the bowed face is still a shape in the dark.
 	 */
-	static constexpr float HangedManYaw = 25.f;
+	static constexpr float HangedManYaw = 205.f;
 
 	void CacheMaterials(FRoomBuilder& Build);
 	void BuildFloor(FRoomBuilder& Build);

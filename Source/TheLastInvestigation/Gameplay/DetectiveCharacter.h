@@ -47,6 +47,27 @@ public:
 	bool IsExamining() const { return ExamineItem.IsValid(); }
 	/** The control line while something is held; empty otherwise. */
 	FText GetExaminePrompt() const;
+	/** A standing hint when nothing else is prompted (the lantern's L, until it has been lit once). */
+	FText GetHintPrompt() const;
+
+	/**
+	 * The opening: he comes to on the floor under the hanged man, looking up at him, the eyes open
+	 * in a few blinks, and then he gets up, to an elbow and then to his feet, and the lantern comes
+	 * up into the frame with the hand. No input until he stands. The pawn is already where he will
+	 * stand; only the camera lies on the floor. StartAt starts the sequence that far in, bHold
+	 * stops it there (-RoomShotWake, for stills of it).
+	 */
+	void BeginWakeUp(float StartAt = 0.f, bool bHold = false);
+	bool IsWakingUp() const { return bWaking; }
+
+	/**
+	 * Sets the lantern down, burning, on the floor beside him (ahead and to the right of where he
+	 * faces), hides the hand and leaves an ALanternPickupActor there for E. The waking does it.
+	 */
+	void PutLanternDown();
+	/** Takes the lantern back into the hand; the arm comes up into the frame with it. */
+	void PickUpLantern();
+	bool IsCarryingLantern() const { return bCarryingLantern; }
 
 private:
 	void HandleMove(const FInputActionValue& Value);
@@ -54,7 +75,11 @@ private:
 	void HandleInteract(const FInputActionValue& Value);
 	void HandleZoom(const FInputActionValue& Value);
 	void HandleCrouch(const FInputActionValue& Value);
+	/** L: puts the lantern out or lights it again (the flame and both of its lights). */
+	void HandleToggleLantern(const FInputActionValue& Value);
+	void SetLanternLit(bool bLit);
 	void UpdateCrouchCamera(float DeltaTime);
+	void UpdateWakeUp(float DeltaTime);
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
@@ -152,6 +177,24 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> CrouchAction;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> ToggleLanternAction;
+
+	bool bLanternLit = true;
+	/** Lit at least once since he woke: the L hint is shown until then. */
+	bool bLanternEverLit = true;
+
+	bool bWaking = false;
+	bool bWakeHold = false;
+	float WakeTime = 0.f;
+	/** The yaw he faces while he gets up: the control yaw when the sequence began. */
+	float WakeYaw = 0.f;
+	/** How far below its place the lantern rig is held (cm): eased out after he picks it up. */
+	float WakeRigDrop = 0.f;
+	bool bCarryingLantern = true;
+	/** The waking has begun and the lantern is still to be set down (on its first frame, once the floor exists). */
+	bool bLanternToFloor = false;
+
 	TSet<FName> HeldKeys;
 
 	// Examine state. The held actor is detached from wherever it lay and placed every frame in the
@@ -208,6 +251,10 @@ public:
 	static constexpr float EyeHeight = 74.f;
 	/** The capsule's half height crouched (90 standing): the eye drops about 40cm. */
 	static constexpr float CrouchedHalfHeight = 50.f;
+	/** The eye over the boards while he lies there (cm); standing it is about 164. */
+	static constexpr float WakeLyingEye = 28.f;
+	/** How long the waking takes, from black to standing (s). */
+	static constexpr float WakeDuration = 12.3f;
 	/** Where the fist holds the bail, in the camera's frame (cm): forward, right, up. Low in the
 	 *  frame's left third and far enough out to stay small (was 58, -20, -6: it filled the left half). */
 	static constexpr float GripForward = 70.f;
