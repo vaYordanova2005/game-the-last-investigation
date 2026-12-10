@@ -83,6 +83,32 @@ public:
 	/** The line that says a page has just been added, while it shows; empty otherwise. */
 	FText GetNotebookToast() const;
 
+	/**
+	 * The code screen (SCodeEntry): Target is an ICodeEntryInterface actor (a code lock, later the
+	 * TV's remote). The wheel, W/S or dragging the mouse up and down turns the dial picked; A/D or
+	 * dragging across picks it; E tries the code; Tab or Esc steps back. He does not move or look
+	 * while it is open. A right code closes it; a wrong one shakes the dials and leaves it open.
+	 */
+	void BeginCodeEntry(AActor* Target);
+	bool IsCodeEntryOpen() const { return CodeTarget.IsValid(); }
+	const TArray<int32>& GetCodeEntryDigits() const { return CodeDigits; }
+	int32 GetCodeEntrySlot() const { return CodeSlot; }
+	/** 1 the moment a wrong code is tried, falling to 0: the dials shake with it. */
+	float GetCodeEntryShake() const { return CodeShake; }
+	/** The control line while the code screen is open. */
+	FText GetCodeEntryPrompt() const;
+	/** Opens the code screen on the code lock nearest the eye: for stills of it (-RoomShotCode). */
+	void OpenNearestCodeEntry();
+
+	/**
+	 * The detective thinks a line (DetectiveThoughts), once ever per thought: shown on screen, and
+	 * spoken once the line has a recording. Nothing happens for NAME_None or a thought already had.
+	 */
+	void Think(FName ThoughtId);
+	/** The thought on screen now, or empty; and how visible it is (fades in and out). */
+	FText GetThoughtLine() const;
+	float GetThoughtOpacity() const;
+
 private:
 	void HandleMove(const FInputActionValue& Value);
 	void HandleLook(const FInputActionValue& Value);
@@ -95,6 +121,16 @@ private:
 	void HandleNotebook(const FInputActionValue& Value);
 	void HandleNotebookPrev(const FInputActionValue& Value);
 	void HandleNotebookNext(const FInputActionValue& Value);
+	void HandleCodeUp(const FInputActionValue& Value);
+	void HandleCodeDown(const FInputActionValue& Value);
+	void HandleCancel(const FInputActionValue& Value);
+	/** Steps the picked dial by Steps (wrapping 0-9), or picks another dial by Slots. */
+	void TurnCodeDial(int32 Steps);
+	void PickCodeDial(int32 Slots);
+	void TryCode();
+	void EndCodeEntry();
+	/** Whatever stops him moving and looking: waking, the notebook, the code screen. */
+	bool IsInputHeld() const { return bWaking || bNotebookOpen || IsCodeEntryOpen(); }
 	void UpdateCrouchCamera(float DeltaTime);
 	void UpdateWakeUp(float DeltaTime);
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
@@ -205,6 +241,29 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> NotebookNextAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> CodeUpAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> CodeDownAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> CancelAction;
+
+	// The code screen.
+	TWeakObjectPtr<AActor> CodeTarget;
+	TArray<int32> CodeDigits;
+	int32 CodeSlot = 0;
+	float CodeShake = 0.f;
+	/** Mouse travel gathered towards the next dial step (X picks, Y turns). */
+	FVector2D CodeMouse = FVector2D::ZeroVector;
+
+	// Thoughts.
+	TSet<FName> ThoughtsHad;
+	FText ThoughtText;
+	float ThoughtTime = 0.f;
+	float ThoughtLength = 0.f;
 
 	TArray<FName> NotebookPages;
 	bool bNotebookOpen = false;

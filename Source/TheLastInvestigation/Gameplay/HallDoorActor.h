@@ -23,6 +23,11 @@ struct FHallDoorSetup
 	 * gives: it knocks against whatever is holding it and settles back, as every door upstairs does.
 	 */
 	float OpenYaw = 0.f;
+	/**
+	 * Held shut by a lock until Unlock() (the darkroom's padlock, ACodeLockActor): it rattles when
+	 * pushed and says nothing, and opens to OpenYaw like any other once it is unlocked.
+	 */
+	bool bLocked = false;
 	/** Seed for the rot, splits and fittings, so every door on the landing is a different door. */
 	int32 Seed = 1;
 	/** Multiplies the wood tint: some doors kept more of their finish than others. */
@@ -70,6 +75,15 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void Interact(AActor* Interactor) override;
 	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
+
+	/** Lets a locked door open: E then swings it to OpenYaw. */
+	void Unlock();
+	/** The knock of a locked door tried. */
+	void RattleAgainstLock();
+	/** What turns with the leaf: anything fixed to it (a hasp) is attached here. */
+	USceneComponent* GetSwing() const { return Swing; }
+	/** The leaf's half thickness: its corridor face is at local X = +LeafHalf. */
+	static constexpr float LeafHalf = 2.25f;
 
 private:
 	void BuildLeaf();

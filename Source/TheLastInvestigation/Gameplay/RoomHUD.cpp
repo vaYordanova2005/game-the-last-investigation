@@ -1,6 +1,10 @@
 #include "RoomHUD.h"
 #include "../UI/SInteractionPrompt.h"
 #include "../UI/SNotebook.h"
+#include "../UI/SCodeEntry.h"
+#include "../UI/MenuStyle.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Text/STextBlock.h"
 #include "DetectiveCharacter.h"
 #include "InteractionComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -25,6 +29,10 @@ void ARoomHUD::BeginPlay()
 				if (Character->IsNotebookOpen())
 				{
 					return FText::GetEmpty();
+				}
+				if (Character->IsCodeEntryOpen())
+				{
+					return Character->GetCodeEntryPrompt();
 				}
 				if (Character->IsExamining())
 				{
@@ -52,6 +60,35 @@ void ARoomHUD::BeginPlay()
 
 	SAssignNew(NotebookWidget, SNotebook).Character(WeakCharacter);
 	GEngine->GameViewport->AddViewportWidgetContent(NotebookWidget.ToSharedRef(), 10);
+
+	// Under the prompt in z, so the controls line stays readable over the dimmed room.
+	SAssignNew(CodeEntryWidget, SCodeEntry).Character(WeakCharacter);
+	GEngine->GameViewport->AddViewportWidgetContent(CodeEntryWidget.ToSharedRef(), -1);
+
+	// His thought, in the notebook's hand, a line over where the prompt sits.
+	ThoughtWidget = SNew(SBox)
+		.Visibility(EVisibility::HitTestInvisible)
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Bottom)
+		.Padding(FMargin(0.f, 0.f, 0.f, 150.f))
+		[
+			SNew(STextBlock)
+			.Text_Lambda([WeakCharacter]()
+			{
+				const ADetectiveCharacter* Character = WeakCharacter.Get();
+				return Character && !Character->IsNotebookOpen() ? Character->GetThoughtLine() : FText::GetEmpty();
+			})
+			.Font(MenuStyle::HandFont(40.f))
+			.ShadowOffset(FVector2D(1.5f, 1.5f))
+			.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.85f))
+			.ColorAndOpacity_Lambda([WeakCharacter]()
+			{
+				const ADetectiveCharacter* Character = WeakCharacter.Get();
+				const FLinearColor C = MenuStyle::TextColor();
+				return FSlateColor(FLinearColor(C.R, C.G, C.B, Character ? Character->GetThoughtOpacity() : 0.f));
+			})
+		];
+	GEngine->GameViewport->AddViewportWidgetContent(ThoughtWidget.ToSharedRef(), 5);
 }
 
 void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -66,6 +103,15 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		GEngine->GameViewport->RemoveViewportWidgetContent(NotebookWidget.ToSharedRef());
 	}
 	NotebookWidget.Reset();
+	for (TSharedPtr<SWidget> Widget : { StaticCastSharedPtr<SWidget>(CodeEntryWidget), ThoughtWidget })
+	{
+		if (Widget.IsValid() && GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(Widget.ToSharedRef());
+		}
+	}
+	CodeEntryWidget.Reset();
+	ThoughtWidget.Reset();
 
 	Super::EndPlay(EndPlayReason);
 }
