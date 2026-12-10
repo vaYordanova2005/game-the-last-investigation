@@ -704,25 +704,58 @@ def bar():
     return [lacquer, gilt, shadow]
 
 
+SAFE_HINGE_X = SAFE_W / 2 - 4.5   # the door's hinge pin (StudyActor.h: SafeHinge*)
+SAFE_HINGE_Y = SAFE_D / 2 - 1.2
+SAFE_BASE = 10.0
+SAFE_WALL = 6.0                   # the body's steel round the cavity
+
+
 def safe():
-    """A safe in black-painted steel: a heavy door with a gilt pinstripe a hand in from its edge,
-    the combination dial in gilt and black, a three-spoked gilt handle, a gilt maker's plate, and
-    the hinges' knuckles down the right. On a lacquer plinth. Faces +Y."""
+    """A safe in black-painted steel on a lacquer plinth: the body only, hollow behind its door
+    (study_safe_door), a shelf across the cavity, the hinges' knuckles down the right. Faces +Y."""
     steel = Part("Steel", bevel=2.5, segments=3)
-    door_part = Part("Steel", bevel=1.2, segments=2)
-    gilt = Part("Gilt")
+    inner = Part("Steel", bevel=0.4)
     shadow = Part("Shadow")
     lacquer = Part("Lacquer", bevel=0.4)
     W, D, H = SAFE_W, SAFE_D, SAFE_H
-    base = 10.0
+    base, t = SAFE_BASE, SAFE_WALL
+    front = D / 2 - 3.0
     box(lacquer, -W / 2 - 2.0, W / 2 + 2.0, -D / 2 - 2.0, D / 2 + 2.0, 0.0, base)
-    box(steel, -W / 2, W / 2, -D / 2, D / 2 - 3.0, base, H)
-    cbox(shadow, 0.0, D / 2 - 2.9, (base + H) / 2 + 1.0, W - 9.0, 0.5, H - base - 10.0)
-    box(door_part, -W / 2 + 5.0, W / 2 - 5.0, D / 2 - 3.2, D / 2, base + 5.5, H - 5.5)
-    bead_rect(gilt, -W / 2 + 11.0, W / 2 - 11.0, base + 11.0, H - 11.0, D / 2 + 0.1, radius=0.25)
-    bead_rect(gilt, -W / 2 + 12.5, W / 2 - 12.5, base + 12.5, H - 12.5, D / 2 + 0.1, radius=0.15)
+    # Five walls round the cavity, each the full depth: back, the two sides, top and bottom.
+    box(steel, -W / 2, W / 2, -D / 2, -D / 2 + t, base, H)
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * W / 2, sx * (W / 2 - t)))
+        box(steel, x0, x1, -D / 2, front, base, H)
+    box(steel, -W / 2 + t, W / 2 - t, -D / 2, front, H - t, H)
+    box(steel, -W / 2 + t, W / 2 - t, -D / 2, front, base, base + t)
+    # Inside: a dark lining a hand in from the opening, and a steel shelf at half height.
+    box(shadow, -W / 2 + t, W / 2 - t, -D / 2 + t, -D / 2 + t + 0.2, base + t, H - t)
+    box(inner, -W / 2 + t, W / 2 - t, -D / 2 + t, front - 4.0, (base + H) / 2 - 0.8, (base + H) / 2 + 0.8)
+    for zz in (base + 18.0, H - 18.0):
+        lathe(steel, [(0.0, -8.0), (2.2, -8.0), (2.2, 8.0), (0.0, 8.0)], at(SAFE_HINGE_X, SAFE_HINGE_Y, zz), sides=14)
+    return [steel, inner, shadow, lacquer]
+
+
+def safe_door():
+    """The safe's door: a heavy steel slab with a gilt pinstripe a hand in from its edge, the
+    combination dial in gilt and black, a three-spoked gilt handle, a gilt maker's plate, and a
+    bolt-work cover on its back. Origin on the hinge pin (SAFE_HINGE_*), shut it lies along -X."""
+    door_part = Part("Steel", bevel=1.2, segments=2)
+    steel = Part("Steel")
+    gilt = Part("Gilt")
+    W, D, H = SAFE_W, SAFE_D, SAFE_H
+    base = SAFE_BASE
+    hx, hy = SAFE_HINGE_X, SAFE_HINGE_Y
+    m = Matrix.Translation((-hx, -hy, 0.0))
+    box(door_part, -W / 2 + 5.0, W / 2 - 5.0, D / 2 - 3.2, D / 2, base + 5.5, H - 5.5, matrix=m)
+    # The bolt-work cover on the back, inside the cavity when it is shut.
+    box(steel, -W / 2 + 10.0, W / 2 - 10.0, D / 2 - 5.6, D / 2 - 3.2, base + 10.0, H - 10.0, matrix=m)
+    for zz in (base + 22.0, (base + H) / 2, H - 22.0):
+        lathe(steel, [(0.0, 0.0), (1.4, 0.0), (1.4, 7.0), (0.0, 7.0)], m @ at(-W / 2 + 10.0, D / 2 - 4.4, zz, pitch=-90.0), sides=10)
+    bead_rect(gilt, -W / 2 + 11.0 - hx, W / 2 - 11.0 - hx, base + 11.0, H - 11.0, D / 2 + 0.1 - hy, radius=0.25)
+    bead_rect(gilt, -W / 2 + 12.5 - hx, W / 2 - 12.5 - hx, base + 12.5, H - 12.5, D / 2 + 0.1 - hy, radius=0.15)
     dz = base + (H - base) * 0.62
-    face = at(0.0, D / 2, dz, roll=-90.0)
+    face = m @ at(0.0, D / 2, dz, roll=-90.0)
     lathe(gilt, [(0.0, 0.0), (7.0, 0.0), (7.2, 0.6), (6.6, 1.2), (0.0, 1.2)], face, sides=40)
     lathe(steel, [(0.0, 1.2), (5.6, 1.2), (5.4, 3.0), (4.6, 3.4), (0.0, 3.4)], face, sides=40)
     for k in range(20):
@@ -731,17 +764,15 @@ def safe():
         tube(gilt, [tuple(p), tuple(face @ Vector((math.cos(a) * 5.8, math.sin(a) * 5.8, 1.25)))], 0.12, sides=4)
     lathe(gilt, [(0.0, 3.4), (1.4, 3.4), (1.0, 4.0), (0.0, 4.1)], face, sides=16)
     hz = base + (H - base) * 0.36
-    hub = at(0.0, D / 2, hz, roll=-90.0)
+    hub = m @ at(0.0, D / 2, hz, roll=-90.0)
     lathe(gilt, [(0.0, 0.0), (3.4, 0.0), (3.0, 3.0), (1.6, 3.6), (0.0, 3.6)], hub, sides=24)
     for k in range(3):
         a = math.radians(90.0 + k * 120.0 + 15.0)
         tip = hub @ Vector((math.cos(a) * 11.0, math.sin(a) * 11.0, 2.6))
         tube(gilt, [tuple(hub @ Vector((0.0, 0.0, 2.6))), tuple(tip)], 0.7, sides=10)
         ellipsoid(gilt, tuple(tip), (1.3, 1.3, 1.3), rings=6, sides=10)
-    cbox(gilt, 0.0, D / 2 + 0.1, H - 17.0, 22.0, 0.3, 5.0)
-    for zz in (base + 18.0, H - 18.0):
-        lathe(steel, [(0.0, -8.0), (2.2, -8.0), (2.2, 8.0), (0.0, 8.0)], at(W / 2 - 4.5, D / 2 - 1.2, zz), sides=14)
-    return [steel, door_part, gilt, shadow, lacquer]
+    cbox(gilt, 0.0, D / 2 + 0.1, H - 17.0, 22.0, 0.3, 5.0, matrix=m, bm=gilt.bm)
+    return [door_part, steel, gilt]
 
 
 def bookcase():
@@ -1057,6 +1088,7 @@ MODELS = [
     ("study_tray", tray),
     ("study_bar", bar),
     ("study_safe", safe),
+    ("study_safe_door", safe_door),
     ("study_bookcase", bookcase),
     ("study_archive_boxes", archive_boxes),
     ("study_board", board),

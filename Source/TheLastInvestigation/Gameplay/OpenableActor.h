@@ -44,6 +44,8 @@ public:
 		float StartOpen = 0.f;
 		/** NAME_None: never locked. Otherwise locked until the detective holds this key (ADetectiveCharacter::HasKey). */
 		FName RequiredKey = NAME_None;
+		/** Locked until Unlock() is called: a leaf held by a code lock (ACodeLockActor) rather than a key. */
+		bool bLocked = false;
 		/** What the interaction trace finds, in the leaf's frame: the front of a drawer, the face of a door. */
 		FVector HitCentre = FVector::ZeroVector;
 		FVector HitExtent = FVector(10.f);
@@ -67,6 +69,11 @@ public:
 
 	USceneComponent* GetLeaf() const { return Leaf; }
 	bool IsOpen() const { return bOpen; }
+
+	/** Unlocks it and, if bOpenNow, swings it open: what a code lock does when its code is right. */
+	void Unlock(bool bOpenNow);
+	/** The rattle of a locked leaf tried: what a code lock does on a wrong code. */
+	void RattleAgainstLock();
 
 	virtual void Tick(float DeltaTime) override;
 	virtual void Interact(AActor* Interactor) override;

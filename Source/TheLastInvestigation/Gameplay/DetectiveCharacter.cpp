@@ -26,6 +26,12 @@
 #include "LanternPickupActor.h"
 #include "MasterBedroomActor.h"
 #include "NotebookEntries.h"
+#include "CodeEntryInterface.h"
+#include "CodeLockActor.h"
+#include "DetectiveThoughts.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundBase.h"
 
 namespace
 {
@@ -250,6 +256,20 @@ void ADetectiveCharacter::BuildInputActions()
 	NotebookNextAction->ValueType = EInputActionValueType::Boolean;
 	MappingContext->MapKey(NotebookNextAction, EKeys::D);
 	MappingContext->MapKey(NotebookNextAction, EKeys::Right);
+
+	// The code screen: W/S and the arrows turn a dial (A/D pick one, through the notebook's actions),
+	// Esc steps back as Tab does. W and S move him as well, but he does not move while it is open.
+	CodeUpAction = NewObject<UInputAction>(this, TEXT("IA_CodeUp"));
+	CodeUpAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(CodeUpAction, EKeys::W);
+	MappingContext->MapKey(CodeUpAction, EKeys::Up);
+	CodeDownAction = NewObject<UInputAction>(this, TEXT("IA_CodeDown"));
+	CodeDownAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(CodeDownAction, EKeys::S);
+	MappingContext->MapKey(CodeDownAction, EKeys::Down);
+	CancelAction = NewObject<UInputAction>(this, TEXT("IA_Cancel"));
+	CancelAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(CancelAction, EKeys::Escape);
 }
 
 void ADetectiveCharacter::BeginPlay()
@@ -367,6 +387,12 @@ void ADetectiveCharacter::Tick(float DeltaTime)
 	UpdateExamine(DeltaTime);
 	UpdateWakeUp(DeltaTime);
 	NotebookToastTime = FMath::Max(NotebookToastTime - DeltaTime, 0.f);
+	CodeShake = FMath::Max(CodeShake - DeltaTime * 2.5f, 0.f);
+	ThoughtTime += DeltaTime;
+	if (IsCodeEntryOpen() && !CodeTarget->Implements<UCodeEntryInterface>())
+	{
+		CodeTarget.Reset();
+	}
 	if (!bWaking && WakeRigDrop > 0.f)
 	{
 		WakeRigDrop = FMath::FInterpTo(WakeRigDrop, 0.f, DeltaTime, 4.5f);
@@ -519,12 +545,15 @@ void ADetectiveCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		EIC->BindAction(NotebookAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNotebook);
 		EIC->BindAction(NotebookPrevAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNotebookPrev);
 		EIC->BindAction(NotebookNextAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNotebookNext);
+		EIC->BindAction(CodeUpAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCodeUp);
+		EIC->BindAction(CodeDownAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCodeDown);
+		EIC->BindAction(CancelAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCancel);
 	}
 }
 
 void ADetectiveCharacter::HandleMove(const FInputActionValue& Value)
 {
-	if (bWaking || bNotebookOpen)
+	if (IsInputHeld())
 	{
 		return;
 	}
@@ -546,11 +575,32 @@ void ADetectiveCharacter::HandleMove(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 {
-	if (bWaking || bNotebookOpen)
+	const FVector2D Axis = Value.Get<FVector2D>();
+	if (IsCodeEntryOpen())
+	{
+		// Dragging the mouse: across picks a dial, up and down turns it, a step per so much travel.
+		CodeMouse += Axis;
+		const float PickTravel = 22.f;
+		const float TurnTravel = 14.f;
+		while (FMath::Abs(CodeMouse.X) >= PickTravel)
+		{
+			const int32 Step = CodeMouse.X > 0.f ? 1 : -1;
+			CodeMouse.X -= Step * PickTravel;
+			CodeMouse.Y = 0.f;
+			PickCodeDial(Step);
+		}
+		while (FMath::Abs(CodeMouse.Y) >= TurnTravel)
+		{
+			const int32 Step = CodeMouse.Y > 0.f ? 1 : -1;
+			CodeMouse.Y -= Step * TurnTravel;
+			TurnCodeDial(Step);
+		}
+		return;
+	}
+	if (IsInputHeld())
 	{
 		return;
 	}
-	const FVector2D Axis = Value.Get<FVector2D>();
 	if (IsExamining())
 	{
 		// The mouse turns the held thing instead of the head: across about the camera's up, up and
@@ -570,7 +620,12 @@ void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleInteract(const FInputActionValue& Value)
 {
-	if (bWaking || bNotebookOpen)
+	if (IsCodeEntryOpen())
+	{
+		TryCode();
+		return;
+	}
+	if (IsInputHeld())
 	{
 		return;
 	}
@@ -588,6 +643,15 @@ void ADetectiveCharacter::HandleInteract(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleZoom(const FInputActionValue& Value)
 {
+	if (IsCodeEntryOpen())
+	{
+		const float Wheel = Value.Get<float>();
+		if (!FMath::IsNearlyZero(Wheel))
+		{
+			TurnCodeDial(Wheel > 0.f ? 1 : -1);
+		}
+		return;
+	}
 	if (IsExamining() && !bExamineReturning)
 	{
 		ExamineZoom = FMath::Clamp(ExamineZoom - Value.Get<float>() * 0.1f, 0.55f, 1.3f);
@@ -596,7 +660,7 @@ void ADetectiveCharacter::HandleZoom(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleCrouch(const FInputActionValue& Value)
 {
-	if (IsExamining() || bWaking || bNotebookOpen)
+	if (IsExamining() || IsInputHeld())
 	{
 		return;
 	}
@@ -615,7 +679,7 @@ void ADetectiveCharacter::HandleCrouch(const FInputActionValue& Value)
 void ADetectiveCharacter::HandleToggleLantern(const FInputActionValue& Value)
 {
 	// Only a lantern in his hand: the one he wakes beside is cold until he has picked it up.
-	if (bWaking || !bCarryingLantern || bNotebookOpen)
+	if (IsInputHeld() || !bCarryingLantern)
 	{
 		return;
 	}
@@ -624,6 +688,11 @@ void ADetectiveCharacter::HandleToggleLantern(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleNotebook(const FInputActionValue& Value)
 {
+	if (IsCodeEntryOpen())
+	{
+		EndCodeEntry();
+		return;
+	}
 	if (bWaking || IsExamining())
 	{
 		return;
@@ -638,6 +707,11 @@ void ADetectiveCharacter::HandleNotebook(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleNotebookPrev(const FInputActionValue& Value)
 {
+	if (IsCodeEntryOpen())
+	{
+		PickCodeDial(-1);
+		return;
+	}
 	if (bNotebookOpen)
 	{
 		NotebookPage = FMath::Max(NotebookPage - 1, 0);
@@ -646,10 +720,158 @@ void ADetectiveCharacter::HandleNotebookPrev(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleNotebookNext(const FInputActionValue& Value)
 {
+	if (IsCodeEntryOpen())
+	{
+		PickCodeDial(1);
+		return;
+	}
 	if (bNotebookOpen)
 	{
 		NotebookPage = FMath::Clamp(NotebookPage + 1, 0, FMath::Max(NotebookPages.Num() - 1, 0));
 	}
+}
+
+void ADetectiveCharacter::HandleCodeUp(const FInputActionValue& Value)
+{
+	if (IsCodeEntryOpen())
+	{
+		TurnCodeDial(1);
+	}
+}
+
+void ADetectiveCharacter::HandleCodeDown(const FInputActionValue& Value)
+{
+	if (IsCodeEntryOpen())
+	{
+		TurnCodeDial(-1);
+	}
+}
+
+void ADetectiveCharacter::HandleCancel(const FInputActionValue& Value)
+{
+	if (IsCodeEntryOpen())
+	{
+		EndCodeEntry();
+	}
+}
+
+void ADetectiveCharacter::BeginCodeEntry(AActor* Target)
+{
+	ICodeEntryInterface* Entry = Cast<ICodeEntryInterface>(Target);
+	if (!Entry || IsCodeEntryOpen() || IsExamining() || bWaking || bNotebookOpen)
+	{
+		return;
+	}
+	CodeTarget = Target;
+	CodeDigits = Entry->GetCodeDigits();
+	CodeDigits.SetNumZeroed(FMath::Max(Entry->GetCodeLength(), 1));
+	CodeSlot = 0;
+	CodeShake = 0.f;
+	CodeMouse = FVector2D::ZeroVector;
+	NotebookToastTime = 0.f;
+	GetCharacterMovement()->StopMovementImmediately();
+}
+
+void ADetectiveCharacter::EndCodeEntry()
+{
+	if (ICodeEntryInterface* Entry = Cast<ICodeEntryInterface>(CodeTarget.Get()))
+	{
+		Entry->SetCodeDigits(CodeDigits);
+	}
+	CodeTarget.Reset();
+}
+
+void ADetectiveCharacter::TurnCodeDial(int32 Steps)
+{
+	if (CodeDigits.IsValidIndex(CodeSlot))
+	{
+		CodeDigits[CodeSlot] = ((CodeDigits[CodeSlot] + Steps) % 10 + 10) % 10;
+	}
+}
+
+void ADetectiveCharacter::PickCodeDial(int32 Slots)
+{
+	CodeSlot = FMath::Clamp(CodeSlot + Slots, 0, FMath::Max(CodeDigits.Num() - 1, 0));
+}
+
+void ADetectiveCharacter::TryCode()
+{
+	ICodeEntryInterface* Entry = Cast<ICodeEntryInterface>(CodeTarget.Get());
+	if (!Entry)
+	{
+		CodeTarget.Reset();
+		return;
+	}
+	if (Entry->SubmitCode(CodeDigits, this))
+	{
+		CodeTarget.Reset();
+	}
+	else
+	{
+		CodeShake = 1.f;
+	}
+}
+
+FText ADetectiveCharacter::GetCodeEntryPrompt() const
+{
+	return NSLOCTEXT("Detective", "CodeEntryControls", "[W/S] Turn   [A/D] Next   [E] Try   [Tab] Back");
+}
+
+void ADetectiveCharacter::OpenNearestCodeEntry()
+{
+	ACodeLockActor* Nearest = nullptr;
+	float Best = 400.f;
+	for (TActorIterator<ACodeLockActor> It(GetWorld()); It; ++It)
+	{
+		const float Away = FVector::Dist(It->GetActorLocation(), GetPawnViewLocation());
+		if (!It->IsOpened() && Away < Best)
+		{
+			Best = Away;
+			Nearest = *It;
+		}
+	}
+	if (Nearest)
+	{
+		Nearest->Interact(this);
+	}
+}
+
+void ADetectiveCharacter::Think(FName ThoughtId)
+{
+	const FDetectiveThought* Thought = DetectiveThoughts::Find(ThoughtId);
+	if (!Thought || ThoughtsHad.Contains(ThoughtId))
+	{
+		return;
+	}
+	ThoughtsHad.Add(ThoughtId);
+	ThoughtText = Thought->Line;
+	ThoughtTime = 0.f;
+	ThoughtLength = Thought->Seconds;
+	// The voice, once the line is recorded: it decides how long the words stay up.
+	if (Thought->Voice)
+	{
+		if (USoundBase* Voice = Cast<USoundBase>(FSoftObjectPath(Thought->Voice).TryLoad()))
+		{
+			UGameplayStatics::SpawnSound2D(this, Voice);
+			ThoughtLength = FMath::Max(ThoughtLength, Voice->GetDuration() + 0.6f);
+		}
+	}
+}
+
+FText ADetectiveCharacter::GetThoughtLine() const
+{
+	return GetThoughtOpacity() > 0.f ? ThoughtText : FText::GetEmpty();
+}
+
+float ADetectiveCharacter::GetThoughtOpacity() const
+{
+	if (ThoughtText.IsEmpty() || ThoughtTime >= ThoughtLength)
+	{
+		return 0.f;
+	}
+	const float In = FMath::Clamp(ThoughtTime / 0.35f, 0.f, 1.f);
+	const float Out = FMath::Clamp((ThoughtLength - ThoughtTime) / 0.6f, 0.f, 1.f);
+	return FMath::Min(In, Out);
 }
 
 void ADetectiveCharacter::AddNotebookEntry(FName EntryId)

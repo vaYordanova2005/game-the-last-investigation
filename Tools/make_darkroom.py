@@ -64,6 +64,9 @@ SLOTS = {
     "Silver": ((0.55, 0.55, 0.57, 1.0), FLAT),
     "Glass": ((0.60, 0.70, 0.75, 1.0), FLAT),
     "Film": ((0.25, 0.12, 0.05, 1.0), FLAT),
+    "Brass": ((0.55, 0.40, 0.15, 1.0), FLAT),
+    "Iron": ((0.15, 0.13, 0.12, 1.0), FLAT),
+    "Steel": ((0.35, 0.35, 0.36, 1.0), FLAT),
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -700,6 +703,75 @@ def pendant():
     return [black, cord, glass]
 
 
+# The padlock on the darkroom door (ACellarActor::LockDarkroomDoor). Unlike the props these are
+# authored in the lock's own frame (ACodeLockActor): +X out of the door towards the corridor, +Y
+# along the leaf towards the latch and the wall past it, Z up. Shared with CellarActor.h.
+HASP_KNUCKLE_X = 1.3     # the flap's knuckle, out from the leaf's face
+HASP_FLAP_X = (1.4, 1.8)  # the flap stands off the leaf, clear of the doorway's timber lining
+HASP_LENGTH = 30.0
+STAPLE_Y = 24.7          # the staple's loop, along the flap from the knuckle
+STAPLE_REACH = 2.85      # how far the loop stands out of the wall
+WALL_X = 0.35            # the wall's corridor face, out from the leaf's
+SHACKLE_X = 2.35         # where the shackle hooks over the loop's leg
+
+
+def hasp():
+    """A hasp's flap: a knuckle on its pin and a strap with a slot the staple comes through.
+    Origin on the knuckle's axis, the flap running along +Y, standing off it on +X."""
+    iron = Part("Iron", bevel=0.08)
+    lathe(iron, [(0.0, -2.4), (0.6, -2.4), (0.6, 2.4), (0.0, 2.4)], Matrix.Identity(4), sides=12)
+    x0, x1 = HASP_FLAP_X[0] - HASP_KNUCKLE_X, HASP_FLAP_X[1] - HASP_KNUCKLE_X
+    s0, s1 = STAPLE_Y - 1.7, STAPLE_Y + 1.7
+    K.box(iron, x0 - 0.5, x1, 0.0, s0, -2.2, 2.2)
+    K.box(iron, x0, x1, s1, HASP_LENGTH, -2.2, 2.2)
+    for z0, z1 in ((0.7, 2.2), (-2.2, -0.7)):
+        K.box(iron, x0, x1, s0, s1, z0, z1)
+    # The end turned out a little, for a thumb.
+    K.box(iron, x0, x1 + 0.6, HASP_LENGTH - 0.6, HASP_LENGTH, -2.2, 2.2)
+    return [iron]
+
+
+def hasp_staple():
+    """The staple on the wall past the doorway: a plate with two nails and a loop standing out of it.
+    Origin on the wall's face at the loop's middle."""
+    iron = Part("Iron", bevel=0.08)
+    K.box(iron, 0.0, 0.5, -3.5, 3.5, -3.0, 3.0)
+    for zz in (-2.0, 2.0):
+        lathe(iron, [(0.0, 0.5), (0.45, 0.5), (0.35, 0.75), (0.0, 0.8)], Matrix.Translation((0.0, 0.0, zz)) @ Matrix.Rotation(math.radians(90), 4, "Y"), sides=8)
+    r = 0.35
+    bend = STAPLE_REACH - r
+    path = [(0.3, -1.2, 0.0), (bend - 0.4, -1.2, 0.0)]
+    for k in range(1, 8):
+        a = math.pi * k / 8
+        path.append((bend - 0.4 + math.sin(a) * 1.2 * 0.5, -1.2 * math.cos(a), 0.0))
+    path += [(bend - 0.4, 1.2, 0.0), (0.3, 1.2, 0.0)]
+    tube(iron, path, r, sides=10)
+    return [iron]
+
+
+def padlock():
+    """A brass combination padlock: four number wheels in a window in its face, a steel shackle.
+    Origin at the inside top of the shackle (where it hangs on the staple), its face on +X, the
+    body hanging below."""
+    brass = Part("Brass", bevel=0.25)
+    steel = Part("Steel")
+    black = Part("Black")
+    shadow = Part("Shadow")
+    rs = 0.4
+    arc = [(0.0, -2.0 * math.cos(math.pi * k / 12), -1.6 + 2.0 * math.sin(math.pi * k / 12)) for k in range(13)]
+    tube(steel, [(0.0, -2.0, -5.0)] + arc + [(0.0, 2.0, -5.0)], rs, sides=10)
+    K.box(brass, -1.3, 1.3, -3.0, 3.0, -11.0, -4.5)
+    # The window and the wheels showing through it, on an axle across the lock.
+    K.box(shadow, 1.24, 1.32, -2.5, 2.5, -9.3, -6.7)
+    for k in range(4):
+        y = -1.8 + 1.2 * k
+        lathe(black, [(0.0, -0.5), (1.05, -0.5), (1.1, -0.35), (1.1, 0.35), (1.05, 0.5), (0.0, 0.5)],
+              Matrix.Translation((0.35, y, -8.0)) @ Matrix.Rotation(math.radians(-90), 4, "X"), sides=10)
+    # Nothing on the bottom but the rivet a lock like this was put together with.
+    lathe(brass, [(0.0, 0.0), (0.4, 0.0), (0.3, 0.2), (0.0, 0.25)], Matrix.Translation((0.0, 0.0, -11.2)), sides=8)
+    return [brass, steel, black, shadow]
+
+
 MODELS = [
     ("darkroom_wet_bench", wet_bench), ("darkroom_dry_bench", dry_bench), ("darkroom_enlarger", enlarger),
     ("darkroom_tray", tray),
@@ -713,6 +785,7 @@ MODELS = [
     ("darkroom_cam_compact", cam_compact), ("darkroom_spare_lens", spare_lens),
     ("darkroom_film_can", film_can), ("darkroom_film_pot", film_pot), ("darkroom_film_box", film_box),
     ("darkroom_cine_reel", cine_reel), ("darkroom_dev_tank", dev_tank), ("darkroom_pendant", pendant),
+    ("darkroom_hasp", hasp), ("darkroom_hasp_staple", hasp_staple), ("darkroom_padlock", padlock),
 ]
 
 BIG = {"darkroom_wet_bench", "darkroom_dry_bench", "darkroom_enlarger", "darkroom_camera_cabinet"}

@@ -113,6 +113,13 @@ public:
 	static constexpr float SafeW = 72.f;
 	static constexpr float SafeD = 66.f;
 	static constexpr float SafeH = 116.f;
+	/** The safe door's hinge pin in the safe's frame, and its plinth (make_study.py: SAFE_HINGE_*, SAFE_BASE). */
+	static constexpr float SafeHingeX = SafeW * 0.5f - 4.5f;
+	static constexpr float SafeHingeY = SafeD * 0.5f - 1.2f;
+	static constexpr float SafeBase = 10.f;
+	/** How far the door swings out: negative turns it towards the safe's front. Square to it, no
+	 *  further: the hinge is a hand from the south wall, and past 90 the door goes into the panelling. */
+	static constexpr float SafeDoorOpenYaw = -90.f;
 	static constexpr float BoardW = 200.f;
 	static constexpr float BoardH = 125.f;
 	static constexpr float CardTableTop = 74.f;

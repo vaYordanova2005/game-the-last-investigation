@@ -6,8 +6,10 @@
 
 class SInteractionPrompt;
 class SNotebook;
+class SCodeEntry;
+class SWidget;
 
-/** Hosts the interaction prompt and the notebook (Slate widgets), following the same viewport-widget pattern as the main menu. */
+/** Hosts the interaction prompt, the notebook, the code screen and the thought line (Slate widgets), following the same viewport-widget pattern as the main menu. */
 UCLASS()
 class ARoomHUD : public AHUD
 {
@@ -20,4 +22,7 @@ public:
 private:
 	TSharedPtr<SInteractionPrompt> PromptWidget;
 	TSharedPtr<SNotebook> NotebookWidget;
+	TSharedPtr<SCodeEntry> CodeEntryWidget;
+	/** The detective's thought, over the prompt (ADetectiveCharacter::Think). */
+	TSharedPtr<SWidget> ThoughtWidget;
 };

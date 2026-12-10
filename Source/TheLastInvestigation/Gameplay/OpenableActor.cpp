@@ -37,8 +37,9 @@ void AOpenableActor::Configure(const FSetup& InSetup)
 	{
 		Setup.StartOpen = 1.f;
 		Setup.RequiredKey = NAME_None;
+		Setup.bLocked = false;
 	}
-	bLocked = Setup.RequiredKey != NAME_None;
+	bLocked = Setup.RequiredKey != NAME_None || Setup.bLocked;
 	Alpha = FMath::Clamp(Setup.StartOpen, 0.f, 1.f);
 	bOpen = Alpha > 0.f;
 
@@ -103,15 +104,30 @@ void AOpenableActor::Interact(AActor* Interactor)
 	if (bLocked)
 	{
 		const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor);
-		if (!Detective || !Detective->HasKey(Setup.RequiredKey))
+		if (Setup.RequiredKey == NAME_None || !Detective || !Detective->HasKey(Setup.RequiredKey))
 		{
-			Rattle = 0.3f;
-			SetActorTickEnabled(true);
+			RattleAgainstLock();
 			return;
 		}
 		bLocked = false;
 	}
 	bOpen = !bOpen;
+	SetActorTickEnabled(true);
+}
+
+void AOpenableActor::Unlock(bool bOpenNow)
+{
+	bLocked = false;
+	if (bOpenNow)
+	{
+		bOpen = true;
+	}
+	SetActorTickEnabled(true);
+}
+
+void AOpenableActor::RattleAgainstLock()
+{
+	Rattle = 0.3f;
 	SetActorTickEnabled(true);
 }
 
@@ -122,7 +138,7 @@ FText AOpenableActor::GetInteractPrompt(const AActor* Interactor) const
 	if (bLocked)
 	{
 		const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor);
-		if (Detective && Detective->HasKey(Setup.RequiredKey))
+		if (Detective && Setup.RequiredKey != NAME_None && Detective->HasKey(Setup.RequiredKey))
 		{
 			return FText::FromString(TEXT("[E] Unlock"));
 		}

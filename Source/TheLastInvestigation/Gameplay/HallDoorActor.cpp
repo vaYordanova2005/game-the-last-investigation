@@ -36,6 +36,7 @@ void AHallDoorActor::BeginPlay()
 		// A door that opens goes to exactly its own OpenYaw (wider would swing it through the casing).
 		Setup.AjarYaw = Setup.OpenYaw > 0.f ? Setup.OpenYaw : 95.f;
 		bOpened = Setup.OpenYaw > 0.f;
+		Setup.bLocked = false;
 	}
 	Swing->SetRelativeRotation(FRotator(0.f, Setup.AjarYaw, 0.f));
 }
@@ -62,7 +63,6 @@ void AHallDoorActor::BuildLeaf()
 	const float H = Setup.Height;
 	const float LeafY = W * 0.5f;
 	const float LeafZ = H * 0.5f;
-	const float LeafHalf = 2.25f;
 
 	if (Setup.LeafModel)
 	{
@@ -167,7 +167,6 @@ void AHallDoorActor::BuildPanels(FRoomBuilder& Build, UMaterialInterface* FrameM
 	const float H = Setup.Height;
 	const float LeafY = W * 0.5f;
 	const float LeafZ = H * 0.5f;
-	const float LeafHalf = 2.25f;
 	auto OnBothFaces = [&](float Proud, float Y, float Z, const FVector& Size, UMaterialInterface* Mat, float Roll = 0.f)
 	{
 		for (const float Side : { 1.f, -1.f })
@@ -219,7 +218,6 @@ void AHallDoorActor::BuildIronBound(FRoomBuilder& Build, UMaterialInterface* Woo
 	// the joints between them, a ledge across the back, and the iron.
 	const float W = Setup.Width;
 	const float H = Setup.Height;
-	const float LeafHalf = 2.25f;
 	UMaterialInstanceDynamic* JointMat = Build.Flat(FLinearColor(0.006f, 0.005f, 0.004f), 1.f);
 	UMaterialInstanceDynamic* StudMat = Build.Surface(RoomSurfaces::RustedIron, FLinearColor(0.70f, 0.37f, 0.58f), 0.8f);
 	const int32 Boards = 5;
@@ -359,7 +357,7 @@ void AHallDoorActor::Interact(AActor* /*Interactor*/)
 	{
 		return;
 	}
-	if (Setup.OpenYaw > Setup.AjarYaw)
+	if (!Setup.bLocked && Setup.OpenYaw > Setup.AjarYaw)
 	{
 		bOpened = true;
 		RattleTime = -1.f;
@@ -372,10 +370,24 @@ void AHallDoorActor::Interact(AActor* /*Interactor*/)
 	SetActorTickEnabled(true);
 }
 
+void AHallDoorActor::Unlock()
+{
+	Setup.bLocked = false;
+}
+
+void AHallDoorActor::RattleAgainstLock()
+{
+	if (!bOpened && SwingTime < 0.f)
+	{
+		RattleTime = 0.f;
+		SetActorTickEnabled(true);
+	}
+}
+
 FText AHallDoorActor::GetInteractPrompt(const AActor* /*Interactor*/) const
 {
 	// No words on the doors while the house is being designed: only a door that will open says
 	// so, and only until it has.
-	const bool bCanOpen = !bOpened && Setup.OpenYaw > Setup.AjarYaw;
+	const bool bCanOpen = !bOpened && !Setup.bLocked && Setup.OpenYaw > Setup.AjarYaw;
 	return bCanOpen ? FText::FromString(TEXT("[E] Open door")) : FText::GetEmpty();
 }

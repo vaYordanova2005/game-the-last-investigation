@@ -113,6 +113,21 @@ public:
 	static constexpr float DoorLeafClearance = 12.f;
 	static constexpr float DoorOpenYaw = 84.f;
 
+	/**
+	 * The darkroom door's padlock on its hasp (LockDarkroomDoor), code 1010: the hasp's knuckle on
+	 * the leaf this far along it from the hinge and this high. The rest are in the lock's own frame
+	 * (ACodeLockActor: +X out of the leaf's corridor face, +Y along the leaf towards the latch), and
+	 * shared with Tools/make_darkroom.py (HASP_*, STAPLE_*, WALL_X, SHACKLE_X).
+	 */
+	static constexpr float HaspKnuckleFromLatch = 10.f;
+	static constexpr float HaspZ = 118.f;
+	static constexpr float HaspKnuckleX = 1.3f;
+	static constexpr float HaspStapleY = 24.7f;
+	static constexpr float HaspWallX = 0.35f;
+	static constexpr float HaspShackleX = 2.35f;
+	/** The staple loop's legs either side of its middle; the padlock hangs on the far one. */
+	static constexpr float HaspLoopHalf = 1.2f;
+
 	/** How far the cellar floor is under the hall's: a storey and a ceiling, and clear of its slab. */
 	static constexpr float DepthBelowHall = 350.f;
 	/** A cellar stair: steep, eighteen risers on a 24cm going. */
@@ -170,6 +185,8 @@ private:
 	/** The maid's brooms and pails, against the bedroom's blind east wall (in the dressing's frame). */
 	void BuildMaidsCorner(FRoomBuilder& Build, const FCellarRoom& Room);
 	void SpawnDoor(const FCellarRoom& Room);
+	/** Hangs the padlock on the darkroom's door: the hasp on the leaf, the staple on the wall past it. */
+	void LockDarkroomDoor(AHallDoorActor* Door);
 	void SpawnWineCellar(const FCellarRoom& Room);
 	void SpawnLaundry(const FCellarRoom& Room);
 	void SpawnDarkroom(const FCellarRoom& Room);
