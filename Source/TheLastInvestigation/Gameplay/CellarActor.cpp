@@ -2,6 +2,8 @@
 #include "RoomBuildLibrary.h"
 #include "RoomDressingActor.h"
 #include "HallDoorActor.h"
+#include "CodeLockActor.h"
+#include "DetectiveThoughts.h"
 #include "StormWindowActor.h" // RoomDressingActor.h's inline SetStorm needs the complete type
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -854,6 +856,81 @@ void ACellarActor::SpawnDarkroom(const FCellarRoom& Room)
 	}
 }
 
+void ACellarActor::LockDarkroomDoor(AHallDoorActor* Door)
+{
+	// A combination padlock on a hasp, code 1010: the day ringed on the laundry's calendar. On the
+	// corridor face, high on the latch side, where a hand puts one. The leaf is local +Y from the
+	// hinge (AHallDoorActor), so the latch edge is at its width; the flap reaches past it and over
+	// the timber lining to the staple in the wall.
+	const float LeafWidth = BareDoorWidth - DoorLeafClearance;
+	const float KnuckleY = LeafWidth - HaspKnuckleFromLatch;
+	const float FaceX = AHallDoorActor::LeafHalf;
+
+	FRoomBuilder OnLeaf(Door, Door->GetSwing());
+	// Held dark: a lantern a hand's width from them burns iron and brass pale at the door's own tints.
+	UMaterialInstanceDynamic* Rust = OnLeaf.Surface(RoomSurfaces::RustedIron, FLinearColor(0.988f, 0.407f, 0.499f) * 0.28f);
+	UMaterialInstanceDynamic* Steel = OnLeaf.Surface(RoomSurfaces::RustedIron, FLinearColor(0.988f, 0.407f, 0.499f) * 0.75f, 0.6f);
+	UMaterialInstanceDynamic* Brass = OnLeaf.Surface(RoomSurfaces::RustedIron, FLinearColor(1.0f, 0.36f, 0.24f) * 0.4f, 0.6f);
+	UMaterialInstanceDynamic* Black = OnLeaf.Flat(FLinearColor(0.012f, 0.011f, 0.01f), 0.6f);
+	UMaterialInstanceDynamic* Void = OnLeaf.Flat(FLinearColor(0.002f, 0.002f, 0.002f));
+	auto Dress = [&](UStaticMeshComponent* Mesh)
+	{
+		if (!Mesh)
+		{
+			return;
+		}
+		for (const TPair<const TCHAR*, UMaterialInterface*>& Slot : { TPair<const TCHAR*, UMaterialInterface*>(TEXT("Iron"), Rust),
+			TPair<const TCHAR*, UMaterialInterface*>(TEXT("Steel"), Steel), TPair<const TCHAR*, UMaterialInterface*>(TEXT("Brass"), Brass),
+			TPair<const TCHAR*, UMaterialInterface*>(TEXT("Black"), Black), TPair<const TCHAR*, UMaterialInterface*>(TEXT("Shadow"), Void) })
+		{
+			if (Mesh->GetMaterialIndex(FName(Slot.Key)) != INDEX_NONE)
+			{
+				Mesh->SetMaterialByName(FName(Slot.Key), Slot.Value);
+			}
+		}
+		Mesh->SetReceivesDecals(false);
+	};
+
+	// The hasp's fixed leaf, screwed to the door, and the bridge out to its knuckle.
+	OnLeaf.Box(FVector(FaceX + 0.2f, KnuckleY - 4.2f, HaspZ), FRotator::ZeroRotator, FVector(0.4f, 7.6f, 4.4f), Rust, /*bBlockingCollision*/ false);
+	OnLeaf.Box(FVector(FaceX + 0.6f, KnuckleY - 0.5f, HaspZ), FRotator::ZeroRotator, FVector(0.6f, 1.f, 4.4f), Rust, /*bBlockingCollision*/ false);
+	for (const float Z : { -1.3f, 1.3f })
+	{
+		OnLeaf.Cyl(FVector(FaceX + 0.45f, KnuckleY - 5.5f, HaspZ + Z), FRotator(90.f, 0.f, 0.f), FVector(0.7f, 0.7f, 0.2f), Rust, /*bBlockingCollision*/ false);
+	}
+
+	// The staple, in the wall: on the door's root, so it stays where it is when the leaf swings.
+	FRoomBuilder OnWall(Door, Door->GetRootComponent());
+	Dress(OnWall.Prop(TEXT("darkroom_hasp_staple"), FVector(FaceX + HaspWallX, KnuckleY + HaspStapleY, HaspZ), FRotator::ZeroRotator, 0.f, /*bBlockingCollision*/ false));
+
+	const FTransform LockAt = FTransform(FVector(FaceX, KnuckleY, HaspZ)) * Door->GetSwing()->GetComponentTransform();
+	ACodeLockActor::FSetup Args;
+	Args.Code = { 1, 0, 1, 0 };
+	Args.StartDigits = { 4, 8, 3, 6 };
+	Args.Thought = DetectiveThoughts::DarkroomPadlock;
+	Args.Prompt = NSLOCTEXT("Cellar", "PadlockPrompt", "[E] Try the lock");
+	Args.HitCentre = FVector(HaspShackleX, HaspStapleY, -4.f);
+	Args.HitExtent = FVector(2.8f, 6.5f, 7.5f);
+	Args.bBodyDrops = true;
+	Args.HaspFoldYaw = -180.f;
+	ACodeLockActor* Lock = ACodeLockActor::SpawnAt(this, LockAt, Args);
+	if (!Lock)
+	{
+		return;
+	}
+	Lock->AttachToComponent(Door->GetSwing(), FAttachmentTransformRules::KeepWorldTransform);
+	Lock->GetHasp()->SetRelativeLocation(FVector(HaspKnuckleX, 0.f, 0.f));
+	Lock->GetBody()->SetRelativeLocation(FVector(HaspShackleX, HaspStapleY + HaspLoopHalf, HaspWallX));
+	FRoomBuilder OnHasp(Lock, Lock->GetHasp());
+	Dress(OnHasp.Prop(TEXT("darkroom_hasp"), FVector::ZeroVector, FRotator::ZeroRotator, 0.f, /*bBlockingCollision*/ false));
+	FRoomBuilder OnBody(Lock, Lock->GetBody());
+	Dress(OnBody.Prop(TEXT("darkroom_padlock"), FVector::ZeroVector, FRotator::ZeroRotator, 0.f, /*bBlockingCollision*/ false));
+
+	TWeakObjectPtr<AHallDoorActor> WeakDoor = Door;
+	Lock->OnOpened.AddLambda([WeakDoor]() { if (WeakDoor.IsValid()) { WeakDoor->Unlock(); } });
+	Lock->OnWrongCode.AddLambda([WeakDoor]() { if (WeakDoor.IsValid()) { WeakDoor->RattleAgainstLock(); } });
+}
+
 void ACellarActor::SpawnDoor(const FCellarRoom& Room)
 {
 	// A door standing a crack open, that goes the rest of the way when pushed — the bedroom's too,
@@ -879,6 +956,12 @@ void ACellarActor::SpawnDoor(const FCellarRoom& Room)
 		// The bedroom's is a house door, panelled like the ones upstairs; the rest are cellar doors.
 		DoorSetup.bSixPanel = Room.bBedroom;
 		DoorSetup.bRotHole = (Room.Seed % 2) == 0;
+		if (Room.bDarkroom)
+		{
+			// Padlocked shut (LockDarkroomDoor): it stands closed, not ajar, until the code is found.
+			DoorSetup.bLocked = true;
+			DoorSetup.AjarYaw = 0.f;
+		}
 		if (Room.bWine)
 		{
 			// Oak boards in iron, darker than the plank doors: it was made to keep something in.
@@ -889,5 +972,9 @@ void ACellarActor::SpawnDoor(const FCellarRoom& Room)
 		Door->Configure(DoorSetup);
 		Door->FinishSpawning(Transform);
 		Doors.Add(Door);
+		if (Room.bDarkroom)
+		{
+			LockDarkroomDoor(Door);
+		}
 	}
 }

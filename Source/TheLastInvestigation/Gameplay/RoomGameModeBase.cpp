@@ -186,6 +186,15 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 					Detective->BeginExamine(Nearest);
 				}
 			}
+			// -RoomShotCode: open the code screen on the code lock nearest the eye (with -RoomShotUI),
+			// the thought line with it.
+			if (FParse::Param(FCommandLine::Get(), TEXT("RoomShotCode")))
+			{
+				if (ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(PC->GetPawn()))
+				{
+					Detective->OpenNearestCodeEntry();
+				}
+			}
 		}
 
 		// Not in the same frame as the move. Occlusion culling decides what to draw from the

@@ -1,5 +1,7 @@
 #include "StudyActor.h"
 #include "OpenableActor.h"
+#include "CodeLockActor.h"
+#include "DetectiveThoughts.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
 #include "StormWindowActor.h"
@@ -35,6 +37,7 @@ namespace
 		const TCHAR* Tray = TEXT("study_tray");
 		const TCHAR* Bar = TEXT("study_bar");
 		const TCHAR* Safe = TEXT("study_safe");
+		const TCHAR* SafeDoor = TEXT("study_safe_door");
 		const TCHAR* Bookcase = TEXT("study_bookcase");
 		const TCHAR* ArchiveBoxes = TEXT("study_archive_boxes");
 		const TCHAR* Board = TEXT("study_board");
@@ -1141,6 +1144,45 @@ void AStudyActor::BuildEastWall(FRoomBuilder& Build)
 	KeepWallDecalsOff(SafeMesh);
 	Blocker(Build, Safe + FVector(0.f, 0.f, SafeH * 0.5f), FVector(SafeD, SafeW, SafeH));
 	Dust(Build, Safe + FVector(0.f, 0.f, SafeH), FVector2D(SafeW - 4.f, SafeD - 4.f), 0.45f);
+
+	// The door on its hinge, held by the combination: 1104, the time every clock in the house stopped
+	// at. Nothing on it says so; the detective's thought only says there are four digits again.
+	const FRotator SafeTurn(0.f, FacingYaw(EWall::East), 0.f);
+	const FTransform Hinge = FTransform(SafeTurn, Safe + SafeTurn.RotateVector(FVector(SafeHingeX, SafeHingeY, 0.f))) * RoomRoot->GetComponentTransform();
+	AOpenableActor::FSetup DoorArgs;
+	DoorArgs.Motion = EOpenMotion::Swing;
+	DoorArgs.OpenAmount = SafeDoorOpenYaw;
+	DoorArgs.Duration = 1.6f;
+	DoorArgs.bLocked = true;
+	DoorArgs.bBlocksPawn = true;
+	const float DoorMidZ = (SafeBase + SafeH) * 0.5f;
+	DoorArgs.HitCentre = FVector(-SafeHingeX, SafeD * 0.5f - SafeHingeY - 1.6f, DoorMidZ);
+	DoorArgs.HitExtent = FVector(SafeW * 0.5f - 5.f, 1.6f, (SafeH - SafeBase) * 0.5f - 5.5f);
+	if (AOpenableActor* SafeDoor = AOpenableActor::SpawnAt(this, Hinge, DoorArgs))
+	{
+		FRoomBuilder L(SafeDoor, SafeDoor->GetLeaf());
+		PlaceStudy(L, StudyProps::SafeDoor, FVector::ZeroVector, FRotator::ZeroRotator);
+
+		// The lock is the dial: its frame faces out of the door (+X), the whole door face its target,
+		// so E anywhere on the door is the combination and not a rattle of a locked leaf.
+		const float DialZ = SafeBase + (SafeH - SafeBase) * 0.62f;
+		const FTransform DialAt = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-SafeHingeX, SafeD * 0.5f - SafeHingeY, DialZ))
+			* SafeDoor->GetLeaf()->GetComponentTransform();
+		ACodeLockActor::FSetup LockArgs;
+		LockArgs.Code = { 1, 1, 0, 4 };
+		LockArgs.StartDigits = { 3, 7, 2, 9 };
+		LockArgs.Thought = DetectiveThoughts::StudySafe;
+		LockArgs.Prompt = NSLOCTEXT("Study", "SafePrompt", "[E] Try the dial");
+		LockArgs.HitCentre = FVector(2.5f, 0.f, DoorMidZ - DialZ);
+		LockArgs.HitExtent = FVector(3.f, SafeW * 0.5f - 5.f, (SafeH - SafeBase) * 0.5f - 5.5f);
+		if (ACodeLockActor* Lock = ACodeLockActor::SpawnAt(this, DialAt, LockArgs))
+		{
+			Lock->AttachToComponent(SafeDoor->GetLeaf(), FAttachmentTransformRules::KeepWorldTransform);
+			TWeakObjectPtr<AOpenableActor> WeakDoor = SafeDoor;
+			Lock->OnOpened.AddLambda([WeakDoor]() { if (WeakDoor.IsValid()) { WeakDoor->Unlock(true); } });
+			Lock->OnWrongCode.AddLambda([WeakDoor]() { if (WeakDoor.IsValid()) { WeakDoor->RattleAgainstLock(); } });
+		}
+	}
 }
 
 void AStudyActor::BuildSouthWall(FRoomBuilder& Build)
