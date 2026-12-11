@@ -7,7 +7,21 @@
 #include "KeyPickupActor.generated.h"
 
 class UStaticMeshComponent;
+class UStaticMesh;
 class UBoxComponent;
+
+/** The keys of the puzzle chain (12-09). Carried unseen: ADetectiveCharacter::HasKey. */
+namespace HouseKeys
+{
+	/** Room01's door, on the window sill. */
+	inline const FName Room(TEXT("RoomKey"));
+	/** The small brass key with a note on its bow, under the letter on the library desk: Lily's music box. */
+	inline const FName MusicBox(TEXT("MusicBoxKey"));
+	/** In the music box: the cellar door under the stairs. */
+	inline const FName Cellar(TEXT("CellarKey"));
+	/** In the living room's piano bench: the study door. */
+	inline const FName Study(TEXT("StudyKey"));
+}
 
 /**
  * A key lying somewhere: the room key on the window sill (KeyId RoomKey, which unlocks the door),
@@ -34,6 +48,19 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Key")
 	FName KeyId = TEXT("RoomKey");
 
+	/**
+	 * Another key than the bedroom's: its mesh (origin on its underside, lying flat), uniform scale,
+	 * and the metal's tint and roughness. Set before BeginPlay; a null mesh keeps bedroom_key.
+	 */
+	void SetLook(UStaticMesh* Mesh, float Scale, const FLinearColor& Metal, float Roughness);
+
+	/**
+	 * Spawns one lying at World (its underside), owned by Owner: KeyId, the prop MeshName
+	 * (/Game/Meshes, null for bedroom_key) at Scale, in Metal at Roughness.
+	 */
+	static AKeyPickupActor* SpawnKey(AActor* Owner, FName KeyId, const FTransform& World, const TCHAR* MeshName,
+		float Scale, const FLinearColor& Metal, float Roughness);
+
 private:
 	/** What the interaction trace finds: a hand's breadth round the key, invisible, blocking only Visibility. */
 	UPROPERTY(VisibleAnywhere, Category = "Key")
@@ -42,4 +69,7 @@ private:
 	/** Tools/make_bedroom.py's bedroom_key, or a small box if the art pipeline has not been run. */
 	UPROPERTY(VisibleAnywhere, Category = "Key")
 	TObjectPtr<UStaticMeshComponent> KeyMesh;
+
+	FLinearColor MetalTint = FLinearColor(0.30f, 0.21f, 0.08f);
+	float MetalRoughness = 0.35f;
 };

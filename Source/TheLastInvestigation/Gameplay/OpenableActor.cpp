@@ -63,6 +63,11 @@ void AOpenableActor::ApplyAlpha()
 	{
 		Offset.Y = Setup.OpenAmount * Eased;
 	}
+	else if (Setup.Motion == EOpenMotion::Lift)
+	{
+		// A negative roll turns +Y up towards +Z.
+		Turn.Roll = -Setup.OpenAmount * Eased;
+	}
 	else
 	{
 		Turn.Yaw = Setup.OpenAmount * Eased;
@@ -75,6 +80,11 @@ void AOpenableActor::ApplyAlpha()
 		if (Setup.Motion == EOpenMotion::Slide)
 		{
 			Offset.Y += 0.25f * (Shake + 1.f);
+		}
+		else if (Setup.Motion == EOpenMotion::Lift)
+		{
+			// A locked lid lifts a hair off its box and drops back.
+			Turn.Roll -= 0.5f * (Shake + 1.f) * FMath::Sign(Setup.OpenAmount);
 		}
 		else
 		{
@@ -107,12 +117,41 @@ void AOpenableActor::Interact(AActor* Interactor)
 		if (Setup.RequiredKey == NAME_None || !Detective || !Detective->HasKey(Setup.RequiredKey))
 		{
 			RattleAgainstLock();
+			if (Setup.LockedThought != NAME_None)
+			{
+				if (ADetectiveCharacter* Thinker = Cast<ADetectiveCharacter>(Interactor))
+				{
+					Thinker->Think(Setup.LockedThought);
+				}
+			}
 			return;
 		}
 		bLocked = false;
 	}
 	bOpen = !bOpen;
 	SetActorTickEnabled(true);
+	UpdateContents();
+}
+
+void AOpenableActor::AddContents(AActor* Inside)
+{
+	if (Inside)
+	{
+		Contents.Add(Inside);
+		UpdateContents();
+	}
+}
+
+void AOpenableActor::UpdateContents()
+{
+	// Found only once it is open; shut again, it is out of reach again.
+	for (const TWeakObjectPtr<AActor>& Inside : Contents)
+	{
+		if (AActor* Actor = Inside.Get())
+		{
+			Actor->SetActorEnableCollision(bOpen);
+		}
+	}
 }
 
 void AOpenableActor::Unlock(bool bOpenNow)
@@ -123,6 +162,7 @@ void AOpenableActor::Unlock(bool bOpenNow)
 		bOpen = true;
 	}
 	SetActorTickEnabled(true);
+	UpdateContents();
 }
 
 void AOpenableActor::RattleAgainstLock()

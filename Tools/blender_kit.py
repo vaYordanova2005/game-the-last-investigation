@@ -341,3 +341,40 @@ def preview(objects, folder, prefix, views, resolution=(1600, 1000)):
         target.location = aim
         scene.render.filepath = os.path.join(folder, "{}_{}.png".format(prefix, label))
         bpy.ops.render.render(write_still=True)
+
+
+def eighth_note(part, cx, cy, z0, z1, size, up=(0.0, -1.0)):
+    """
+    A quaver (an eighth note) in relief, lying in the XY plane between z0 and z1, centred on
+    (cx, cy), `size` from the foot of its head to the top of its stem, the stem pointing along `up`.
+    The symbol the small key's bow and Lily's music box share (Tools/make_library.py,
+    Tools/make_nursery.py): drawn here once so the two are the same note.
+
+    Seen from above in the game's frame, a viewer whose screen-up is `up` has (-up.y, up.x) on
+    their right, so the flag goes that way and reads the right way round.
+    """
+    ux, uy = up
+    rx, ry = -uy, ux
+
+    def place(points):
+        mapped = [(cx + rx * (u - 0.15 * size) + ux * (v - 0.4 * size),
+                   cy + ry * (u - 0.15 * size) + uy * (v - 0.4 * size)) for u, v in points]
+        area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(mapped, mapped[1:] + mapped[:1]))
+        return mapped if area > 0.0 else mapped[::-1]
+
+    s = size
+    # The head: an oval tilted up towards the stem.
+    tilt = math.radians(22.0)
+    head = []
+    for k in range(18):
+        a = 2.0 * math.pi * k / 18
+        u, v = math.cos(a) * 0.29 * s, math.sin(a) * 0.20 * s
+        head.append((u * math.cos(tilt) - v * math.sin(tilt), u * math.sin(tilt) + v * math.cos(tilt)))
+    prism(part, place(head), z0, z1)
+    # The stem, up from the head's right-hand side.
+    sr = 0.25 * s
+    prism(part, place([(sr - 0.075 * s, 0.05 * s), (sr, 0.05 * s), (sr, 1.0 * s), (sr - 0.075 * s, 1.0 * s)]), z0, z1)
+    # The flag, off the top of the stem and down to the right.
+    flag = [(sr - 0.02 * s, 1.0 * s), (sr - 0.02 * s, 0.74 * s), (sr + 0.14 * s, 0.62 * s), (sr + 0.27 * s, 0.46 * s),
+            (sr + 0.24 * s, 0.30 * s), (sr + 0.31 * s, 0.44 * s), (sr + 0.28 * s, 0.62 * s), (sr + 0.12 * s, 0.82 * s)]
+    prism(part, place(flag), z0, z1)

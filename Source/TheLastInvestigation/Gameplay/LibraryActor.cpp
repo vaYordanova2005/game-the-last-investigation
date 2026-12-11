@@ -4,6 +4,7 @@
 #include "StormWindowActor.h"
 #include "DustMotesComponent.h"
 #include "OpenableActor.h"
+#include "KeyPickupActor.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -39,6 +40,8 @@ namespace
 		const TCHAR* Seal = TEXT("library_seal");
 		const TCHAR* Laptop = TEXT("library_laptop");
 		const TCHAR* Key = TEXT("library_key");
+		/** The small key under the letter, a quaver engraved on its bow (Tools/make_library.py note_key). */
+		const TCHAR* NoteKey = TEXT("library_note_key");
 		const TCHAR* Mug = TEXT("library_mug");
 		const TCHAR* OpenBook = TEXT("library_open_book");
 		const TCHAR* Notebook = TEXT("library_notebook");
@@ -1686,13 +1689,23 @@ void ALibraryActor::BuildClues()
 		Place(B, LibraryProps::Notebook, FVector::ZeroVector, FRotator::ZeroRotator, { { TEXT("Ebony"), F(TEXT("Ebony")) }, { TEXT("Paper"), MatPaperSheet } });
 	}
 
-	// The letter, opened and read, its envelope under it, and under both the small brass key.
-	if (AClueActor* Letter = SpawnClue(OnDesk(-58.f, -22.f, 0.f), FRotator(0.f, 180.f - 14.f, 0.f)))
+	// The letter, opened and read, its envelope under it, and under both the small brass key: the
+	// first link of the chain (12-09). Its bow, with the quaver on it, sticks out past the
+	// envelope's edge; the rest of it is under the paper. A real key now (AKeyPickupActor): it
+	// opens Lily's music box, which has the same note on its lid.
 	{
-		FRoomBuilder B(Letter, Letter->GetRootScene());
-		Place(B, LibraryProps::Key, FVector(5.f, 6.f, 0.2f), FRotator(0.f, 40.f, 0.f), { { TEXT("Brass"), MatBrass } });
-		Paper(B, TEXT("envelope"), FVector(2.f, 3.f, 0.35f), FVector::UpVector, FVector(0.f, 1.f, 0.f), 22.f, 12.9f);
-		Place(B, LibraryProps::Letter, FVector(0.f, 0.f, 0.4f), FRotator::ZeroRotator, { { TEXT("Paper"), MatPaperSheet } });
+		const FVector LetterAt = OnDesk(-58.f, -22.f, 0.f);
+		const FRotator LetterTurn(0.f, 180.f - 14.f, 0.f);
+		if (AClueActor* Letter = SpawnClue(LetterAt, LetterTurn))
+		{
+			FRoomBuilder B(Letter, Letter->GetRootScene());
+			Paper(B, TEXT("envelope"), FVector(2.f, 3.f, 0.45f), FVector::UpVector, FVector(0.f, 1.f, 0.f), 22.f, 12.9f);
+			Place(B, LibraryProps::Letter, FVector(0.f, 0.f, 0.5f), FRotator::ZeroRotator, { { TEXT("Paper"), MatPaperSheet } });
+		}
+		// The key's frame in the letter's: the bow out past the envelope at +X, the bit under it.
+		const FTransform InLetter(FRotator(0.f, 180.f + 6.f, 0.f), FVector(15.5f, 4.f, 0.02f));
+		const FTransform OnTheDesk = InLetter * FTransform(LetterTurn, LetterAt) * GetActorTransform();
+		AKeyPickupActor::SpawnKey(this, HouseKeys::MusicBox, OnTheDesk, LibraryProps::NoteKey, 1.f, FLinearColor(0.26f, 0.18f, 0.07f), 0.4f);
 	}
 
 	// The family's papers in the drawer he left open: a letter, the index cards, an envelope.

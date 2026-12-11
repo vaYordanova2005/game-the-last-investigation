@@ -852,7 +852,7 @@ def build_surface_instances(master, sets):
 # bevels — so the import takes the normals from the file instead of recomputing them, and they are
 # re-imported every run, because the script is where they are edited. The piano predates the
 # marker; make_nursery.py writes an empty GENERATED file beside each FBX instead of growing a list.
-GENERATED_MODELS = {"grand_piano", "piano_bench"}
+GENERATED_MODELS = {"grand_piano", "piano_bench", "piano_bench_lid"}
 
 
 def import_mesh(fbx_path, asset_name):

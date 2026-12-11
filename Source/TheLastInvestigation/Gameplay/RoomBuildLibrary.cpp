@@ -110,6 +110,7 @@ namespace RoomProps
 	const TCHAR* PhotoFrameWhite = TEXT("standing_picture_frame_02");
 	const TCHAR* GrandPiano = TEXT("grand_piano");
 	const TCHAR* PianoBench = TEXT("piano_bench");
+	const TCHAR* PianoBenchLid = TEXT("piano_bench_lid");
 	const TCHAR* LandscapeFrame = TEXT("fancy_picture_frame_01");
 	const TCHAR* OvalFrame = TEXT("hanging_picture_frame_03");
 	const TCHAR* OilLamp = TEXT("vintage_oil_lamp");
@@ -135,6 +136,7 @@ namespace RoomProps
 	const TCHAR* Headphones = TEXT("girl_headphones");
 	const TCHAR* Tablet = TEXT("girl_tablet");
 	const TCHAR* MusicBox = TEXT("girl_musicbox");
+	const TCHAR* MusicBoxLid = TEXT("girl_musicbox_lid");
 	const TCHAR* Sneaker = TEXT("girl_sneaker");
 	const TCHAR* DeskLamp = TEXT("girl_desklamp");
 	const TCHAR* PencilCase = TEXT("girl_pencilcase");

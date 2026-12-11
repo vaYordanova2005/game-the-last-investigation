@@ -1,5 +1,6 @@
 #include "HallDoorActor.h"
 #include "RoomBuildLibrary.h"
+#include "DetectiveCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Misc/CommandLine.h"
@@ -22,6 +23,8 @@ AHallDoorActor::AHallDoorActor()
 void AHallDoorActor::Configure(const FHallDoorSetup& InSetup)
 {
 	Setup = InSetup;
+	// A door that wants a key is locked until he has it.
+	Setup.bLocked = Setup.bLocked || Setup.RequiredKey != NAME_None;
 }
 
 void AHallDoorActor::BeginPlay()
@@ -351,11 +354,15 @@ void AHallDoorActor::Tick(float DeltaTime)
 	}
 }
 
-void AHallDoorActor::Interact(AActor* /*Interactor*/)
+void AHallDoorActor::Interact(AActor* Interactor)
 {
 	if (bOpened)
 	{
 		return;
+	}
+	if (Setup.bLocked && HoldsKey(Interactor))
+	{
+		Setup.bLocked = false;
 	}
 	if (!Setup.bLocked && Setup.OpenYaw > Setup.AjarYaw)
 	{
@@ -384,10 +391,20 @@ void AHallDoorActor::RattleAgainstLock()
 	}
 }
 
-FText AHallDoorActor::GetInteractPrompt(const AActor* /*Interactor*/) const
+bool AHallDoorActor::HoldsKey(const AActor* Interactor) const
+{
+	const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor);
+	return Setup.RequiredKey != NAME_None && Detective && Detective->HasKey(Setup.RequiredKey);
+}
+
+FText AHallDoorActor::GetInteractPrompt(const AActor* Interactor) const
 {
 	// No words on the doors while the house is being designed: only a door that will open says
-	// so, and only until it has.
+	// so, and only until it has. A locked one he has the key to says what the key does.
+	if (!bOpened && Setup.bLocked && HoldsKey(Interactor) && Setup.OpenYaw > Setup.AjarYaw)
+	{
+		return FText::FromString(TEXT("[E] Unlock"));
+	}
 	const bool bCanOpen = !bOpened && !Setup.bLocked && Setup.OpenYaw > Setup.AjarYaw;
 	return bCanOpen ? FText::FromString(TEXT("[E] Open door")) : FText::GetEmpty();
 }

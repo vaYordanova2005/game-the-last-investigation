@@ -89,6 +89,7 @@ SLOTS = {
     "Bristle": ((0.30, 0.22, 0.12, 1.0), FLAT),
     "CurtainVelvet": ((0.45, 0.03, 0.05, 1.0), 34.0),
     "Gold": ((0.75, 0.58, 0.22, 1.0), FLAT),
+    "Engraving": ((0.10, 0.07, 0.03, 1.0), FLAT),
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -994,6 +995,28 @@ def small_key():
     return [brass]
 
 
+def note_key():
+    """The small brass key that was under the letter: a flat round bow with a quaver engraved on
+    it, the same note as on the lid of Lily's music box (blender_kit.eighth_note), a collar, a
+    hollow-looking shank and a small bit. 7.4 long along X, the bow at -X, lying flat; origin on
+    its underside under its middle."""
+    brass = Part("Brass", bevel=0.04)
+    t = 0.34
+    lathe(brass, [(0.0, 0.0), (1.45, 0.0), (1.55, 0.08), (1.55, t - 0.08), (1.45, t), (0.0, t)], at(-2.15, 0.0, 0.0), sides=36)
+    z = 0.19
+    tube(brass, [(-0.75, 0.0, 0.27), (-0.35, 0.0, 0.27)], 0.27, sides=14)
+    tube(brass, [(-0.35, 0.0, z), (3.65, 0.0, z)], 0.19, sides=12)
+    box(brass, 2.5, 3.1, -1.0, -0.1, z - 0.16, z + 0.16)
+    box(brass, 3.2, 3.65, -0.75, -0.1, z - 0.16, z + 0.16)
+    # The note, in dark lines a hair proud of the bow: tarnish in the cut, polished brass round it.
+    # It reads upright with the key's bit pointing at the viewer.
+    engraving = Part("Engraving")
+    K.eighth_note(engraving, -2.15, 0.0, t - 0.01, t + 0.025, 1.7, up=(-1.0, 0.0))
+    ring = [(-2.15 + math.cos(2 * math.pi * k / 48) * 1.3, math.sin(2 * math.pi * k / 48) * 1.3, t + 0.005) for k in range(49)]
+    tube(engraving, ring, 0.035, sides=5)
+    return [brass, engraving]
+
+
 def mug():
     """A plain glazed mug with a dried ring of coffee in it. Origin on its base."""
     ceramic = Part("Ceramic")
@@ -1750,7 +1773,7 @@ MODELS = [
     ("library_desk", desk), ("library_desk_drawer", desk_drawer), ("library_desk_chair", desk_chair),
     ("library_bankers_lamp", bankers_lamp), ("library_ink_bottle", ink_bottle), ("library_pen", fountain_pen),
     ("library_magnifier", magnifier), ("library_glasses", reading_glasses), ("library_blotter", blotter),
-    ("library_seal", seal_set), ("library_laptop", laptop), ("library_key", small_key), ("library_mug", mug),
+    ("library_seal", seal_set), ("library_laptop", laptop), ("library_key", small_key), ("library_note_key", note_key), ("library_mug", mug),
     ("library_open_book", open_book), ("library_notebook", notebook_open), ("library_letter", letter_folded),
     ("library_newspaper", newspaper_folded),
     ("library_side_table", side_table), ("library_floor_lamp", floor_lamp),

@@ -27,4 +27,5 @@ namespace DetectiveThoughts
 	// The ids the things that carry them are given.
 	inline const FName DarkroomPadlock(TEXT("DarkroomPadlock"));
 	inline const FName StudySafe(TEXT("StudySafe"));
+	inline const FName MusicBoxLocked(TEXT("MusicBoxLocked"));
 }
