@@ -1804,8 +1804,10 @@ void ANurseryActor::BuildClues()
 			Lid.Duration = 0.9f;
 			Lid.RequiredKey = HouseKeys::MusicBox;
 			Lid.LockedThought = DetectiveThoughts::MusicBoxLocked;
-			Lid.HitCentre = FVector(0.f, 6.f, -1.f);
-			Lid.HitExtent = FVector(9.8f, 6.8f, 2.6f);
+			// The lid and a hand round it, padded upwards rather than down into the box: open, a
+			// volume reaching into the box would swing over the key and stand in front of it.
+			Lid.HitCentre = FVector(0.f, 6.f, 1.25f);
+			Lid.HitExtent = FVector(12.f, 8.f, 2.75f);
 			if (AOpenableActor* Openable = AOpenableActor::SpawnAt(this, FTransform(FVector(0.f, -6.f, 7.7f)) * BoxWorld, Lid))
 			{
 				FRoomBuilder L(Openable, Openable->GetLeaf());

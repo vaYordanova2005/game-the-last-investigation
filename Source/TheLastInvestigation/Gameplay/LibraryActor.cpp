@@ -1698,6 +1698,8 @@ void ALibraryActor::BuildClues()
 		const FRotator LetterTurn(0.f, 180.f - 14.f, 0.f);
 		if (AClueActor* Letter = SpawnClue(LetterAt, LetterTurn))
 		{
+			// Nothing over a hidden key is something to pick up (the user, 12-11): E here is the key.
+			Letter->SetNeverExamine();
 			FRoomBuilder B(Letter, Letter->GetRootScene());
 			Paper(B, TEXT("envelope"), FVector(2.f, 3.f, 0.45f), FVector::UpVector, FVector(0.f, 1.f, 0.f), 22.f, 12.9f);
 			Place(B, LibraryProps::Letter, FVector(0.f, 0.f, 0.5f), FRotator::ZeroRotator, { { TEXT("Paper"), MatPaperSheet } });
