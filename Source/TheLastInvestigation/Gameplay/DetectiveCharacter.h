@@ -102,9 +102,10 @@ public:
 
 	/**
 	 * The detective thinks a line (DetectiveThoughts), once ever per thought: shown on screen, and
-	 * spoken once the line has a recording. Nothing happens for NAME_None or a thought already had.
+	 * spoken once the line has a recording. Nothing happens for NAME_None or a thought already had,
+	 * unless bEvenIfHad (the clocks' third line comes back on every clock after the third).
 	 */
-	void Think(FName ThoughtId);
+	void Think(FName ThoughtId, bool bEvenIfHad = false);
 	/** The thought on screen now, or empty; and how visible it is (fades in and out). */
 	FText GetThoughtLine() const;
 	float GetThoughtOpacity() const;
@@ -315,6 +316,13 @@ private:
 	void UpdatePickupOutlines(float DeltaTime);
 	TArray<TWeakObjectPtr<AActor>> Pickables;
 	float OutlineClock = 0.f;
+
+	/** A stopped clock looked at squarely for a moment brings a thought (StoppedClockComponent.h). */
+	void UpdateClockGlance(float DeltaTime);
+	/** The clocks he has read, each once. */
+	TSet<TWeakObjectPtr<class UStoppedClockComponent>> ClocksRead;
+	TWeakObjectPtr<class UStoppedClockComponent> ClockInView;
+	float ClockGaze = 0.f;
 	float OutlineScan = 1.f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Interaction")

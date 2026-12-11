@@ -1,4 +1,5 @@
 #include "MasterBedroomActor.h"
+#include "StoppedClockComponent.h"
 #include "NotebookEntries.h"
 #include "RoomBuildLibrary.h"
 #include "StormWindowActor.h"
@@ -1159,6 +1160,8 @@ void AMasterBedroomActor::BuildDresser(FRoomBuilder& Build)
 		{ { TEXT("Brass"), F(TEXT("Brass")) }, { TEXT("Face"), F(TEXT("Face")) } }))
 	{
 		BedroomNoDecals(Clock);
+		// bedroom_clock faces its +Y; the hands are at half past three (make_bedroom.py).
+		UStoppedClockComponent::AddTo(Clock, FVector(0.f, 3.5f, 0.f), FRotator(0.f, 90.f, 0.f), 22.f);
 	}
 }
 

@@ -1,4 +1,5 @@
 #include "LibraryActor.h"
+#include "StoppedClockComponent.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
 #include "StormWindowActor.h"
@@ -1193,13 +1194,16 @@ void ALibraryActor::BuildFireplace(FRoomBuilder& Build)
 	Build.Stain(RoomSurfaces::Damp, FVector(FaceX - 30.f, BreastY, 7.f), FRotator(-90.f, 0.f, 0.f), FVector2D(70.f, 40.f),
 		FLinearColor(0.20f, 0.19f, 0.18f), 0.5f, 1.3f, 1.f);
 
-	// On the mantel shelf: the clock stopped at its own hour, a candlestick each end, a pair of
+	// On the mantel shelf: the clock stopped at half past three like every clock in the house
+	// (Tools/make_stopped_clocks.py turns its hands), a candlestick each end, a pair of
 	// spectacles' case and a few cards stood against the breast.
 	const FVector Shelf(FaceX - 16.f, BreastY, MantelTop);
 	if (UStaticMeshComponent* Clock = Build.PropSeated(RoomProps::MantelClock, Shelf + FVector(2.f, 0.f, 0.f), FRotator(0.f, Facing, 0.f), 0.f, false))
 	{
 		FRoomShapes::TintSlots(Clock, FLinearColor(0.45f, 0.40f, 0.36f), 0);
 		Clock->SetMaterial(1, MatGlass);
+		// mantel_clock_01 faces its +Y; the dial's middle is 5.6 in front of its origin, 9.15 up.
+		UStoppedClockComponent::AddTo(Clock, FVector(0.f, 5.6f, 9.15f), FRotator(0.f, 90.f, 0.f), 5.4f);
 	}
 	for (const float Side : { -1.f, 1.f })
 	{

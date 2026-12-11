@@ -9,6 +9,11 @@ const TArray<FDetectiveThought>& DetectiveThoughts::All()
 		{ StudySafe, NSLOCTEXT("Thoughts", "StudySafe", "Four digits again.") },
 		// Lily's music box, tried before the small key with the note on its bow (approved wording, 12-09).
 		{ MusicBoxLocked, NSLOCTEXT("Thoughts", "MusicBoxLocked", "Locked. It needs a special key.") },
+		// The stopped clocks: every one in the house says half past three, the safe's code (12-11).
+		// The first he looks at, the second, then the third and every one after.
+		{ ClockFirst, NSLOCTEXT("Thoughts", "ClockFirst", "Stopped at half past three.") },
+		{ ClockSecond, NSLOCTEXT("Thoughts", "ClockSecond", "Half past three. Again.") },
+		{ ClockEvery, NSLOCTEXT("Thoughts", "ClockEvery", "Every clock in this house says the same thing.") },
 	};
 	return Thoughts;
 }

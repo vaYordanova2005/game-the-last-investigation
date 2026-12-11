@@ -1,4 +1,5 @@
 #include "MusicRoomActor.h"
+#include "StoppedClockComponent.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
 #include "StormWindowActor.h"
@@ -1245,6 +1246,9 @@ void AMusicRoomActor::BuildSouthWall(FRoomBuilder& Build)
 		}
 		KeepWallDecalsOff(Clock);
 		KeepFloorDustOff(Clock);
+		// Stopped at half past three (Tools/make_stopped_clocks.py); the arbor is 12.55 in front of
+		// the origin, 173.2 up.
+		UStoppedClockComponent::AddTo(Clock, FVector(0.f, 12.6f, 173.2f), FRotator(0.f, 90.f, 0.f), 14.f);
 	}
 	Blocker(Build, ClockSeat() + In * 22.f + FVector(0.f, 0.f, 110.f), FVector(64.f, 44.f, 220.f));
 	// Aimed down, the first size runs along world Y: 44 out from the wall, 64 along it (the 09-27 note).

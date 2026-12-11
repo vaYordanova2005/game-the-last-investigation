@@ -1,4 +1,5 @@
 #include "RoomDressingActor.h"
+#include "StoppedClockComponent.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
 #include "DoorActor.h"
@@ -1870,11 +1871,11 @@ void ARoomDressingActor::BuildClues()
 				FVector(Thickness * 2.2f, 0.5f, Thickness * 2.2f), HandMat, /*bBlockingCollision*/ false);
 		};
 
-		// Stopped at four minutes past eleven. The hour is not a clue and is not meant to be
-		// solved — it is the date the house keeps coming back to, and the detective has no way
-		// yet of knowing why that should mean anything.
-		Hand(332.f, 10.6f, 2.6f, 1.05f, -14.95f); // hour
-		Hand(24.f, 15.2f, 3.4f, 0.8f, -15.35f);   // minute
+		// Stopped at half past three, the time every clock in the house keeps (the study safe's
+		// code, 0330).
+		Hand(105.f, 10.6f, 2.6f, 1.05f, -14.95f); // hour
+		Hand(180.f, 15.2f, 3.4f, 0.8f, -15.35f);  // minute
+		UStoppedClockComponent::AddTo(Clock->GetRootScene(), FVector(0.f, -15.5f, 0.f), FRotator(0.f, -90.f, 0.f), DialRadius);
 
 		// The collet the hands sit on, and the cap over it.
 		ClockBuild.Cyl(FVector(0.f, -15.75f, 0.f), FRotator(0.f, 0.f, 90.f), FVector(3.2f, 3.2f, 1.1f), Brass, /*bBlockingCollision*/ false);

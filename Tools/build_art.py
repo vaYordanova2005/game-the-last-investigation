@@ -858,7 +858,10 @@ GENERATED_MODELS = {"grand_piano", "piano_bench", "piano_bench_lid"}
 def import_mesh(fbx_path, asset_name):
     asset_path = "{}/{}".format(MESH_PACKAGE, asset_name)
     generated = asset_name in GENERATED_MODELS or os.path.isfile(os.path.join(os.path.dirname(fbx_path), "GENERATED"))
-    if ASSET_LIB.does_asset_exist(asset_path) and not generated:
+    # A download re-written by one of our scripts (Tools/make_stopped_clocks.py turns the clocks'
+    # hands) is re-imported like a generated model, but keeps the download's import settings.
+    rewritten = fbx_path.lower().endswith("_stopped.fbx")
+    if ASSET_LIB.does_asset_exist(asset_path) and not generated and not rewritten:
         return ASSET_LIB.load_asset(asset_path)
 
     task = unreal.AssetImportTask()
@@ -931,7 +934,10 @@ def build_models(master):
         if only and model_id.lower() not in only:
             continue
 
-        fbx = next((f for f in sorted(os.listdir(folder)) if f.lower().endswith(".fbx")), None)
+        fbxs = [f for f in sorted(os.listdir(folder)) if f.lower().endswith(".fbx")]
+        # <model>_stopped.fbx (Tools/make_stopped_clocks.py) is the download with its hands turned
+        # to half past three, and stands in for it.
+        fbx = next((f for f in fbxs if f.lower().endswith("_stopped.fbx")), fbxs[0] if fbxs else None)
         if not fbx:
             unreal.log_warning("No fbx in " + folder)
             continue

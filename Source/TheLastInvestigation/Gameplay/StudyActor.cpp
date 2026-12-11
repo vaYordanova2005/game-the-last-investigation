@@ -1145,8 +1145,8 @@ void AStudyActor::BuildEastWall(FRoomBuilder& Build)
 	Blocker(Build, Safe + FVector(0.f, 0.f, SafeH * 0.5f), FVector(SafeD, SafeW, SafeH));
 	Dust(Build, Safe + FVector(0.f, 0.f, SafeH), FVector2D(SafeW - 4.f, SafeD - 4.f), 0.45f);
 
-	// The door on its hinge, held by the combination: 1104, the time every clock in the house stopped
-	// at. Nothing on it says so; the detective's thought only says there are four digits again.
+	// The door on its hinge, held by the combination: 0330, half past three, the time every clock in the
+	// house stopped at (the user's call, 12-11: the witching hour). Nothing on it says so; the detective's thought only says there are four digits again.
 	const FRotator SafeTurn(0.f, FacingYaw(EWall::East), 0.f);
 	const FTransform Hinge = FTransform(SafeTurn, Safe + SafeTurn.RotateVector(FVector(SafeHingeX, SafeHingeY, 0.f))) * RoomRoot->GetComponentTransform();
 	AOpenableActor::FSetup DoorArgs;
@@ -1169,7 +1169,7 @@ void AStudyActor::BuildEastWall(FRoomBuilder& Build)
 		const FTransform DialAt = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-SafeHingeX, SafeD * 0.5f - SafeHingeY, DialZ))
 			* SafeDoor->GetLeaf()->GetComponentTransform();
 		ACodeLockActor::FSetup LockArgs;
-		LockArgs.Code = { 1, 1, 0, 4 };
+		LockArgs.Code = { 0, 3, 3, 0 };
 		LockArgs.StartDigits = { 3, 7, 2, 9 };
 		LockArgs.Thought = DetectiveThoughts::StudySafe;
 		LockArgs.Prompt = NSLOCTEXT("Study", "SafePrompt", "[E] Try the dial");

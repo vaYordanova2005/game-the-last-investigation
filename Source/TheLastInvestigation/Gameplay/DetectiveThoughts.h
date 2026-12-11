@@ -28,4 +28,8 @@ namespace DetectiveThoughts
 	inline const FName DarkroomPadlock(TEXT("DarkroomPadlock"));
 	inline const FName StudySafe(TEXT("StudySafe"));
 	inline const FName MusicBoxLocked(TEXT("MusicBoxLocked"));
+	// The stopped clocks, by how many he has looked at (ADetectiveCharacter::UpdateClockGlance).
+	inline const FName ClockFirst(TEXT("ClockFirst"));
+	inline const FName ClockSecond(TEXT("ClockSecond"));
+	inline const FName ClockEvery(TEXT("ClockEvery"));
 }

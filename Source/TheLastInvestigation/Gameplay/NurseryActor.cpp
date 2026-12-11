@@ -1,4 +1,5 @@
 #include "NurseryActor.h"
+#include "StoppedClockComponent.h"
 #include "OpenableActor.h"
 #include "KeyPickupActor.h"
 #include "DetectiveThoughts.h"
@@ -994,6 +995,9 @@ void ANurseryActor::BuildNightstand(FRoomBuilder& Build)
 	{
 		FRoomShapes::TintSlots(Clock, FLinearColor(0.55f, 0.50f, 0.46f), 0);
 		Clock->SetMaterial(1, MatGlass);
+		// Stopped at half past three (Tools/make_stopped_clocks.py). Turned to the pillow, its face
+		// is read only from beside the bed.
+		UStoppedClockComponent::AddTo(Clock, FVector(0.f, 2.6f, 6.5f), FRotator(0.f, 90.f, 0.f), 5.5f);
 	}
 	{
 		const FVector Ring = Seat + FVector(9.f, -10.f, Top + 0.45f);
