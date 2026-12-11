@@ -1,6 +1,8 @@
 #include "LivingRoomActor.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
+#include "OpenableActor.h"
+#include "KeyPickupActor.h"
 #include "StormWindowActor.h"
 #include "DustMotesComponent.h"
 #include "Components/SceneComponent.h"
@@ -999,11 +1001,45 @@ void ALivingRoomActor::BuildPiano(FRoomBuilder& Build)
 	Dress(P.Prop(RoomProps::GrandPiano, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false));
 
 	// The bench, a little askew, close in under the keys: further out, its far end closed the way
-	// between the piano and the big sofa.
-	const FVector Bench(-46.f, 3.f, 0.f);
+	// between the piano and the big sofa. It is a box stool, and the study key is in it (12-11):
+	// its lid (board and cushion, a model of its own) is hinged along the long side towards the
+	// piano and lifts away from whoever stands at it, like a backdrop, so the well is in plain
+	// view. Eight further out than it stood (it was at -46), so the lid's cushion clears the key
+	// fronts at -21 when it is up.
+	const FVector Bench(-54.f, 3.f, 0.f);
 	const FRotator BenchTurn(0.f, 3.f, 0.f);
 	Dress(P.Prop(RoomProps::PianoBench, Bench, BenchTurn, 0.f, false));
 	LivingPawnOnly(P.Box(Bench + FVector(0.f, 0.f, 27.f), BenchTurn, FVector(38.f, 88.f, 54.f), MatVoid));
+	{
+		const FTransform BenchFrame(BenchTurn, Bench);
+		// make_piano.py build_bench_lid(): origin on the hinge, the top of the well's piano side
+		// (bench x +19, z 45), the hinge along the bench's Y, the lid out towards the room.
+		AOpenableActor::FSetup Lid;
+		Lid.Motion = EOpenMotion::Lift;
+		Lid.OpenAmount = 80.f;
+		Lid.Duration = 1.1f;
+		Lid.HitCentre = FVector(0.f, 19.f, 4.f);
+		Lid.HitExtent = FVector(44.5f, 19.5f, 5.f);
+		const FTransform Hinge = FTransform(FRotator(0.f, 90.f, 0.f), FVector(19.f, 0.f, 45.f)) * BenchFrame * Root->GetComponentTransform();
+		if (AOpenableActor* Openable = AOpenableActor::SpawnAt(this, Hinge, Lid))
+		{
+			FRoomBuilder L(Openable, Openable->GetLeaf());
+			Dress(L.Prop(RoomProps::PianoBenchLid, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false));
+
+			// What is kept in it: music, three loose pieces in a pile on the felt (its top at 31.5),
+			// and on them the study key.
+			const FVector Sheets[] = { FVector(-6.f, -16.f, 31.6f), FVector(5.f, 4.f, 32.5f), FVector(-2.f, 14.f, 33.4f) };
+			const float Turns[] = { 84.f, 97.f, 90.f };
+			for (int32 i = 0; i < 3; ++i)
+			{
+				P.Mark(BenchFrame.TransformPosition(Sheets[i]), BenchTurn + FRotator(0.f, Turns[i], 0.f), FVector2D(22.f, 30.f),
+					i == 1 ? MatPaperDamp.Get() : MatPaper.Get());
+			}
+			const FTransform KeyAt = FTransform(FRotator(0.f, 62.f, 0.f), FVector(-3.f, 10.f, 34.25f)) * BenchFrame * Root->GetComponentTransform();
+			Openable->AddContents(AKeyPickupActor::SpawnKey(this, HouseKeys::Study, KeyAt, nullptr, 1.15f,
+				FLinearColor(0.27f, 0.19f, 0.075f), 0.4f));
+		}
+	}
 
 	// The dust on the lid, and the rings where two things stood and were taken away.
 	const float LidTop = PianoCaseTop + 2.5f;

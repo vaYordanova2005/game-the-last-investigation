@@ -1,6 +1,7 @@
 #include "CorridorActor.h"
 #include "RoomBuildLibrary.h"
 #include "HallDoorActor.h"
+#include "KeyPickupActor.h"
 #include "ClueActor.h"
 #include "StormWindowActor.h"
 #include "DustMotesComponent.h"
@@ -1300,12 +1301,14 @@ void ACorridorActor::SpawnDoors()
 	}
 
 	// The study's: a tall black door with gilt beading, generated (AStudyActor::DoorLeafModel), shut
-	// but for a crack. Hinged on the east jamb like every north door, 2 inside the opening.
+	// and locked (12-11): its key is in the living room's piano bench. Hinged on the east jamb like
+	// every north door, 2 inside the opening.
 	{
 		FHallDoorSetup DoorSetup;
 		DoorSetup.Width = AStudyActor::DoorLeafWidth;
 		DoorSetup.Height = AStudyActor::DoorLeafHeight;
-		DoorSetup.AjarYaw = 2.f;
+		DoorSetup.AjarYaw = 0.f;
+		DoorSetup.RequiredKey = HouseKeys::Study;
 		DoorSetup.OpenYaw = StudyDoorOpenYaw;
 		DoorSetup.Seed = Seed++;
 		DoorSetup.LeafModel = AStudyActor::DoorLeafModel();

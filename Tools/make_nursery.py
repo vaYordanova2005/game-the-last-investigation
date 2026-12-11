@@ -593,7 +593,8 @@ def tablet():
 
 
 def musicbox():
-    """A music box, 18 x 12 x 7.5, its lid open on a mirror and a dancer on a spring."""
+    """Lily's music box, 18 x 12 x 7.7, shut: the box alone, its lid is girl_musicbox_lid. Velvet
+    inside, brass feet and winding key, and a brass escutcheon with a keyhole on the front (+Y)."""
     box_ = Part("Box", bevel=0.4)
     for sy in (-1, 1):
         cbox(box_, 0.0, sy * 5.6, 4.2, 18.0, 0.8, 7.0)
@@ -602,23 +603,38 @@ def musicbox():
     cbox(box_, 0.0, 0.0, 0.4, 18.4, 12.4, 0.8)
     velvet = Part("Velvet")
     cbox(velvet, 0.0, 0.0, 4.5, 16.4, 10.4, 0.6)
-    hinge = at(0.0, -6.0, 7.7, roll=104.0)
-    lid = Part("Box", bevel=0.4)
-    cbox(lid, 0.0, 6.0, 0.6, 18.0, 12.0, 1.2, matrix=hinge)
-    mirror = Part("Mirror")
-    cbox(mirror, 0.0, 6.0, -0.05, 14.0, 9.0, 0.1, matrix=hinge)
-    figure = Part("Figure", smooth=True)
-    lathe(figure, [(0.0, 4.8), (0.5, 4.8), (0.4, 6.0)], at(0.0, 0.0, 0.0), sides=8)
-    lathe(figure, [(0.0, 6.0), (2.0, 6.6), (1.6, 7.1), (0.5, 7.3), (0.45, 8.6), (0.3, 8.9), (0.0, 9.0)], at(0.0, 0.0, 0.0), sides=20)
-    ellipsoid(figure, (0.0, 0.0, 9.4), (0.45, 0.45, 0.5))
-    tube(figure, [(0.0, 0.0, 8.5), (0.9, 0.0, 9.4), (0.4, 0.0, 10.3)], 0.12, sides=5)
-    tube(figure, [(0.0, 0.0, 8.5), (-0.9, 0.0, 9.4), (-0.4, 0.0, 10.3)], 0.12, sides=5)
     brass = Part("Brass")
     for sx in (-1, 1):
         for sy in (-1, 1):
             ellipsoid(brass, (sx * 8.2, sy * 5.2, -0.1), (0.7, 0.7, 0.4))
     knob(brass, 9.2, 0.0, 3.0, 0.6, out=(1, 0, 0))
-    return [box_, velvet, lid, mirror, figure, brass]
+    # The escutcheon: a small plate under the lid's front edge, its keyhole a dark slot.
+    cbox(brass, 0.0, 6.05, 5.6, 1.6, 0.12, 2.0)
+    hole = Part("Shadow")
+    ellipsoid(hole, (0.0, 6.12, 6.0), (0.22, 0.04, 0.22))
+    cbox(hole, 0.0, 6.12, 5.45, 0.16, 0.04, 0.7)
+    return [box_, velvet, brass, hole]
+
+
+def musicbox_lid():
+    """The music box's lid, shut: origin on its hinge line at the back top edge of the box
+    (0, -6, 7.7 in the box's frame), the hinge along X, the lid out along +Y. The quaver inlaid in
+    brass on top is the one engraved on the small key's bow (blender_kit.eighth_note), reading the
+    right way up from the front; the mirror is under it, for when it is open."""
+    lid = Part("Box", bevel=0.4)
+    cbox(lid, 0.0, 6.0, 0.6, 18.0, 12.0, 1.2)
+    mirror = Part("Mirror")
+    cbox(mirror, 0.0, 6.0, -0.05, 14.0, 9.0, 0.1)
+    brass = Part("Brass")
+    K.eighth_note(brass, 0.0, 6.4, 1.17, 1.27, 4.2, up=(0.0, -1.0))
+    # An inlaid line round the lid's top, and the two hinges at the back.
+    for sy in (0.9, 11.1):
+        cbox(brass, 0.0, sy, 1.22, 15.6, 0.12, 0.06)
+    for sx in (-7.8, 7.8):
+        cbox(brass, sx, 6.0, 1.22, 0.12, 10.32, 0.06)
+    for sx in (-5.5, 5.5):
+        tube(brass, [(sx - 1.0, 0.0, 0.0), (sx + 1.0, 0.0, 0.0)], 0.22, sides=10)
+    return [lid, mirror, brass]
 
 
 def sneaker():
@@ -1061,7 +1077,7 @@ MODELS = [
     ("nursery_toychest_lid", toychest_lid), ("nursery_dollhouse", dollhouse),
     ("toy_teddy", teddy), ("toy_rabbit", rabbit), ("toy_ragdoll", ragdoll), ("toy_block", toy_block),
     ("girl_backpack", backpack), ("girl_headphones", headphones), ("girl_tablet", tablet),
-    ("girl_musicbox", musicbox), ("girl_sneaker", sneaker), ("girl_desklamp", desklamp),
+    ("girl_musicbox", musicbox), ("girl_musicbox_lid", musicbox_lid), ("girl_sneaker", sneaker), ("girl_desklamp", desklamp),
     ("girl_pencilcase", pencilcase), ("girl_hairbrush", hairbrush), ("girl_hairbow", hairbow),
     ("girl_pajamas", pajamas), ("girl_pillow", pillow),
     ("nursery_dresser", dresser), ("nursery_nightstand_drawer", nightstand_drawer),

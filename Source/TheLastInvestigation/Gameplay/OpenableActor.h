@@ -15,6 +15,11 @@ enum class EOpenMotion : uint8
 	Swing,
 	/** A drawer: the leaf slides out along the actor's local +Y by OpenAmount centimetres. */
 	Slide,
+	/**
+	 * A lid: the leaf turns about the actor's local X (its hinge line) by OpenAmount degrees, lifting
+	 * its +Y edge. A lid is authored hinge along X, the lid reaching out along +Y from it.
+	 */
+	Lift,
 };
 
 /**
@@ -46,6 +51,8 @@ public:
 		FName RequiredKey = NAME_None;
 		/** Locked until Unlock() is called: a leaf held by a code lock (ACodeLockActor) rather than a key. */
 		bool bLocked = false;
+		/** What the detective thinks (DetectiveThoughts) the first time he tries it locked without its key. */
+		FName LockedThought = NAME_None;
 		/** What the interaction trace finds, in the leaf's frame: the front of a drawer, the face of a door. */
 		FVector HitCentre = FVector::ZeroVector;
 		FVector HitExtent = FVector(10.f);
@@ -75,12 +82,21 @@ public:
 	/** The rattle of a locked leaf tried: what a code lock does on a wrong code. */
 	void RattleAgainstLock();
 
+	/**
+	 * Something lying inside (a key in a box): it cannot be found by the interaction trace while the
+	 * leaf is shut, so E on the lid is never taken for E on what is under it.
+	 */
+	void AddContents(AActor* Inside);
+
 	virtual void Tick(float DeltaTime) override;
 	virtual void Interact(AActor* Interactor) override;
 	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
 
 private:
 	void ApplyAlpha();
+	void UpdateContents();
+
+	TArray<TWeakObjectPtr<AActor>> Contents;
 
 	UPROPERTY(VisibleAnywhere, Category = "Openable")
 	TObjectPtr<USceneComponent> Hinge;

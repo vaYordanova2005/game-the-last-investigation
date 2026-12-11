@@ -30,6 +30,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Interaction")
 	float AimForgiveness = 9.f;
 
+	/** When the line lands on something unusable, usable things within this of where it landed are found. */
+	UPROPERTY(EditAnywhere, Category = "Interaction")
+	float NearHitRadius = 16.f;
+
 private:
 	TWeakObjectPtr<AActor> FocusedActor;
 };

@@ -141,6 +141,7 @@ namespace RoomProps
 	/** Generated in Blender by Tools/make_piano.py, not downloaded: nothing free is a grand piano. */
 	extern const TCHAR* GrandPiano;
 	extern const TCHAR* PianoBench;
+	extern const TCHAR* PianoBenchLid;
 	extern const TCHAR* LandscapeFrame;
 	extern const TCHAR* OvalFrame;
 	extern const TCHAR* OilLamp;
@@ -176,6 +177,7 @@ namespace RoomProps
 	extern const TCHAR* Headphones;
 	extern const TCHAR* Tablet;
 	extern const TCHAR* MusicBox;
+	extern const TCHAR* MusicBoxLid;
 	extern const TCHAR* Sneaker;
 	extern const TCHAR* DeskLamp;
 	extern const TCHAR* PencilCase;

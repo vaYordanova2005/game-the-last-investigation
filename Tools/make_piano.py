@@ -430,22 +430,49 @@ def build_lyre(parts):
 
 
 def build_bench(parts):
-    frame = Part("Lacquer", bevel=0.45, segments=2)
-    box(frame, -19.0, 19.0, -44.0, 44.0, 40.0, 46.5)
-    parts.append(frame)
-    cushion = Part("Cushion", bevel=2.6, segments=5, angle=30.0)
-    box(cushion, -18.2, 18.2, -43.0, 43.0, 46.3, 53.5)
-    parts.append(cushion)
+    """The bench, a box stool: a lacquered well on four turned legs, lined in felt, the music kept
+    in it. The lid (board and cushion) is build_bench_lid, a model of its own on its hinge, because
+    it opens (ALivingRoomActor::BuildPiano)."""
+    well = Part("Lacquer", bevel=0.45, segments=2)
+    # Four walls, 1.6 thick, from the well's floor at 30 up to 45 under the lid.
+    box(well, -19.0, 19.0, -44.0, -42.4, 30.0, 45.0)
+    box(well, -19.0, 19.0, 42.4, 44.0, 30.0, 45.0)
+    box(well, -19.0, -17.4, -42.4, 42.4, 30.0, 45.0)
+    box(well, 17.4, 19.0, -42.4, 42.4, 30.0, 45.0)
+    box(well, -17.4, 17.4, -42.4, 42.4, 30.0, 31.2)
+    parts.append(well)
+    felt = Part("Felt")
+    box(felt, -17.3, 17.3, -42.3, 42.3, 31.2, 31.5)
+    parts.append(felt)
     legs = Part("Lacquer")
-    profile = [(0.0, 0.0), (1.7, 0.0), (2.0, 1.4), (1.6, 2.8), (1.7, 11.0), (2.3, 24.0), (2.7, 32.0), (3.5, 33.4),
-               (3.5, 35.4), (2.9, 36.4), (2.9, 40.2), (0.0, 40.2)]
+    # The turned legs end under the well's floor (they used to run up to the seat frame at 40).
+    scale = 30.0 / 40.2
+    profile = [(r, z * scale) for r, z in [(0.0, 0.0), (1.7, 0.0), (2.0, 1.4), (1.6, 2.8), (1.7, 11.0), (2.3, 24.0), (2.7, 32.0),
+                                           (3.5, 33.4), (3.5, 35.4), (2.9, 36.4), (2.9, 40.2), (0.0, 40.2)]]
     for x in (-15.5, 15.5):
         for y in (-40.0, 40.0):
             lathe(legs, profile, at(x, y, 0.0), sides=24)
     for x in (-15.5, 15.5):
-        tube(legs, [(x, -40.0, 12.0), (x, 40.0, 12.0)], 0.85, sides=10)
-    tube(legs, [(-15.5, 0.0, 12.0), (15.5, 0.0, 12.0)], 0.85, sides=10)
+        tube(legs, [(x, -40.0, 9.0), (x, 40.0, 9.0)], 0.85, sides=10)
+    tube(legs, [(-15.5, 0.0, 9.0), (15.5, 0.0, 9.0)], 0.85, sides=10)
     parts.append(legs)
+
+
+def build_bench_lid(parts):
+    """The bench's lid, shut: origin on its hinge line, which is the top of the well's long side
+    towards the piano (bench x +19, z 45); the hinge runs along X here (the bench's Y), and the lid
+    reaches out along +Y (towards the room, the bench's -X)."""
+    board = Part("Lacquer", bevel=0.45, segments=2)
+    box(board, -44.0, 44.0, 0.0, 38.0, 0.0, 1.5)
+    parts.append(board)
+    cushion = Part("Cushion", bevel=2.6, segments=5, angle=30.0)
+    box(cushion, -43.0, 43.0, 0.8, 37.2, 1.3, 8.5)
+    parts.append(cushion)
+    brass = Part("Brass", bevel=0.1)
+    for x in (-30.0, 30.0):
+        tube(brass, [(x - 3.0, 0.0, 0.0), (x + 3.0, 0.0, 0.0)], 0.5, sides=10)
+        box(brass, x - 3.0, x + 3.0, 0.0, 3.0, -0.15, 0.0)
+    parts.append(brass)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -597,11 +624,19 @@ def main():
     build_bench(bench_parts)
     bench = bake(bench_parts, "piano_bench")
 
+    lid_parts = []
+    build_bench_lid(lid_parts)
+    bench_lid = bake(lid_parts, "piano_bench_lid")
+
     export(piano)
     export(bench)
+    export(bench_lid)
+    # Shut on the bench, for the preview: the hinge is at the bench's x +19 (Blender's frame mirrors Y).
+    bench_lid.location = (-0.46 + 0.19, -0.03, 0.45)
+    bench_lid.rotation_euler = (0.0, 0.0, math.radians(-90.0))
     # Stand the bench where the game puts it, for the preview only.
     bench.location = (-0.46, -0.03, 0.0)
-    preview([piano, bench])
+    preview([piano, bench, bench_lid])
 
 
 main()

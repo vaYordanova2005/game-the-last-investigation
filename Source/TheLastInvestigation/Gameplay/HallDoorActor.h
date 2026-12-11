@@ -28,6 +28,11 @@ struct FHallDoorSetup
 	 * pushed and says nothing, and opens to OpenYaw like any other once it is unlocked.
 	 */
 	bool bLocked = false;
+	/**
+	 * Locked until the detective holds this key (ADetectiveCharacter::HasKey): the cellar door, the
+	 * study's. Tried without it, it rattles and says nothing; with it, E unlocks it and swings it open.
+	 */
+	FName RequiredKey = NAME_None;
 	/** Seed for the rot, splits and fittings, so every door on the landing is a different door. */
 	int32 Seed = 1;
 	/** Multiplies the wood tint: some doors kept more of their finish than others. */
@@ -86,6 +91,8 @@ public:
 	static constexpr float LeafHalf = 2.25f;
 
 private:
+	/** Whether Interactor carries this door's RequiredKey. */
+	bool HoldsKey(const AActor* Interactor) const;
 	void BuildLeaf();
 	/** The house doors' joinery: stiles, rails, and four or six fields, on both faces. */
 	void BuildPanels(FRoomBuilder& Build, UMaterialInterface* FrameMat, UMaterialInterface* PanelMat);

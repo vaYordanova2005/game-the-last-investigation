@@ -1,5 +1,7 @@
 #include "NurseryActor.h"
 #include "OpenableActor.h"
+#include "KeyPickupActor.h"
+#include "DetectiveThoughts.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
 #include "StormWindowActor.h"
@@ -1777,15 +1779,45 @@ void ANurseryActor::BuildClues()
 		}
 	}
 
-	// The music box on the bookcase, open, the dancer standing up on her spring. It stopped.
+	// The music box on the bookcase, shut and locked: the second link of the chain (12-09). The
+	// quaver inlaid on its lid is the one engraved on the small key's bow in the library, the one
+	// shared symbol in the house; tried without that key, he thinks it needs a special one. Inside,
+	// on the velvet, the cellar key.
 	{
 		const FVector Seat = BookcaseSeat();
 		const FRotator Turn(0.f, FacingYaw(EWall::West), 0.f);
 		if (AClueActor* Clue = SpawnClue(Seat + Turn.RotateVector(FVector(12.f, 3.f, 127.f)), FRotator(0.f, Turn.Yaw - 16.f, 0.f)))
 		{
+			// The lid is what E finds, not the box: lifting the box would carry the key off with it.
+			Clue->SetNeverExamine();
+			const TMap<FName, UMaterialInterface*> BoxSlots = {
+				{ TEXT("Box"), MatPink }, { TEXT("Velvet"), F(TEXT("Velvet")) }, { TEXT("Mirror"), F(TEXT("Mirror")) },
+				{ TEXT("Brass"), MatBrass }, { TEXT("Shadow"), MatShadow } };
 			FRoomBuilder B(Clue, Clue->GetRootScene());
-			Dress(B.Prop(RoomProps::MusicBox, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false),
-				{ { TEXT("Box"), MatPink }, { TEXT("Velvet"), F(TEXT("Velvet")) }, { TEXT("Mirror"), F(TEXT("Mirror")) }, { TEXT("Figure"), F(TEXT("Figure")) }, { TEXT("Brass"), MatBrass } });
+			Dress(B.Prop(RoomProps::MusicBox, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false), BoxSlots);
+
+			// make_nursery.py musicbox_lid(): origin on the hinge at the back top edge, the lid out along +Y.
+			const FTransform BoxWorld = Clue->GetActorTransform();
+			AOpenableActor::FSetup Lid;
+			Lid.Motion = EOpenMotion::Lift;
+			Lid.OpenAmount = 96.f;
+			Lid.Duration = 0.9f;
+			Lid.RequiredKey = HouseKeys::MusicBox;
+			Lid.LockedThought = DetectiveThoughts::MusicBoxLocked;
+			// The lid and a hand round it, padded upwards rather than down into the box: open, a
+			// volume reaching into the box would swing over the key and stand in front of it.
+			Lid.HitCentre = FVector(0.f, 6.f, 1.25f);
+			Lid.HitExtent = FVector(12.f, 8.f, 2.75f);
+			if (AOpenableActor* Openable = AOpenableActor::SpawnAt(this, FTransform(FVector(0.f, -6.f, 7.7f)) * BoxWorld, Lid))
+			{
+				FRoomBuilder L(Openable, Openable->GetLeaf());
+				Dress(L.Prop(RoomProps::MusicBoxLid, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false), BoxSlots);
+
+				// The cellar key, an iron door key, lying on the velvet (its top at 4.8).
+				const FTransform KeyAt = FTransform(FRotator(0.f, 7.f, 0.f), FVector(0.3f, 0.6f, 4.8f)) * BoxWorld;
+				Openable->AddContents(AKeyPickupActor::SpawnKey(this, HouseKeys::Cellar, KeyAt, nullptr, 1.35f,
+					FLinearColor(0.075f, 0.068f, 0.060f), 0.6f));
+			}
 		}
 	}
 

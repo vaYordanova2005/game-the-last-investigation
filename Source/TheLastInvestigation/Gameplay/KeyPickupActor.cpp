@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Engine/World.h"
 
 AKeyPickupActor::AKeyPickupActor()
 {
@@ -56,13 +57,53 @@ void AKeyPickupActor::BeginPlay()
 	// pale sill in the storm light still reads as metal rather than as a stick of chalk, which is
 	// what the untextured placeholder box was.
 	FRoomBuilder Build(this, GetRootComponent());
-	if (UMaterialInstanceDynamic* Brass = Build.Flat(FLinearColor(0.30f, 0.21f, 0.08f), 0.35f, 1.f))
+	if (UMaterialInstanceDynamic* Brass = Build.Flat(MetalTint, MetalRoughness, 1.f))
 	{
 		for (int32 Slot = 0; Slot < KeyMesh->GetNumMaterials(); ++Slot)
 		{
 			KeyMesh->SetMaterial(Slot, Brass);
 		}
 	}
+	// The note cut into the small key's bow: tarnish in the engraving, the metal round it rubbed bright.
+	const int32 Engraving = KeyMesh->GetMaterialIndex(TEXT("Engraving"));
+	if (Engraving != INDEX_NONE)
+	{
+		KeyMesh->SetMaterial(Engraving, Build.Flat(MetalTint * 0.18f, 0.75f, 0.5f));
+	}
+}
+
+void AKeyPickupActor::SetLook(UStaticMesh* Mesh, float Scale, const FLinearColor& Metal, float Roughness)
+{
+	if (Mesh)
+	{
+		KeyMesh->SetStaticMesh(Mesh);
+		KeyMesh->SetRelativeLocation(FVector::ZeroVector);
+		KeyMesh->SetRelativeScale3D(FVector(Scale));
+	}
+	MetalTint = Metal;
+	MetalRoughness = Roughness;
+}
+
+AKeyPickupActor* AKeyPickupActor::SpawnKey(AActor* Owner, FName InKeyId, const FTransform& World, const TCHAR* MeshName,
+	float Scale, const FLinearColor& Metal, float Roughness)
+{
+	UWorld* W = Owner ? Owner->GetWorld() : nullptr;
+	if (!W)
+	{
+		return nullptr;
+	}
+	AKeyPickupActor* Key = W->SpawnActorDeferred<AKeyPickupActor>(AKeyPickupActor::StaticClass(), World, Owner, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Key)
+	{
+		return nullptr;
+	}
+	Key->KeyId = InKeyId;
+	Key->SetLook(MeshName ? FRoomShapes::Prop(MeshName) : nullptr, Scale, Metal, Roughness);
+	Key->FinishSpawning(World);
+	// Where it went, for placing a -RoomShot camera on it.
+	UE_LOG(LogTemp, Log, TEXT("Key %s at %s"), *InKeyId.ToString(), *World.GetLocation().ToCompactString());
+	return Key;
 }
 
 void AKeyPickupActor::Interact(AActor* Interactor)

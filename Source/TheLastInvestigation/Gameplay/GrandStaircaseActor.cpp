@@ -2,6 +2,7 @@
 #include "MansionExteriorActor.h"
 #include "RoomBuildLibrary.h"
 #include "HallDoorActor.h"
+#include "KeyPickupActor.h"
 #include "LivingRoomActor.h"
 #include "KitchenActor.h"
 #include "CellarActor.h"
@@ -1918,16 +1919,17 @@ void AGrandStaircaseActor::Tick(float DeltaTime)
 
 void AGrandStaircaseActor::SpawnDoors()
 {
-	struct FDoorSpec { FVector Hinge; float Yaw; float Width; float Height; float Ajar; float Open; FLinearColor Tint; bool bSix; };
+	struct FDoorSpec { FVector Hinge; float Yaw; float Width; float Height; float Ajar; float Open; FLinearColor Tint; bool bSix; FName Key = NAME_None; };
 	const float Half = SideDoorHalf;
 	const FDoorSpec Specs[] = {
 		// The kitchen: swollen in its frame and standing a hand's width open, and it goes the rest of
 		// the way when pushed (89: past 90 the leaf swings through the casing, as on the girl's door).
 		{ FVector(SideDoorX() + Half - 2.f, NorthY() - 2.6f, GroundZ), 90.f, Half * 2.f - 4.f, SideDoorHeight - 2.f, 14.f, 89.f, FLinearColor(0.26f, 0.27f, 0.28f), true },
 		// The cellar door, in the end wall under the north flight. Local +X is the hall side at yaw
-		// 0; pushed, it swings in over the top landing and lies along the north wall. Shut but for
-		// a crack, and dark in the crack, as the cupboard door it was.
-		{ FVector(FlightEastX() - 2.f, CellarShaftNorthY() + 1.f, GroundZ), 0.f, CellarDoorWidth - 2.f, CellarDoorHeight - 1.f, 3.f, 86.f, FLinearColor(0.22f, 0.22f, 0.22f), false },
+		// 0; pushed, it swings in over the top landing and lies along the north wall. Shut and
+		// locked (12-11): the key is in Lily's music box upstairs. Tried without it, it knocks
+		// against its bolt and says nothing.
+		{ FVector(FlightEastX() - 2.f, CellarShaftNorthY() + 1.f, GroundZ), 0.f, CellarDoorWidth - 2.f, CellarDoorHeight - 1.f, 0.f, 86.f, FLinearColor(0.22f, 0.22f, 0.22f), false, HouseKeys::Cellar },
 	};
 
 	// 5101 was the front door's, before it became the black double door in the east wall (BuildShell):
@@ -1943,6 +1945,7 @@ void AGrandStaircaseActor::SpawnDoors()
 		DoorSetup.Seed = Seed++;
 		DoorSetup.WoodTint = Spec.Tint;
 		DoorSetup.bSixPanel = Spec.bSix;
+		DoorSetup.RequiredKey = Spec.Key;
 
 		const FTransform Transform(FRotator(0.f, Spec.Yaw, 0.f), GetActorTransform().TransformPosition(Spec.Hinge));
 		if (AHallDoorActor* Door = GetWorld()->SpawnActorDeferred<AHallDoorActor>(AHallDoorActor::StaticClass(), Transform, this))

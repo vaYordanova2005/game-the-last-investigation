@@ -1,10 +1,14 @@
-#include "InteractionComponent.h"
+﻿#include "InteractionComponent.h"
 #include "InteractableInterface.h"
 #include "DetectiveCharacter.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/PrimitiveComponent.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+#include "Misc/ScopeExit.h"
 
 UInteractionComponent::UInteractionComponent()
 {
@@ -15,6 +19,16 @@ void UInteractionComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
+	const AActor* Previous = FocusedActor.Get();
+	ON_SCOPE_EXIT
+	{
+		// What E is on, each time it changes: for checking a placement from a -RoomShot log.
+		if (FocusedActor.Get() != Previous)
+		{
+			UE_LOG(LogTemp, Log, TEXT("Interaction focus: %s at %s"), *GetNameSafe(FocusedActor.Get()),
+				FocusedActor.IsValid() ? *FocusedActor->GetActorLocation().ToCompactString() : TEXT("-"));
+		}
+	};
 	FocusedActor = nullptr;
 
 	// Nothing is looked for while he holds something up to his eye.
@@ -39,12 +53,48 @@ void UInteractionComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 
 	// The exact line first; if it lands on nothing usable, a fat sweep along the same line, so a
 	// drawer front or a small key is found without lining the eye up to the centimetre.
-	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params)
-		&& Hit.GetActor() && Hit.GetActor()->Implements<UInteractableInterface>())
+	const bool bLineHit = GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
+	if (bLineHit && Hit.GetActor() && Hit.GetActor()->Implements<UInteractableInterface>())
 	{
 		FocusedActor = Hit.GetActor();
 		return;
 	}
+
+	// The line stopped on something that is not usable (the top of a bookcase, the wall behind a
+	// box, the desk under a key): whatever usable thing is right there by that point, nearest the
+	// line of sight, is what he means. A sweep alone stops on the same shelf or wall and never
+	// reaches a small lid standing on it (the music box, 12-11).
+	if (bLineHit)
+	{
+		TArray<FOverlapResult> Near;
+		if (GetWorld()->OverlapMultiByChannel(Near, Hit.ImpactPoint, FQuat::Identity, ECC_Visibility,
+				FCollisionShape::MakeSphere(NearHitRadius), Params))
+		{
+			AActor* Best = nullptr;
+			float BestDist = TNumericLimits<float>::Max();
+			for (const FOverlapResult& Overlap : Near)
+			{
+				AActor* Actor = Overlap.GetActor();
+				const UPrimitiveComponent* Component = Overlap.GetComponent();
+				if (!Actor || !Component || !Actor->Implements<UInteractableInterface>())
+				{
+					continue;
+				}
+				const float Dist = FMath::PointDistToLine(Component->Bounds.Origin, End - Start, Start);
+				if (Dist < BestDist)
+				{
+					BestDist = Dist;
+					Best = Actor;
+				}
+			}
+			if (Best)
+			{
+				FocusedActor = Best;
+				return;
+			}
+		}
+	}
+
 	if (GetWorld()->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_Visibility,
 			FCollisionShape::MakeSphere(AimForgiveness), Params)
 		&& Hit.GetActor() && Hit.GetActor()->Implements<UInteractableInterface>())

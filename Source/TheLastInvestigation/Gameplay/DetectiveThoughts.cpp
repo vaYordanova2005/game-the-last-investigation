@@ -7,6 +7,8 @@ const TArray<FDetectiveThought>& DetectiveThoughts::All()
 	static const TArray<FDetectiveThought> Thoughts = {
 		{ DarkroomPadlock, NSLOCTEXT("Thoughts", "DarkroomPadlock", "Four digits. A date, maybe.") },
 		{ StudySafe, NSLOCTEXT("Thoughts", "StudySafe", "Four digits again.") },
+		// Lily's music box, tried before the small key with the note on its bow (approved wording, 12-09).
+		{ MusicBoxLocked, NSLOCTEXT("Thoughts", "MusicBoxLocked", "Locked. It needs a special key.") },
 	};
 	return Thoughts;
 }
