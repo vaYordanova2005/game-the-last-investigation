@@ -32,6 +32,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundBase.h"
+#include "StoppedClockComponent.h"
 
 namespace
 {
@@ -400,6 +401,7 @@ void ADetectiveCharacter::Tick(float DeltaTime)
 	}
 	UpdateCrouchCamera(DeltaTime);
 	UpdatePickupOutlines(DeltaTime);
+	UpdateClockGlance(DeltaTime);
 }
 
 void ADetectiveCharacter::UpdateLanternSway(float DeltaTime)
@@ -836,10 +838,10 @@ void ADetectiveCharacter::OpenNearestCodeEntry()
 	}
 }
 
-void ADetectiveCharacter::Think(FName ThoughtId)
+void ADetectiveCharacter::Think(FName ThoughtId, bool bEvenIfHad)
 {
 	const FDetectiveThought* Thought = DetectiveThoughts::Find(ThoughtId);
-	if (!Thought || ThoughtsHad.Contains(ThoughtId))
+	if (!Thought || (ThoughtsHad.Contains(ThoughtId) && !bEvenIfHad))
 	{
 		return;
 	}
@@ -1268,6 +1270,100 @@ void ADetectiveCharacter::EndExamine(bool bTake)
 		{
 			ExamineFrom = ExamineHomeRelative * Parent->GetComponentTransform();
 		}
+	}
+}
+
+void ADetectiveCharacter::UpdateClockGlance(float DeltaTime)
+{
+	if (bWaking || bNotebookOpen || IsCodeEntryOpen() || !FirstPersonCamera)
+	{
+		ClockInView.Reset();
+		ClockGaze = 0.f;
+		return;
+	}
+
+	// Near enough to read the hands, from in front rather than edge-on, and looked at: the eye's
+	// line within a few degrees of the dial (more for a dial close and large in the frame).
+	constexpr float ReadRange = 420.f;
+	constexpr float MinFacing = 0.35f;
+	constexpr float GazeSeconds = 0.6f;
+	const FVector Eye = FirstPersonCamera->GetComponentLocation();
+	const FVector Look = FirstPersonCamera->GetForwardVector();
+	UStoppedClockComponent* Best = nullptr;
+	float BestAngle = TNumericLimits<float>::Max();
+	float BestDistance = 0.f;
+	for (const TWeakObjectPtr<UStoppedClockComponent>& Weak : UStoppedClockComponent::All())
+	{
+		UStoppedClockComponent* Clock = Weak.Get();
+		if (!Clock || ClocksRead.Contains(Weak))
+		{
+			continue;
+		}
+		const FVector ToDial = Clock->GetComponentLocation() - Eye;
+		const float Distance = ToDial.Size();
+		if (Distance > ReadRange || Distance < 1.f)
+		{
+			continue;
+		}
+		const FVector Dir = ToDial / Distance;
+		if (FVector::DotProduct(Clock->GetForwardVector(), -Dir) < MinFacing)
+		{
+			continue;
+		}
+		const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Look, Dir), -1.f, 1.f)));
+		const float Allowance = FMath::Max(7.f, FMath::RadiansToDegrees(FMath::Atan(Clock->GetWorldRadius() / Distance)) + 3.f);
+		if (Angle <= Allowance && Angle < BestAngle)
+		{
+			Best = Clock;
+			BestAngle = Angle;
+			BestDistance = Distance;
+		}
+	}
+
+	if (Best != ClockInView.Get())
+	{
+		ClockInView = Best;
+		ClockGaze = 0.f;
+	}
+	if (!Best)
+	{
+		return;
+	}
+
+	// Nothing between the eye and the dial: anything hit short of the clock's own face hides it,
+	// unless it is the clock itself (its bezel or crystal).
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ClockGlance), true, this);
+	const FVector Dial = Best->GetComponentLocation() + Best->GetForwardVector() * 1.f;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Dial, ECC_Visibility, Params)
+		&& Hit.GetComponent() != Best->GetAttachParent()
+		&& Hit.Distance < BestDistance - Best->GetWorldRadius() - 15.f)
+	{
+		ClockGaze = 0.f;
+		return;
+	}
+
+	ClockGaze += DeltaTime;
+	if (ClockGaze < GazeSeconds)
+	{
+		return;
+	}
+	ClocksRead.Add(Best);
+	ClockInView.Reset();
+	ClockGaze = 0.f;
+	const int32 Read = ClocksRead.Num();
+	UE_LOG(LogTemp, Log, TEXT("Clock read (%d): %s"), Read, *GetNameSafe(Best->GetOwner()));
+	if (Read == 1)
+	{
+		Think(DetectiveThoughts::ClockFirst);
+	}
+	else if (Read == 2)
+	{
+		Think(DetectiveThoughts::ClockSecond);
+	}
+	else
+	{
+		Think(DetectiveThoughts::ClockEvery, /*bEvenIfHad*/ true);
 	}
 }
 

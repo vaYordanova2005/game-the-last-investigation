@@ -1,4 +1,5 @@
 #include "CorridorActor.h"
+#include "StoppedClockComponent.h"
 #include "RoomBuildLibrary.h"
 #include "HallDoorActor.h"
 #include "KeyPickupActor.h"
@@ -1503,7 +1504,7 @@ void ACorridorActor::BuildClues()
 	}
 
 	// The long-case clock, broken: pendulum on the floor, trunk door hanging open, the hood glass
-	// gone. The hands at four minutes past eleven, the time the whole house is stopped at.
+	// gone. The hands at half past three, the time the whole house is stopped at.
 	if (AClueActor* Clock = SpawnClue(FVector(ClockU, SouthFace(), 0.f), FRotator::ZeroRotator))
 	{
 		FRoomBuilder B(Clock, Clock->GetRootScene());
@@ -1547,8 +1548,10 @@ void ACorridorActor::BuildClues()
 			const FVector Dir(-FMath::Sin(A), 0.f, FMath::Cos(A));
 			B.Box(Dial + Dir * Length * 0.4f + FVector(0.f, -1.3f, 0.f), FRotator(Degrees, 0.f, 0.f), FVector(Width, 0.4f, Length), MatShadow, false);
 		};
-		Hand((11.f + 4.f / 60.f) * 30.f, 9.f, 1.3f);
-		Hand(4.f * 6.f, 13.f, 0.9f);
+		Hand((3.f + 30.f / 60.f) * 30.f, 9.f, 1.3f);
+		Hand(30.f * 6.f, 13.f, 0.9f);
+		// The hands can be read: the detective's eye finds the dial (its face looks along -Y).
+		UStoppedClockComponent::AddTo(Clock->GetRootScene(), Dial + FVector(0.f, -1.5f, 0.f), FRotator(0.f, -90.f, 0.f), 17.f);
 
 		// The pendulum, on the boards in front of it: rod and bob. And one weight, fallen.
 		B.Cyl(FVector(6.f, -D - 38.f, 1.2f), FRotator(90.f, 80.f, 0.f), FVector(1.2f, 1.2f, 70.f), MatBrass, false);

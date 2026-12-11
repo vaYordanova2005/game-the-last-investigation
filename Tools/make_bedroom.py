@@ -763,8 +763,7 @@ def plant():
 def wall_clock():
     """A modern wall clock, 46 across: a thin brass ring, a charcoal face with no numerals at all,
     two fine brass hands and a centre cap. Origin on the wall plane at its middle; the face is +Y.
-    The hands stand at a little past eleven, and without a numeral on the dial and hung crooked as
-    it is, nobody could say to the minute what time it stopped at."""
+    The hands stand at half past three, the time every clock in the house stopped at (12-11)."""
     brass = Part("Brass")
     face = Part("Face")
     r = 23.0
@@ -780,7 +779,7 @@ def wall_clock():
     # Seen from in front (from +Y, looking along -Y) the viewer's right is +X in the game's
     # left-handed frame, so clockwise from twelve is (sin, cos). The bedroom clock on the old door
     # wall faced the other way, which is where the 09-21 note's (-sin, cos) comes from.
-    for hand_angle, length, width in (((11 + 4 / 60) * 30.0, 11.5, 0.7), ((4 / 60) * 360.0, 17.0, 0.45)):
+    for hand_angle, length, width in (((3 + 30 / 60) * 30.0, 11.5, 0.7), ((30 / 60) * 360.0, 17.0, 0.45)):
         a = math.radians(hand_angle)
         x, z = math.sin(a), math.cos(a)
         tube(brass, [(-x * 2.0, 3.2, -z * 2.0), (x * length, 3.2, z * length)], width, sides=6)

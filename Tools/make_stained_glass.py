@@ -31,7 +31,7 @@ above it, which is exactly what a house of this size and date put over its half-
                    Iconographically a Madonna and child, and nothing more than that to anybody
                    who has not seen the road. Nothing in the house says who they are.
     left light     a lantern in a roundel.
-    right light    a clock in a roundel, stopped at four minutes past eleven.
+    right light    a clock in a roundel, stopped at half past three.
     top lights     three roses.
     inscription    THY WILL BE DONE, across the foot of the centre light.
 
@@ -395,13 +395,13 @@ def paint_details(image, window_center):
 
 
 def paint_clock_hands(image, cu, cv):
-    """Four minutes past eleven: the time every clock in the house has stopped at."""
+    """Half past three: the time every clock in the house has stopped at."""
     strokes = []
     for hour in range(12):
         a = math.radians(90.0 - hour * 30.0)
         strokes.append([(cu + math.cos(a) * 11.0, cv + math.sin(a) * 11.0), (cu + math.cos(a) * 13.5, cv + math.sin(a) * 13.5)])
-    hour_a = math.radians(90.0 - (11.0 + 4.0 / 60.0) * 30.0)
-    minute_a = math.radians(90.0 - 4.0 * 6.0)
+    hour_a = math.radians(90.0 - (3.0 + 30.0 / 60.0) * 30.0)
+    minute_a = math.radians(90.0 - 30.0 * 6.0)
     strokes.append([(cu, cv), (cu + math.cos(hour_a) * 7.5, cv + math.sin(hour_a) * 7.5)])
     strokes.append([(cu, cv), (cu + math.cos(minute_a) * 11.5, cv + math.sin(minute_a) * 11.5)])
     paint(image, strokes, 1.1, strength=0.95)
