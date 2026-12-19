@@ -13,6 +13,8 @@ const TArray<FDetectiveThought>& DetectiveThoughts::All()
 		{ DarkroomPaper, NSLOCTEXT("Thoughts", "DarkroomPaper", "Photographic paper. It goes under the enlarger first.") },
 		{ DarkroomExposed, NSLOCTEXT("Thoughts", "DarkroomExposed", "The picture is in the paper now. The trays next, in the right order.") },
 		{ DarkroomRuined, NSLOCTEXT("Thoughts", "DarkroomRuined", "Black. Wrong order. I need a fresh sheet.") },
+		// Out of the fixer, hung on the line to dry: the code is the thing to keep.
+		{ DarkroomDone, NSLOCTEXT("Thoughts", "DarkroomDone", "Done. Numbers burned into the corner. I should remember them."), nullptr, 5.f },
 		// The stopped clocks: every one in the house says half past three, the safe's code (12-11).
 		// The first he looks at, the second, then the third and every one after.
 		{ ClockFirst, NSLOCTEXT("Thoughts", "ClockFirst", "Stopped at half past three.") },

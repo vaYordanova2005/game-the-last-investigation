@@ -32,6 +32,7 @@ namespace DetectiveThoughts
 	inline const FName DarkroomPaper(TEXT("DarkroomPaper"));
 	inline const FName DarkroomExposed(TEXT("DarkroomExposed"));
 	inline const FName DarkroomRuined(TEXT("DarkroomRuined"));
+	inline const FName DarkroomDone(TEXT("DarkroomDone"));
 	// The stopped clocks, by how many he has looked at (ADetectiveCharacter::UpdateClockGlance).
 	inline const FName ClockFirst(TEXT("ClockFirst"));
 	inline const FName ClockSecond(TEXT("ClockSecond"));

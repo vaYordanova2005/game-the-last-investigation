@@ -4,6 +4,7 @@
 #include "../UI/SCodeEntry.h"
 #include "../UI/MenuStyle.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
 #include "DetectiveCharacter.h"
 #include "InteractionComponent.h"
@@ -65,13 +66,32 @@ void ARoomHUD::BeginPlay()
 	SAssignNew(CodeEntryWidget, SCodeEntry).Character(WeakCharacter);
 	GEngine->GameViewport->AddViewportWidgetContent(CodeEntryWidget.ToSharedRef(), -1);
 
-	// His thought, in the notebook's hand, a line over where the prompt sits.
+	// His thought, in the notebook's hand, a line over where the prompt sits, on a dark plate like
+	// the prompt's (12-19, the user: the bare line was lost against a lit wall). The plate fades with
+	// the line and is not there at all between thoughts.
 	ThoughtWidget = SNew(SBox)
 		.Visibility(EVisibility::HitTestInvisible)
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Bottom)
 		.Padding(FMargin(0.f, 0.f, 0.f, 150.f))
 		[
+			SNew(SBorder)
+			.Visibility_Lambda([WeakCharacter]()
+			{
+				const ADetectiveCharacter* Character = WeakCharacter.Get();
+				const bool bShown = Character && !Character->IsNotebookOpen() && !Character->GetThoughtLine().IsEmpty()
+					&& Character->GetThoughtOpacity() > 0.01f;
+				return bShown ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor_Lambda([WeakCharacter]()
+			{
+				const ADetectiveCharacter* Character = WeakCharacter.Get();
+				const FLinearColor P = MenuStyle::Panel();
+				return FSlateColor(FLinearColor(P.R, P.G, P.B, 0.78f * (Character ? Character->GetThoughtOpacity() : 0.f)));
+			})
+			.Padding(FMargin(26.f, 8.f, 26.f, 12.f))
+			[
 			SNew(STextBlock)
 			.Text_Lambda([WeakCharacter]()
 			{
@@ -87,6 +107,7 @@ void ARoomHUD::BeginPlay()
 				const FLinearColor C = MenuStyle::TextColor();
 				return FSlateColor(FLinearColor(C.R, C.G, C.B, Character ? Character->GetThoughtOpacity() : 0.f));
 			})
+			]
 		];
 	GEngine->GameViewport->AddViewportWidgetContent(ThoughtWidget.ToSharedRef(), 5);
 }

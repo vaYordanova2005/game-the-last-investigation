@@ -53,6 +53,8 @@ namespace
 		{ 0.f, 1392.f }, { 336.f, 1392.f }, { 672.f, 1392.f }, { 1008.f, 1392.f }, { 1344.f, 1392.f }, { 1680.f, 1392.f }, { 0.f, 1664.f } };
 	constexpr float DarkroomPrintW = 20.f;
 	constexpr float DarkroomPrintH = 16.f;
+	/** Where the finished print hangs on the drying line: between the two pegs left empty for it. */
+	constexpr float DarkroomDonePrintX = 232.f;
 	/** The prints' tint (Paper): glossy prints at about a fifth of the bake. */
 	const FLinearColor DarkroomPrintTint(0.22f, 0.21f, 0.19f);
 	/** How long each bath takes: developer, stop bath, fixer; and a sheet going black. The lamp: ExposeSeconds. */
@@ -792,8 +794,9 @@ void ADarkroomActor::BuildDryingLine(FRoomBuilder& Build)
 	HangPrint(Build, TEXT("house"), 84.f, 20.f, 16.f, 2.f);
 	HangPrint(Build, TEXT("negs"), 128.f, 3.f, 24.f, -5.f);
 	HangPrint(Build, TEXT("mountains"), 176.f, 21.f, 14.f, 7.f);
-	// Two pegs with nothing on them, and one print fallen to the floor under the line, face down.
-	for (const float X : { 224.f, 240.f })
+	// Two pegs with nothing on them (the print he develops hangs from them, FinishPrint), and one
+	// print fallen to the floor under the line, face down.
+	for (const float X : { DarkroomDonePrintX - 8.f, DarkroomDonePrintX + 8.f })
 	{
 		Place(Build, DarkroomProps::Peg, FVector(X, LineY, DarkroomLineAt(X, HalfX, LineZ) - 1.6f), FRotator(90.f, 90.f, 0.f), { { TEXT("Wood"), MatShelfWood }, { TEXT("Iron"), MatIron } });
 	}
@@ -1168,21 +1171,37 @@ void ADarkroomActor::FinishPrint()
 	{
 		return;
 	}
-	// The print becomes a clue of its own where the sheet lay, so examine can lift it and keep it.
-	const FVector Centre = PrintSheet->GetRelativeLocation();
-	const FRotator Facing = PrintSheet->GetRelativeRotation();
+	// Done, it leaves the tray (the user, 12-19: so it is plain that it is finished) and hangs on the
+	// drying line between the two empty pegs at its east end, where it stays to be looked at again:
+	// examinable, not taken (the user: there was no way to see it again once taken).
 	PrintSheet->SetVisibility(false);
+	const float X = DarkroomDonePrintX;
+	const FVector Normal = FRotator(0.f, 90.f - 3.f, 0.f).Vector();
+	const FVector Centre(X, LineY, DarkroomLineAt(X, HalfX, LineZ) - 4.f - DarkroomPrintH * 0.5f);
 	if (AClueActor* Print = SpawnClue(Centre, FRotator::ZeroRotator))
 	{
 		FRoomBuilder ClueBuild(Print, Print->GetRootScene());
-		if (UStaticMeshComponent* Sheet = ClueBuild.Add(FRoomShapes::Plane(), FVector::ZeroVector, Facing, FVector(DarkroomPrintW, DarkroomPrintH, 1.f),
-				MatPrintSheet ? static_cast<UMaterialInterface*>(MatPrintSheet) : MatPaper.Get(), false))
+		const FVector Right = FVector::CrossProduct(Normal, FVector::UpVector).GetSafeNormal();
+		if (UStaticMeshComponent* Sheet = ClueBuild.Add(FRoomShapes::Plane(), Normal * 0.15f, FRotationMatrix::MakeFromZX(Normal, Right).Rotator(),
+				FVector(DarkroomPrintW, DarkroomPrintH, 1.f), MatPrintSheet ? static_cast<UMaterialInterface*>(MatPrintSheet) : MatPaper.Get(), false))
 		{
 			Sheet->SetCastShadow(false);
 			Sheet->SetReceivesDecals(false);
 			Sheet->SetTextureForceResidentFlag(true);
 		}
-		Print->MakeExaminable(/*bTakeable*/ true, HouseKeys::DevelopedPrint);
+		if (UStaticMeshComponent* Back = ClueBuild.Add(FRoomShapes::Plane(), -Normal * 0.15f, FRotationMatrix::MakeFromZ(-Normal).Rotator(),
+				FVector(DarkroomPrintW, DarkroomPrintH, 1.f), MatPrintBack, false))
+		{
+			Back->SetCastShadow(false);
+			Back->SetReceivesDecals(false);
+		}
+		Print->MakeExaminable(/*bTakeable*/ false);
+	}
+	// The detective has it from now on (the TV asks for its code later), whether or not he looks again.
+	if (ADetectiveCharacter* Detective = Worker.Get())
+	{
+		Detective->AddKey(HouseKeys::DevelopedPrint);
+		Detective->Think(DetectiveThoughts::DarkroomDone);
 	}
 	UE_LOG(LogTemp, Log, TEXT("Darkroom print developed at %s"), *GetActorTransform().TransformPosition(Centre).ToCompactString());
 }
