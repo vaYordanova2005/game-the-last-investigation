@@ -13,7 +13,27 @@ class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UDustMotesComponent;
 class AClueActor;
+class USpotLightComponent;
+class ADarkroomStationActor;
 struct FRoomSurface;
+
+/** Where the detective works on a print in the darkroom (ADarkroomStationActor). */
+enum class EDarkroomStation : uint8
+{
+	PaperBox,
+	Enlarger,
+	Tray,
+};
+
+/**
+ * The print the detective develops himself (the developing puzzle, 12-19): the family by their new
+ * car, with the code burned into its corner in orange like an old camera's date stamp. The TV in
+ * the living room asks for it later. Must match Tools/make_darkroom_art.py (PRINT_CODE).
+ */
+namespace DarkroomPrint
+{
+	inline constexpr int32 Code[4] = { 1, 1, 1, 0 };
+}
 
 /**
  * The darkroom: the small cellar room past the maid's room, where the father developed and printed
@@ -28,7 +48,14 @@ struct FRoomSurface;
  * camera, a folding one, a twin-lens reflex, a rangefinder, an SLR, a digital SLR and a compact —
  * with his film in boxes, cassettes and cine reels; its right door stands open. A line across the room with the prints pegged on it to dry: the wedding, the beach,
  * the girl with her violin, the house, and two prints left too long under the lamp. In the fixer,
- * a print pulled too soon: a wet road at night, two lamps. A contact sheet on the door wall.
+ * three trays (fixer, developer, stop bath from west to east, out of the order they are worked:
+ * only the bottles' labels number them) and on the dry bench a print he left there. A contact
+ * sheet on the door wall.
+ *
+ * The developing puzzle (12-19): a sheet from a box of paper, exposed under the enlarger, then
+ * through the trays developer -> stop -> fixer. Any other order turns the sheet black and he
+ * starts again with a new sheet (the paper never runs out). Out of the fixer comes the print of
+ * the family by their car, the code (DarkroomPrint::Code) in its corner, taken through examine.
  *
  *                              north (earth)
  *        +-------------------------------------------------+
@@ -58,6 +85,11 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+
+	/** E on a station (ADarkroomStationActor). Slot is the tray, west to east. */
+	void UseStation(EDarkroomStation Station, int32 Slot);
+	/** What E on a station would do now, or empty if nothing. */
+	FText StationPrompt(EDarkroomStation Station, int32 Slot) const;
 
 	/** Wall centre to wall centre: the cellar's N2, as it was (static_assert in CellarActor.h). */
 	static constexpr float Width = 600.f;
@@ -113,6 +145,62 @@ private:
 	/** The drying line across the room, wall to wall. */
 	static constexpr float LineY = 30.f;
 	static constexpr float LineZ = 200.f;
+
+	/** The trays on the sink's floor, west to east. */
+	static float TrayX(int32 Slot) { const float Xs[3] = { -78.f, -36.f, 6.f }; return WetBench().X + Xs[Slot]; }
+	static float TrayY() { return WetBench().Y + 3.f; }
+	static float TrayYaw(int32 Slot) { return Slot == 1 ? 3.f : -2.f + Slot; }
+	/** Which bath stands in each tray, west to east (0 developer, 1 stop bath, 2 fixer): not in the order
+	 *  they are worked, or the row of trays would be the answer. The bottles' labels number them. */
+	static constexpr int32 TrayBath[3] = { 2, 0, 1 };
+	/** The masking easel under the enlarger's lens (darkroom_enlarger's board, turned 90 on the dry bench). */
+	static FVector Easel() { return DryBench() + FVector(-4.f, -30.f, DryTop + 3.7f); }
+	/** The enlarger's lens over it. */
+	static FVector EnlargerLens() { return DryBench() + FVector(3.f, -30.f, DryTop + 36.f); }
+
+	// The developing puzzle.
+	enum class EPrintState : uint8
+	{
+		NoSheet,
+		/** A sheet from the box, in his hand, unseen. */
+		Carrying,
+		/** On the easel, the enlarger's lamp on. */
+		Exposing,
+		/** Exposed, on the easel: the image is in it and not yet to be seen. */
+		Latent,
+		/** In a tray, the bath doing its work (or blackening it). */
+		Working,
+		/** In a tray, done there, waiting for the next. */
+		Waiting,
+		/** Black: through a bath out of turn. */
+		Ruined,
+		/** Out of the fixer: the print (an examinable clue) lies in the tray. */
+		Done,
+	};
+	void BuildDevelopingPuzzle(FRoomBuilder& Build);
+	void SetPrintStage(int32 Stage);
+	/** Lays the sheet flat at Centre (room frame), its top towards Up. */
+	void LaySheet(const FVector& Centre, const FVector& Up);
+	void FinishPrint();
+	/** -DarkroomPrint=<exposing|developing|ruined|done>: puts the puzzle in that state for a -RoomShot still. */
+	void ApplyDevFlag();
+
+	EPrintState PrintState = EPrintState::NoSheet;
+	/** The bath the sheet must go into next (0 developer, 1 stop, 2 fixer). */
+	int32 NextBath = 0;
+	/** The bath the sheet is in now, or -1. */
+	int32 SheetBath = -1;
+	/** The tray the sheet lies in, or -1. */
+	int32 SheetSlot = -1;
+	bool bRuining = false;
+	float PrintTimer = 0.f;
+	/** How long the enlarger's lamp burns (3 s; -DarkroomPrint=exposing holds it on). */
+	float ExposeSeconds = 3.f;
+
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> PrintSheet;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> MatPrintSheet;
+	UPROPERTY(Transient) TObjectPtr<USpotLightComponent> EnlargerLamp;
+	UPROPERTY(Transient) TArray<TObjectPtr<ADarkroomStationActor>> Stations;
 
 	enum class EWall : uint8 { North, South, East, West };
 	struct FWallKeepOut

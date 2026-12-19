@@ -19,7 +19,15 @@ DarkroomActor.cpp (DarkroomRects):
               is that was pulled out of the developer too soon
     contact   a contact sheet: thirty frames, the family's summer, some ringed in grease pencil
     negs      a strip of colour negative: orange base, six frames, sprocket holes
-    dev, stop, fix   the chemical bottles' labels (ARGENTA, an invented maker)
+    dev, stop, fix   the chemical bottles' labels (ARGENTA, an invented maker), each with its step
+              in the process in a ring: 1, 2, 3. The only place the order of the trays is shown
+              (the developing puzzle, 12-19)
+    car0..car6   the print the detective develops himself (the puzzle): the user's photograph of
+              the family by their new car, with 11 10 burned into its corner in orange, as an old
+              camera dated its pictures. car0 is the blank sheet, car6 the finished print; the ones
+              between are the image rising in the developer (DarkroomActor.cpp steps through them)
+    tape_dev, tape_stop, tape_fix   masking tape on the bench rail in front of each tray, the
+              chemical's name on it in grease pencil
     timer     the darkroom timer's dial, sixty seconds round
 
 Printed things say what printed things say (a maker, a chemical, the seconds); nothing written says
@@ -33,7 +41,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from make_bedroom_art import PICTURES as BEDROOM_PICTURES, make_family, make_wedding, photo_finish
-from make_cellar_art import FONT_BOLD, FONT_REGULAR, SS, TEXTURES, age_paper, centred, font, noise
+from make_cellar_art import FONT_BLACK, FONT_BOLD, FONT_REGULAR, SS, TEXTURES, age_paper, centred, font, noise
 from make_library_art import normal_from_height, paint, portrait_head, save_set, soft_shape, to_u8
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,7 +67,23 @@ RECTS = {
     "canister": (272, 992, 256, 96),
     "mountains": (560, 1000, 384, 256),
     "wall": (960, 1000, 256, 320),
+    # The developing puzzle (12-19): the print's stages, then the trays' tapes.
+    "car0": (0, 1392, 320, 256),
+    "car1": (336, 1392, 320, 256),
+    "car2": (672, 1392, 320, 256),
+    "car3": (1008, 1392, 320, 256),
+    "car4": (1344, 1392, 320, 256),
+    "car5": (1680, 1392, 320, 256),
+    "car6": (0, 1664, 320, 256),
+    "tape_dev": (336, 1664, 240, 56),
+    "tape_stop": (592, 1664, 240, 56),
+    "tape_fix": (848, 1664, 240, 56),
 }
+
+# The print's stages in the developer: car0 is the blank sheet, CAR_STAGES - 1 the finished print.
+CAR_STAGES = 7
+# The code burned into the print's corner. Must match DarkroomActor.h (DarkroomPrint::Code).
+PRINT_CODE = "1110"
 
 
 def grid(name):
@@ -219,8 +243,9 @@ def make_negs():
     return np.clip(rgb, 0, 1)
 
 
-def make_label(name, title, seed):
-    """A chemical bottle's paper label: the maker, the chemical, a rule, a dilution in figures."""
+def make_label(name, title, step, seed):
+    """A chemical bottle's paper label: the maker, the chemical, a rule, and the chemical's step in
+    the process, large, in a ring: the one place the room says which tray comes first."""
     w, h, yy, xx = grid(name)
     img = Image.new("RGB", (w * SS, h * SS), (226, 214, 186))
     d = ImageDraw.Draw(img)
@@ -230,8 +255,9 @@ def make_label(name, title, seed):
     lines = title.split("\n")
     for k, line in enumerate(lines):
         centred(d, line, w * SS / 2, (130 + k * 46) * SS, font(FONT_BOLD, 30), (28, 24, 20))
-    centred(d, "PHOTOGRAPHIC", w * SS / 2, 236 * SS, font(FONT_REGULAR, 20), (28, 24, 20), spacing=3 * SS)
-    centred(d, "1 + 9", w * SS / 2, 268 * SS, font(FONT_REGULAR, 22), (28, 24, 20))
+    cx, cy, r = w * SS / 2, 258 * SS, 36 * SS
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(120, 28, 22), width=4 * SS)
+    centred(d, str(step), cx, cy - 41 * SS, font(FONT_BLACK, 54), (28, 24, 20))
     img = img.resize((w, h), Image.LANCZOS)
     rgb = np.asarray(img, dtype=np.float32) / 255.0
     # Chemical runs down the label, and the stain where a wet thumb held it.
@@ -389,6 +415,85 @@ def stock_print(name, source, crop, seed):
     return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, seed)
 
 
+CAR_SOURCE = "family_car.png"
+# Crop of the source (x, y, w, h): the three of them and the car, to the print's 5:4.
+CAR_CROP = (90, 0, 778, 622)
+# Seven segments of a date-back's LED figures: a, b, c, d, e, f, g (top, top right, bottom right,
+# bottom, bottom left, top left, middle).
+SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc",
+            "7": "abc", "8": "abcdefg", "9": "abcdfg"}
+
+
+def seven_segment(d, x, y, digit, w, h, t, fill):
+    """One figure of an old camera's date stamp, its top left corner at x, y."""
+    xs = {"l": x, "r": x + w - t}
+    ys = {"t": y, "m": y + (h - t) / 2, "b": y + h - t}
+    bars = {"a": (xs["l"], ys["t"], w, t), "g": (xs["l"], ys["m"], w, t), "d": (xs["l"], ys["b"], w, t),
+            "f": (xs["l"], ys["t"], t, (h + t) / 2), "b": (xs["r"], ys["t"], t, (h + t) / 2),
+            "e": (xs["l"], ys["m"], t, (h + t) / 2), "c": (xs["r"], ys["m"], t, (h + t) / 2)}
+    for seg in SEGMENTS[digit]:
+        bx, by, bw, bh = bars[seg]
+        d.rectangle([bx, by, bx + bw, by + bh], fill=fill)
+
+
+def date_stamp(rgb):
+    """The code burned into the print's bottom right corner in orange, as a camera dated its
+    pictures: two pairs of figures, 11 10, a hair of glow round them where the light spread."""
+    h, w, _ = rgb.shape
+    glow = Image.new("L", (w * SS, h * SS), 0)
+    d = ImageDraw.Draw(glow)
+    fw, fh, ft, gap, pair = 13 * SS, 24 * SS, 4 * SS, 5 * SS, 11 * SS
+    total = 4 * fw + 2 * gap + pair
+    x = (w - 20) * SS - total
+    y = (h - 20) * SS - fh
+    for k, digit in enumerate(PRINT_CODE):
+        seven_segment(d, x, y, digit, fw, fh, ft, 255)
+        x += fw + (pair if k == 1 else gap)
+    glow = glow.resize((w, h), Image.LANCZOS)
+    core = np.asarray(glow, dtype=np.float32) / 255.0
+    halo = np.asarray(glow.filter(ImageFilter.GaussianBlur(2.2)), dtype=np.float32) / 255.0
+    orange = np.array([1.0, 0.52, 0.12])
+    out = rgb * (1.0 - core[..., None]) + orange * core[..., None]
+    return np.clip(out + orange * halo[..., None] * 0.35, 0, 1)
+
+
+def make_car_stages():
+    """The print he develops: the user's photograph of the family by their new car, the date stamp
+    in its corner, and the image rising out of a blank sheet in the developer. Shadows come up
+    first, the highlights last, as on real paper."""
+    x, y, w, h = CAR_CROP
+    rw, rh = RECTS["car0"][2:]
+    img = Image.open(os.path.join(os.path.dirname(FAMILY_BEACH_SOURCE), CAR_SOURCE)).convert("RGB")
+    img = img.crop((x, y, x + w, y + h)).resize((rw, rh), Image.LANCZOS)
+    full = photo_finish(date_stamp(np.asarray(img, dtype=np.float32) / 255.0), 1331)
+    paper = np.array([0.90, 0.88, 0.84])
+    density = np.clip((paper - full) / paper, 0, 1)
+    mean = density.mean(axis=2, keepdims=True)
+    stages = []
+    for k in range(CAR_STAGES):
+        t = k / (CAR_STAGES - 1)
+        a = np.clip((t * 1.6 - (1.0 - mean) * 0.6) / 1.0, 0, 1)
+        a = a * a * (3 - 2 * a)
+        stage = full if k == CAR_STAGES - 1 else paper - (paper - full) * a
+        stages.append(np.clip(stage, 0, 1))
+    return stages
+
+
+def make_tape(name, word, seed):
+    """A strip of masking tape stuck on the bench rail, the chemical written on it in grease pencil."""
+    w, h, yy, xx = grid(name)
+    img = Image.new("RGB", (w * SS, h * SS), (206, 186, 140))
+    d = ImageDraw.Draw(img)
+    centred(d, word, w * SS / 2, 4 * SS, font(FONT_BOLD, 26), (24, 20, 18), spacing=2 * SS)
+    img = img.resize((w, h), Image.LANCZOS)
+    rgb = np.asarray(img, dtype=np.float32) / 255.0
+    # Torn ends: a ragged edge of the bench showing through at each end.
+    edge = noise(w, h, 6, seed) * 10
+    torn = (xx < 6 + edge) | (xx > w - 7 - edge)
+    rgb[torn] = np.array([0.20, 0.16, 0.11])
+    return age_paper(rgb, seed, foxing=0.3, damp=0.6, edge=0.5, dust=0.8)
+
+
 def main():
     os.makedirs(PREVIEW, exist_ok=True)
     atlas = np.ones((SIZE, SIZE, 3), dtype=np.float32) * np.array([0.80, 0.78, 0.72])
@@ -396,12 +501,16 @@ def main():
         "wedding": make_wedding_kiss, "family": make_family_beach, "violin": make_birthday, "house": make_family_ireland,
         "dark_a": make_umbrellas, "dark_b": lambda: stock_print("dark_b", "cow.png", (0, 80, 374, 299), 1317),
         "road": lambda: stock_print("road", "surfer.png", (40, 0, 651, 521), 1319), "contact": make_contact, "negs": make_negs,
-        "dev": lambda: make_label("dev", "DEVELOPER", 861), "stop": lambda: make_label("stop", "STOP\nBATH", 862),
-        "fix": lambda: make_label("fix", "FIXER", 863), "timer": make_timer,
+        "dev": lambda: make_label("dev", "DEVELOPER", 1, 861), "stop": lambda: make_label("stop", "STOP\nBATH", 2, 862),
+        "fix": lambda: make_label("fix", "FIXER", 3, 863), "timer": make_timer,
         "filmbox": make_filmbox, "canister": make_canister,
         "mountains": make_mountains,
         "wall": lambda: stock_print("wall", "great_wall.png", (5, 40, 492, 615), 1321),
+        "tape_dev": lambda: make_tape("tape_dev", "DEVELOPER", 881), "tape_stop": lambda: make_tape("tape_stop", "STOP", 882),
+        "tape_fix": lambda: make_tape("tape_fix", "FIXER", 883),
     }
+    for k, stage in enumerate(make_car_stages()):
+        makers["car%d" % k] = (lambda img: lambda: img)(stage)
     for name, make in makers.items():
         x, y, w, h = RECTS[name]
         tile = make()
@@ -413,7 +522,8 @@ def main():
     arm = np.zeros((SIZE, SIZE, 3), dtype=np.float32)
     arm[..., 0] = 1.0
     arm[..., 1] = 0.85
-    for name in ("wedding", "family", "violin", "house", "dark_a", "dark_b", "road", "negs", "mountains", "wall"):
+    for name in ("wedding", "family", "violin", "house", "dark_a", "dark_b", "road", "negs", "mountains", "wall") + tuple(
+            "car%d" % k for k in range(CAR_STAGES)):
         x, y, w, h = RECTS[name]
         arm[y:y + h, x:x + w, 1] = 0.4
     height = noise(SIZE, SIZE, 200, 871, octaves=2) * 0.2
