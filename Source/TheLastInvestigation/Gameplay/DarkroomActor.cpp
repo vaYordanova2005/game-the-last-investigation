@@ -196,10 +196,6 @@ void ADarkroomActor::Tick(float DeltaSeconds)
 				EnlargerLamp->SetIntensity(0.f);
 			}
 			PrintState = EPrintState::Latent;
-			if (ADetectiveCharacter* Detective = Worker.Get())
-			{
-				Detective->Think(DetectiveThoughts::DarkroomExposed);
-			}
 		}
 	}
 	else if (PrintState == EPrintState::Working)
@@ -238,6 +234,11 @@ void ADarkroomActor::Tick(float DeltaSeconds)
 				if (SheetBath == 2)
 				{
 					FinishPrint();
+					if (bHangOnFixed)
+					{
+						UseStation(EDarkroomStation::Tray, SheetSlot);
+						UseStation(EDarkroomStation::DryingLine, 0);
+					}
 				}
 			}
 		}
@@ -798,7 +799,7 @@ void ADarkroomActor::BuildDryingLine(FRoomBuilder& Build)
 	// print fallen to the floor under the line, face down.
 	for (const float X : { DarkroomDonePrintX - 8.f, DarkroomDonePrintX + 8.f })
 	{
-		Place(Build, DarkroomProps::Peg, FVector(X, LineY, DarkroomLineAt(X, HalfX, LineZ) - 1.6f), FRotator(90.f, 90.f, 0.f), { { TEXT("Wood"), MatShelfWood }, { TEXT("Iron"), MatIron } });
+		LinePegMeshes.Add(Place(Build, DarkroomProps::Peg, FVector(X, LineY, DarkroomLineAt(X, HalfX, LineZ) - 1.6f), FRotator(90.f, 90.f, 0.f), { { TEXT("Wood"), MatShelfWood }, { TEXT("Iron"), MatIron } }));
 	}
 	if (UStaticMeshComponent* Fallen = Build.Add(FRoomShapes::Plane(), FVector(214.f, LineY + 22.f, 0.5f), FRotator(0.f, 23.f, 0.f), FVector(20.f, 16.f, 1.f), MatPrintBack, false))
 	{
@@ -1013,7 +1014,11 @@ void ADarkroomActor::BuildDevelopingPuzzle(FRoomBuilder& Build)
 		Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::Tray, Slot, FVector(TrayX(Slot), TrayY(), SinkFloor + 4.f),
 			FVector(TrayWidth * 0.5f, TrayDepth * 0.5f, 5.f), TrayYaw(Slot)));
 	}
-	// What each station lines when it can be used: Stations is boxes (dry bench, shelf), enlarger, trays.
+	// The drying line's two empty pegs, where he hangs the print.
+	const float PegX = DarkroomDonePrintX;
+	Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::DryingLine, 0,
+		FVector(PegX, LineY, DarkroomLineAt(PegX, HalfX, LineZ) - 10.f), FVector(18.f, 8.f, 14.f), 0.f));
+	// What each station lines when it can be used: Stations is boxes (dry bench, shelf), enlarger, trays, line.
 	TArray<UStaticMeshComponent*> Looks = { PaperBoxMeshes.IsValidIndex(0) ? PaperBoxMeshes[0].Get() : nullptr,
 		PaperBoxMeshes.IsValidIndex(1) ? PaperBoxMeshes[1].Get() : nullptr, EnlargerMesh.Get() };
 	for (const TObjectPtr<UStaticMeshComponent>& Tray : TrayMeshes)
@@ -1027,6 +1032,13 @@ void ADarkroomActor::BuildDevelopingPuzzle(FRoomBuilder& Build)
 			Stations[i]->AddOutlinePart(Looks[i]);
 		}
 	}
+	if (Stations.Num() > 0 && Stations.Last())
+	{
+		for (const TObjectPtr<UStaticMeshComponent>& Peg : LinePegMeshes)
+		{
+			Stations.Last()->AddOutlinePart(Peg.Get());
+		}
+	}
 }
 
 void ADarkroomActor::UpdateStationOutlines(float DeltaSeconds)
@@ -1038,7 +1050,8 @@ void ADarkroomActor::UpdateStationOutlines(float DeltaSeconds)
 	}
 	OutlineClock = 0.2f;
 	// The pickup line (ADetectiveCharacter::UpdatePickupOutlines) on whatever can be used now, within
-	// his reach: the boxes until he holds a sheet, the enlarger while he does, the trays after.
+	// his reach: the boxes until he holds a sheet, the enlarger while he does, the trays after, the
+	// fixer once the print is finished, the line's pegs while he carries it.
 	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
 	const UInteractionComponent* Interaction = Pawn ? Pawn->FindComponentByClass<UInteractionComponent>() : nullptr;
@@ -1050,8 +1063,8 @@ void ADarkroomActor::UpdateStationOutlines(float DeltaSeconds)
 		{
 			continue;
 		}
-		const EDarkroomStation Kind = i < 2 ? EDarkroomStation::PaperBox : i == 2 ? EDarkroomStation::Enlarger : EDarkroomStation::Tray;
-		const int32 Slot = i < 3 ? 0 : i - 3;
+		const EDarkroomStation Kind = Station->GetStation();
+		const int32 Slot = Station->GetSlot();
 		const bool bNear = Camera && FVector::DistSquared(Camera->GetCameraLocation(), Station->GetActorLocation()) < FMath::Square(Reach);
 		Station->ShowOutline(bNear && !StationPrompt(Kind, Slot).IsEmpty());
 	}
@@ -1100,6 +1113,16 @@ FText ADarkroomActor::StationPrompt(EDarkroomStation Station, int32 Slot) const
 		{
 			return FText::FromString(TEXT("[E] Dip the print"));
 		}
+		if (PrintState == EPrintState::Fixed && SheetSlot == Slot)
+		{
+			return FText::FromString(TEXT("[E] Take the print"));
+		}
+		break;
+	case EDarkroomStation::DryingLine:
+		if (PrintState == EPrintState::CarryingPrint)
+		{
+			return FText::FromString(TEXT("[E] Hang the print"));
+		}
 		break;
 	}
 	return FText::GetEmpty();
@@ -1132,10 +1155,6 @@ void ADarkroomActor::UseStation(EDarkroomStation Station, int32 Slot, ADetective
 		{
 			PrintSheet->SetVisibility(false);
 		}
-		if (By)
-		{
-			By->Think(DetectiveThoughts::DarkroomPaper);
-		}
 		break;
 	case EDarkroomStation::Enlarger:
 		LaySheet(Easel() + FVector(0.f, 0.f, 1.1f), FVector(1.f, 0.f, 0.f));
@@ -1144,6 +1163,16 @@ void ADarkroomActor::UseStation(EDarkroomStation Station, int32 Slot, ADetective
 		break;
 	case EDarkroomStation::Tray:
 	{
+		if (PrintState == EPrintState::Fixed)
+		{
+			// Out of the fixer, into his hand.
+			PrintState = EPrintState::CarryingPrint;
+			if (PrintSheet)
+			{
+				PrintSheet->SetVisibility(false);
+			}
+			break;
+		}
 		// Read from the room, standing at the bench: the top of the sheet towards the wall.
 		LaySheet(FVector(TrayX(Slot), TrayY(), SinkFloor + 2.42f), FRotator(0.f, TrayYaw(Slot), 0.f).RotateVector(FVector(0.f, -1.f, 0.f)));
 		SheetSlot = Slot;
@@ -1153,10 +1182,24 @@ void ADarkroomActor::UseStation(EDarkroomStation Station, int32 Slot, ADetective
 		PrintTimer = 0.f;
 		break;
 	}
+	case EDarkroomStation::DryingLine:
+		HangPrint();
+		break;
 	}
 }
 
 void ADarkroomActor::FinishPrint()
+{
+	// Finished in the fixer: he says so, takes it out (the fixer tray is lined and says
+	// "[E] Take the print") and hangs it on the line himself (the user, 12-19).
+	PrintState = EPrintState::Fixed;
+	if (ADetectiveCharacter* Detective = Worker.Get())
+	{
+		Detective->Think(DetectiveThoughts::DarkroomDone);
+	}
+}
+
+void ADarkroomActor::HangPrint()
 {
 	PrintState = EPrintState::Done;
 	for (ADarkroomStationActor* Station : Stations)
@@ -1171,9 +1214,8 @@ void ADarkroomActor::FinishPrint()
 	{
 		return;
 	}
-	// Done, it leaves the tray (the user, 12-19: so it is plain that it is finished) and hangs on the
-	// drying line between the two empty pegs at its east end, where it stays to be looked at again:
-	// examinable, not taken (the user: there was no way to see it again once taken).
+	// On the drying line between the two empty pegs at its east end, where it stays to be looked at
+	// again: examinable, not taken (the user, 12-19: there was no way to see it again once taken).
 	PrintSheet->SetVisibility(false);
 	const float X = DarkroomDonePrintX;
 	const FVector Normal = FRotator(0.f, 90.f - 3.f, 0.f).Vector();
@@ -1198,12 +1240,17 @@ void ADarkroomActor::FinishPrint()
 		Print->MakeExaminable(/*bTakeable*/ false);
 	}
 	// The detective has it from now on (the TV asks for its code later), whether or not he looks again.
-	if (ADetectiveCharacter* Detective = Worker.Get())
+	ADetectiveCharacter* Detective = Worker.Get();
+	if (!Detective)
+	{
+		Detective = Cast<ADetectiveCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	}
+	if (Detective)
 	{
 		Detective->AddKey(HouseKeys::DevelopedPrint);
-		Detective->Think(DetectiveThoughts::DarkroomDone);
+		Detective->Think(DetectiveThoughts::DarkroomHung);
 	}
-	UE_LOG(LogTemp, Log, TEXT("Darkroom print developed at %s"), *GetActorTransform().TransformPosition(Centre).ToCompactString());
+	UE_LOG(LogTemp, Log, TEXT("Darkroom print hung at %s"), *GetActorTransform().TransformPosition(Centre).ToCompactString());
 }
 
 void ADarkroomActor::ApplyDevFlag()
@@ -1223,8 +1270,9 @@ void ADarkroomActor::ApplyDevFlag()
 	else
 	{
 		// Straight into a tray: the developer's part way through, the fixer's first (black), or the
-		// fixer's after the other two (done). Slot 0 is the fixer, 1 the developer (TrayBath).
-		const bool bDone = Step == TEXT("done");
+		// fixer's after the other two (fixed; done also takes it out and hangs it). Slot 0 is the
+		// fixer, 1 the developer (TrayBath).
+		const bool bDone = Step == TEXT("fixed") || Step == TEXT("done");
 		PrintState = bDone ? EPrintState::Waiting : EPrintState::Latent;
 		NextBath = bDone ? 2 : 0;
 		if (bDone)
@@ -1233,5 +1281,6 @@ void ADarkroomActor::ApplyDevFlag()
 		}
 		UseStation(EDarkroomStation::Tray, Step == TEXT("developing") ? 1 : 0);
 		PrintTimer = Step == TEXT("developing") ? DarkroomBathSeconds[0] * 0.45f : 100.f;
+		bHangOnFixed = Step == TEXT("done");
 	}
 }

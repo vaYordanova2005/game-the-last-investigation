@@ -28,11 +28,10 @@ namespace DetectiveThoughts
 	inline const FName DarkroomPadlock(TEXT("DarkroomPadlock"));
 	inline const FName StudySafe(TEXT("StudySafe"));
 	inline const FName MusicBoxLocked(TEXT("MusicBoxLocked"));
-	// The darkroom's developing puzzle (12-19): a sheet taken, a sheet exposed, a sheet gone black.
-	inline const FName DarkroomPaper(TEXT("DarkroomPaper"));
-	inline const FName DarkroomExposed(TEXT("DarkroomExposed"));
+	// The darkroom's developing puzzle (12-19): a sheet gone black, the print finished, the print hung.
 	inline const FName DarkroomRuined(TEXT("DarkroomRuined"));
 	inline const FName DarkroomDone(TEXT("DarkroomDone"));
+	inline const FName DarkroomHung(TEXT("DarkroomHung"));
 	// The stopped clocks, by how many he has looked at (ADetectiveCharacter::UpdateClockGlance).
 	inline const FName ClockFirst(TEXT("ClockFirst"));
 	inline const FName ClockSecond(TEXT("ClockSecond"));

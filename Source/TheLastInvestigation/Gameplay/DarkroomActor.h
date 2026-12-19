@@ -24,6 +24,8 @@ enum class EDarkroomStation : uint8
 	PaperBox,
 	Enlarger,
 	Tray,
+	/** The drying line's two empty pegs, where he hangs the finished print. */
+	DryingLine,
 };
 
 /**
@@ -175,7 +177,11 @@ private:
 		Waiting,
 		/** Black: through a bath out of turn. */
 		Ruined,
-		/** Out of the fixer: the print (an examinable clue) lies in the tray. */
+		/** Through the fixer and finished, still lying in it, to be taken out. */
+		Fixed,
+		/** Taken out of the fixer, in his hand, unseen, to be hung up. */
+		CarryingPrint,
+		/** Hung on the drying line: an examinable clue there for good. */
 		Done,
 	};
 	void BuildDevelopingPuzzle(FRoomBuilder& Build);
@@ -183,7 +189,8 @@ private:
 	/** Lays the sheet flat at Centre (room frame), its top towards Up. */
 	void LaySheet(const FVector& Centre, const FVector& Up);
 	void FinishPrint();
-	/** -DarkroomPrint=<exposing|developing|ruined|done>: puts the puzzle in that state for a -RoomShot still. */
+	void HangPrint();
+	/** -DarkroomPrint=<exposing|developing|ruined|fixed|done>: puts the puzzle in that state for a -RoomShot still. */
 	void ApplyDevFlag();
 
 	EPrintState PrintState = EPrintState::NoSheet;
@@ -197,6 +204,8 @@ private:
 	float PrintTimer = 0.f;
 	/** How long the enlarger's lamp burns (3 s; -DarkroomPrint=exposing holds it on). */
 	float ExposeSeconds = 3.f;
+	/** -DarkroomPrint=done: take it out of the fixer and hang it as soon as it is finished. */
+	bool bHangOnFixed = false;
 
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> PrintSheet;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> MatPrintSheet;
@@ -207,6 +216,8 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> TrayMeshes;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PaperBoxMeshes;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> EnlargerMesh;
+	/** The two empty pegs on the drying line, lined while he carries the finished print. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> LinePegMeshes;
 	/** Who is working on the print, for his thoughts as it goes. */
 	TWeakObjectPtr<ADetectiveCharacter> Worker;
 	float OutlineClock = 0.f;

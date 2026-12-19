@@ -36,6 +36,9 @@ public:
 	void AddOutlinePart(UPrimitiveComponent* Part) { if (Part) { OutlineParts.Add(Part); } }
 	void ShowOutline(bool bShow);
 
+	EDarkroomStation GetStation() const { return Station; }
+	int32 GetSlot() const { return Slot; }
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Darkroom")
 	TObjectPtr<UBoxComponent> HitVolume;
