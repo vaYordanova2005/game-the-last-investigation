@@ -21,6 +21,8 @@ namespace HouseKeys
 	inline const FName Cellar(TEXT("CellarKey"));
 	/** In the living room's piano bench: the study door. */
 	inline const FName Study(TEXT("StudyKey"));
+	/** Not a key: the print he developed in the darkroom (DarkroomPrint::Code in its corner), once it is done. */
+	inline const FName DevelopedPrint(TEXT("DevelopedPrint"));
 }
 
 /**

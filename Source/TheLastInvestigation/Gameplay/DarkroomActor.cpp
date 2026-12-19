@@ -3,6 +3,15 @@
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
 #include "DustMotesComponent.h"
+#include "DarkroomStationActor.h"
+#include "KeyPickupActor.h"
+#include "DetectiveCharacter.h"
+#include "DetectiveThoughts.h"
+#include "InteractionComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/SpotLightComponent.h"
+#include "Misc/CommandLine.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -30,7 +39,29 @@ namespace
 		{ TEXT("negs"), 864.f, 336.f, 1024.f, 128.f },
 		{ TEXT("mountains"), 560.f, 1000.f, 384.f, 256.f },
 		{ TEXT("wall"), 960.f, 1000.f, 256.f, 320.f },
+		{ TEXT("car0"), 0.f, 1392.f, 320.f, 256.f },
+		{ TEXT("tape_dev"), 336.f, 1664.f, 240.f, 56.f },
+		{ TEXT("tape_stop"), 592.f, 1664.f, 240.f, 56.f },
+		{ TEXT("tape_fix"), 848.f, 1664.f, 240.f, 56.f },
+		{ TEXT("howto"), 1104.f, 1664.f, 512.f, 340.f },
 	};
+
+	/** The developing print's stages in the atlas (make_darkroom_art.py: car0..car6): the blank sheet,
+	 *  the image rising in the developer, the finished print. */
+	constexpr int32 DarkroomPrintStages = 7;
+	const FVector2D DarkroomPrintStageAt[DarkroomPrintStages] = {
+		{ 0.f, 1392.f }, { 336.f, 1392.f }, { 672.f, 1392.f }, { 1008.f, 1392.f }, { 1344.f, 1392.f }, { 1680.f, 1392.f }, { 0.f, 1664.f } };
+	constexpr float DarkroomPrintW = 20.f;
+	constexpr float DarkroomPrintH = 16.f;
+	/** Where the finished print hangs on the drying line: between the two pegs left empty for it. */
+	constexpr float DarkroomDonePrintX = 232.f;
+	/** The prints' tint (Paper): glossy prints at about a fifth of the bake. */
+	const FLinearColor DarkroomPrintTint(0.22f, 0.21f, 0.19f);
+	/** How long each bath takes: developer, stop bath, fixer; and a sheet going black. The lamp: ExposeSeconds. */
+	constexpr float DarkroomBathSeconds[3] = { 6.f, 1.5f, 2.5f };
+	constexpr float DarkroomRuinSeconds = 2.5f;
+	/** The enlarger's lamp: a warm white cone down onto the easel. */
+	constexpr float DarkroomLampCandelas = 90.f;
 
 	/** The generated models (Tools/make_darkroom.py; the shelf unit, wall shelf, stool and peg are the laundry's). */
 	namespace DarkroomProps
@@ -137,11 +168,84 @@ void ADarkroomActor::BeginPlay()
 	BuildFloor(Build);
 	BuildDust(Build);
 	BuildCobwebs(Build);
+	BuildDevelopingPuzzle(Build);
+	ApplyDevFlag();
 }
 
 void ADarkroomActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	// The developing puzzle's timers.
+	if (PrintState == EPrintState::Exposing || PrintState == EPrintState::Working)
+	{
+		PrintTimer += DeltaSeconds;
+	}
+	if (PrintState == EPrintState::Exposing)
+	{
+		// The lamp: on with a click, off with one; a breath of warming up in the filament between.
+		const float On = FMath::Clamp(PrintTimer / 0.08f, 0.f, 1.f) * FMath::Clamp((ExposeSeconds - PrintTimer) / 0.08f, 0.f, 1.f);
+		if (EnlargerLamp)
+		{
+			EnlargerLamp->SetIntensity(DarkroomLampCandelas * On);
+		}
+		if (PrintTimer >= ExposeSeconds)
+		{
+			if (EnlargerLamp)
+			{
+				EnlargerLamp->SetIntensity(0.f);
+			}
+			PrintState = EPrintState::Latent;
+		}
+	}
+	else if (PrintState == EPrintState::Working)
+	{
+		if (bRuining)
+		{
+			// Out of turn: the whole sheet fogs to black.
+			const float A = FMath::Clamp(PrintTimer / DarkroomRuinSeconds, 0.f, 1.f);
+			if (MatPrintSheet)
+			{
+				MatPrintSheet->SetVectorParameterValue(TEXT("Tint"), FMath::Lerp(DarkroomPrintTint, DarkroomPrintTint * 0.03f, A * A * (3.f - 2.f * A)));
+			}
+			if (A >= 1.f)
+			{
+				PrintState = EPrintState::Ruined;
+				// Every time, not once: each black sheet means start again.
+				if (ADetectiveCharacter* Detective = Worker.Get())
+				{
+					Detective->Think(DetectiveThoughts::DarkroomRuined, /*bEvenIfHad*/ true);
+				}
+			}
+		}
+		else
+		{
+			const float Duration = DarkroomBathSeconds[SheetBath];
+			if (SheetBath == 0)
+			{
+				// The image rises: the shadows first, the highlights last (the stages are baked).
+				const float A = FMath::Clamp(PrintTimer / Duration, 0.f, 1.f);
+				SetPrintStage(FMath::Clamp(1 + FMath::FloorToInt(A * (DarkroomPrintStages - 1)), 1, DarkroomPrintStages - 1));
+			}
+			if (PrintTimer >= Duration)
+			{
+				NextBath = SheetBath + 1;
+				PrintState = EPrintState::Waiting;
+				if (SheetBath == 2)
+				{
+					FinishPrint();
+					if (bHangOnFixed)
+					{
+						UseStation(EDarkroomStation::Tray, SheetSlot);
+						UseStation(EDarkroomStation::DryingLine, 0);
+					}
+				}
+			}
+		}
+	}
+
+	UpdateStationOutlines(DeltaSeconds);
+
 	if (!SafeLight)
 	{
 		return;
@@ -413,23 +517,23 @@ void ADarkroomActor::BuildWetBench(FRoomBuilder& Build)
 
 	// Developer, stop and fixer, left to right as they are worked: on the sink's floor, the tongs laid
 	// across between the first two, a jug at the far end.
-	const float TrayY = Bench.Y + 3.f;
-	const float TrayXs[3] = { Bench.X - 78.f, Bench.X - 36.f, Bench.X + 6.f };
+	const float TrayY = ADarkroomActor::TrayY();
+	const float TrayXs[3] = { TrayX(0), TrayX(1), TrayX(2) };
 	for (int32 i = 0; i < 3; ++i)
 	{
-		Place(Build, DarkroomProps::Tray, FVector(TrayXs[i], TrayY, SinkFloor), FRotator(0.f, i == 1 ? 3.f : -2.f + i, 0.f),
-			{ { TEXT("Enamel"), MatEnamel }, { TEXT("Rim"), MatRim }, { TEXT("Liquid"), MatLiquid } });
+		TrayMeshes.Add(Place(Build, DarkroomProps::Tray, FVector(TrayXs[i], TrayY, SinkFloor), FRotator(0.f, TrayYaw(i), 0.f),
+			{ { TEXT("Enamel"), MatEnamel }, { TEXT("Rim"), MatRim }, { TEXT("Liquid"), MatLiquid } }));
+		// Masking tape on the bench rail in front of each tray, the bath's name on it in grease pencil.
+		// It names the tray; only the bottles' labels say which comes first.
+		static const TCHAR* Tapes[3] = { TEXT("tape_dev"), TEXT("tape_stop"), TEXT("tape_fix") };
+		Paper(Build, Tapes[TrayBath[i]], FVector(TrayXs[i], Bench.Y + WetDepth * 0.5f - 2.f, WetTop + 0.08f), FVector::UpVector,
+			FVector(0.f, -1.f, 0.f), 10.f, 2.33f);
 	}
 	Place(Build, DarkroomProps::Tongs, FVector((TrayXs[0] + TrayXs[1]) * 0.5f, TrayY + 2.f, SinkFloor + 6.4f), FRotator(0.f, 70.f, 0.f),
 		{ { TEXT("Wood"), MatBench }, { TEXT("Rubber"), MatRubber } });
 	Place(Build, DarkroomProps::Jug, FVector(Bench.X + 62.f, TrayY - 6.f, SinkFloor), FRotator(0.f, 140.f, 0.f),
 		{ { TEXT("Chrome"), MatSteel }, { TEXT("Liquid"), MatLiquid } });
 
-	// The print in the fixer: pulled out of the developer too soon and never taken out. A wet road
-	// at night, two lamps. Set dressing only (the 09-30 decision): a clue marker, no text.
-	const FVector RoadAt(TrayXs[2], TrayY, SinkFloor + 2.42f);
-	Paper(Build, TEXT("road"), RoadAt, FVector::UpVector, FVector(-0.06f, -1.f, 0.f), 20.f, 16.f);
-	SpawnClue(RoadAt, FRotator::ZeroRotator);
 
 	// The chemicals on the shelf over the bench, and a box of paper.
 	const FVector Shelf = WallShelf();
@@ -443,8 +547,24 @@ void ADarkroomActor::BuildWetBench(FRoomBuilder& Build)
 		KeepWallDecalsOff(Place(Build, Bottles[i], FVector(Shelf.X + BottleXs[i], ShelfY + (i == 3 ? 3.f : 0.f), Shelf.Z), FRotator(0.f, BottleYaws[i], 0.f),
 			{ { TEXT("Bottle"), MatAmber }, { TEXT("Cap"), MatCap }, { TEXT("Label"), MatLabel } }));
 	}
-	KeepWallDecalsOff(Place(Build, DarkroomProps::PaperBox, FVector(Shelf.X + 44.f, ShelfY, Shelf.Z), FRotator(0.f, -4.f, 0.f),
-		{ { TEXT("Yellow"), MatYellow }, { TEXT("Black"), MatCap } }));
+	UStaticMeshComponent* ShelfBox = Place(Build, DarkroomProps::PaperBox, FVector(Shelf.X + 44.f, ShelfY, Shelf.Z), FRotator(0.f, -4.f, 0.f),
+		{ { TEXT("Yellow"), MatYellow }, { TEXT("Black"), MatCap } });
+	KeepWallDecalsOff(ShelfBox);
+	PaperBoxMeshes.Add(ShelfBox);
+
+	// The paper maker's card pinned over the sink, left of the shelf: how a print is made (the user's
+	// ask, 12-19). Examinable, so it can be lifted and read, and lined like any pickup.
+	const FVector HowtoAt(Shelf.X - 90.f, -HalfY + 1.2f, 138.f);
+	if (AClueActor* Card = SpawnClue(HowtoAt, FRotator::ZeroRotator))
+	{
+		FRoomBuilder CardBuild(Card, Card->GetRootScene());
+		if (UStaticMeshComponent* Sheet = Paper(CardBuild, TEXT("howto"), FVector::ZeroVector, FVector(0.f, 1.f, 0.f), FVector(0.02f, 0.f, 1.f), 24.f, 16.f))
+		{
+			Sheet->SetTextureForceResidentFlag(true);
+			KeepWallDecalsOff(Sheet);
+		}
+		Card->MakeExaminable(/*bTakeable*/ false);
+	}
 
 	// Stock solution in carboys on the slats under the bench.
 	for (const float X : { Bench.X - 70.f, Bench.X + 30.f })
@@ -563,16 +683,23 @@ void ADarkroomActor::BuildDryBench(FRoomBuilder& Build)
 	KeepWallDecalsOff(Place(Build, DarkroomProps::DryBench, Bench, FRotator(0.f, 90.f, 0.f), { { TEXT("Wood"), MatBench }, { TEXT("Chrome"), MatSteel } }));
 	Blocker(Build, Bench + FVector(0.f, 0.f, DryTop * 0.5f), FVector(DryDepth, DryLength, DryTop));
 
-	KeepWallDecalsOff(Place(Build, DarkroomProps::Enlarger, FVector(Bench.X + 2.f, Bench.Y - 30.f, DryTop), FRotator(0.f, 90.f, 0.f),
+	EnlargerMesh = Place(Build, DarkroomProps::Enlarger, FVector(Bench.X + 2.f, Bench.Y - 30.f, DryTop), FRotator(0.f, 90.f, 0.f),
 		{ { TEXT("Wood"), MatBench }, { TEXT("Black"), MatBlackSteel }, { TEXT("Bellows"), MatBellows }, { TEXT("Chrome"), MatSteel },
-		  { TEXT("Lens"), MatLens }, { TEXT("Cord"), MatCord }, { TEXT("Enamel"), MatEnamel } }));
+		  { TEXT("Lens"), MatLens }, { TEXT("Cord"), MatCord }, { TEXT("Enamel"), MatEnamel } });
+	KeepWallDecalsOff(EnlargerMesh);
 	Place(Build, DarkroomProps::Timer, FVector(Bench.X + 10.f, Bench.Y + 26.f, DryTop), FRotator(0.f, 104.f, 0.f),
 		{ { TEXT("Black"), MatBlackSteel }, { TEXT("Label"), MatLabel }, { TEXT("Rubber"), MatRubber }, { TEXT("Chrome"), MatSteel } });
-	Place(Build, DarkroomProps::PaperBox, FVector(Bench.X - 6.f, Bench.Y - 64.f, DryTop), FRotator(0.f, 81.f, 0.f),
-		{ { TEXT("Yellow"), MatYellow }, { TEXT("Black"), MatCap } });
+	PaperBoxMeshes.Insert(Place(Build, DarkroomProps::PaperBox, FVector(Bench.X - 6.f, Bench.Y - 64.f, DryTop), FRotator(0.f, 81.f, 0.f),
+		{ { TEXT("Yellow"), MatYellow }, { TEXT("Black"), MatCap } }), 0);
 	Place(Build, DarkroomProps::DevTank, FVector(Bench.X + 12.f, Bench.Y + 50.f, DryTop), FRotator(0.f, 30.f, 0.f), { { TEXT("Chrome"), MatSteel } });
 	Place(Build, DarkroomProps::FilmCan, FVector(Bench.X - 20.f, Bench.Y + 30.f, DryTop), FRotator(0.f, 64.f, 0.f),
 		{ { TEXT("Label"), MatLabel }, { TEXT("Black"), MatBlackSteel }, { TEXT("Film"), MatFilm } });
+
+	// A print he left on the bench by the timer: the surfer (Art/CREDITS.md). It lay in the fixer until
+	// the trays became the developing puzzle (12-19): the trays are left for the detective's own print.
+	const FVector SurferAt(Bench.X - 14.f, Bench.Y + 5.f, DryTop + 0.05f);
+	Paper(Build, TEXT("road"), SurferAt, FVector::UpVector, FVector(1.f, 0.06f, 0.f).GetSafeNormal(), 20.f, 16.f);
+	SpawnClue(SurferAt, FRotator::ZeroRotator);
 
 	// A holiday print on the board where his last test strip lay: the Great Wall (Art/CREDITS.md).
 	Paper(Build, TEXT("wall"), FVector(Bench.X - 8.f, Bench.Y - 26.f, DryTop + 4.3f), FVector::UpVector, FVector(1.f, 0.f, 0.f), 12.8f, 16.f);
@@ -668,10 +795,11 @@ void ADarkroomActor::BuildDryingLine(FRoomBuilder& Build)
 	HangPrint(Build, TEXT("house"), 84.f, 20.f, 16.f, 2.f);
 	HangPrint(Build, TEXT("negs"), 128.f, 3.f, 24.f, -5.f);
 	HangPrint(Build, TEXT("mountains"), 176.f, 21.f, 14.f, 7.f);
-	// Two pegs with nothing on them, and one print fallen to the floor under the line, face down.
-	for (const float X : { 224.f, 240.f })
+	// Two pegs with nothing on them (the print he develops hangs from them, FinishPrint), and one
+	// print fallen to the floor under the line, face down.
+	for (const float X : { DarkroomDonePrintX - 8.f, DarkroomDonePrintX + 8.f })
 	{
-		Place(Build, DarkroomProps::Peg, FVector(X, LineY, DarkroomLineAt(X, HalfX, LineZ) - 1.6f), FRotator(90.f, 90.f, 0.f), { { TEXT("Wood"), MatShelfWood }, { TEXT("Iron"), MatIron } });
+		LinePegMeshes.Add(Place(Build, DarkroomProps::Peg, FVector(X, LineY, DarkroomLineAt(X, HalfX, LineZ) - 1.6f), FRotator(90.f, 90.f, 0.f), { { TEXT("Wood"), MatShelfWood }, { TEXT("Iron"), MatIron } }));
 	}
 	if (UStaticMeshComponent* Fallen = Build.Add(FRoomShapes::Plane(), FVector(214.f, LineY + 22.f, 0.5f), FRotator(0.f, 23.f, 0.f), FVector(20.f, 16.f, 1.f), MatPrintBack, false))
 	{
@@ -827,4 +955,332 @@ void ADarkroomActor::BuildCobwebs(FRoomBuilder& Build)
 	Web(Build, Cabinet() + FVector(0.f, -2.f, CabinetHeight + 18.f), Upright(0.f), FVector2D(60.f, 26.f));
 	Web(Build, DryBench() + FVector(0.f, -DryLength * 0.5f + 8.f, 40.f), Upright(0.f), FVector2D(DryDepth - 12.f, 30.f));
 	Web(Build, FVector(HalfX - 12.f, LineY - 10.f, LineZ + 20.f), Upright(90.f), FVector2D(22.f, 40.f));
+}
+
+// ---------------------------------------------------------------------------------------------
+// The developing puzzle (12-19): paper, enlarger, developer -> stop -> fixer.
+// ---------------------------------------------------------------------------------------------
+
+void ADarkroomActor::BuildDevelopingPuzzle(FRoomBuilder& Build)
+{
+	// The sheet: one plane that moves from the easel to the trays, hidden while he carries it. Its
+	// own instance of the paper atlas, so the stage can be stepped by moving its offset.
+	PrintSheet = Paper(Build, TEXT("car0"), Easel() + FVector(0.f, 0.f, 1.1f), FVector::UpVector, FVector(1.f, 0.f, 0.f), DarkroomPrintW, DarkroomPrintH);
+	if (UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MI_darkroom_paper.MI_darkroom_paper")))
+	{
+		MatPrintSheet = UMaterialInstanceDynamic::Create(Parent, this);
+		MatPrintSheet->SetVectorParameterValue(TEXT("Tint"), DarkroomPrintTint);
+		MatPrintSheet->SetScalarParameterValue(TEXT("RoughnessScale"), 1.f);
+		MatPrintSheet->SetVectorParameterValue(TEXT("TilingXY"), FLinearColor(320.f / 2048.f, 256.f / 2048.f, 0.f, 1.f));
+		if (PrintSheet)
+		{
+			PrintSheet->SetMaterial(0, MatPrintSheet);
+		}
+	}
+	SetPrintStage(0);
+	if (PrintSheet)
+	{
+		PrintSheet->SetVisibility(false);
+		// The streamer judges the atlas by the instance's small tiling and keeps it at a low mip; the
+		// print is looked at from a hand away, and the date stamp in its corner is a few texels high.
+		PrintSheet->SetTextureForceResidentFlag(true);
+	}
+
+	// The enlarger's lamp: a spot from the lens straight down onto the easel, off until he exposes.
+	EnlargerLamp = NewObject<USpotLightComponent>(this, TEXT("EnlargerLamp"));
+	EnlargerLamp->SetupAttachment(DarkroomRoot);
+	EnlargerLamp->SetRelativeLocation(EnlargerLens());
+	EnlargerLamp->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+	EnlargerLamp->SetIntensityUnits(ELightUnits::Candelas);
+	EnlargerLamp->SetIntensity(0.f);
+	EnlargerLamp->SetLightColor(FLinearColor(1.f, 0.90f, 0.74f));
+	EnlargerLamp->SetAttenuationRadius(90.f);
+	EnlargerLamp->SetInnerConeAngle(16.f);
+	EnlargerLamp->SetOuterConeAngle(26.f);
+	EnlargerLamp->SetCastShadows(false);
+	EnlargerLamp->RegisterComponent();
+	AddInstanceComponent(EnlargerLamp);
+
+	// The stations. Two boxes of paper (the dry bench's, by the enlarger, and the shelf's over the sink).
+	const FVector Dry = DryBench();
+	Stations.Reset();
+	Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::PaperBox, 0, FVector(Dry.X - 6.f, Dry.Y - 64.f, DryTop + 3.f), FVector(14.f, 12.f, 5.f), 81.f));
+	const FVector Shelf = WallShelf();
+	Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::PaperBox, 1, FVector(Shelf.X + 44.f, Shelf.Y + WallShelfDepth * 0.5f, Shelf.Z + 3.f),
+		FVector(14.f, 11.f, 5.f), -4.f));
+	Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::Enlarger, 0, Easel() + FVector(0.f, 0.f, 16.f), FVector(17.f, 17.f, 18.f), 0.f));
+	for (int32 Slot = 0; Slot < 3; ++Slot)
+	{
+		Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::Tray, Slot, FVector(TrayX(Slot), TrayY(), SinkFloor + 4.f),
+			FVector(TrayWidth * 0.5f, TrayDepth * 0.5f, 5.f), TrayYaw(Slot)));
+	}
+	// The drying line's two empty pegs, where he hangs the print.
+	const float PegX = DarkroomDonePrintX;
+	Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::DryingLine, 0,
+		FVector(PegX, LineY, DarkroomLineAt(PegX, HalfX, LineZ) - 10.f), FVector(18.f, 8.f, 14.f), 0.f));
+	// What each station lines when it can be used: Stations is boxes (dry bench, shelf), enlarger, trays, line.
+	TArray<UStaticMeshComponent*> Looks = { PaperBoxMeshes.IsValidIndex(0) ? PaperBoxMeshes[0].Get() : nullptr,
+		PaperBoxMeshes.IsValidIndex(1) ? PaperBoxMeshes[1].Get() : nullptr, EnlargerMesh.Get() };
+	for (const TObjectPtr<UStaticMeshComponent>& Tray : TrayMeshes)
+	{
+		Looks.Add(Tray.Get());
+	}
+	for (int32 i = 0; i < Stations.Num() && i < Looks.Num(); ++i)
+	{
+		if (Stations[i])
+		{
+			Stations[i]->AddOutlinePart(Looks[i]);
+		}
+	}
+	if (Stations.Num() > 0 && Stations.Last())
+	{
+		for (const TObjectPtr<UStaticMeshComponent>& Peg : LinePegMeshes)
+		{
+			Stations.Last()->AddOutlinePart(Peg.Get());
+		}
+	}
+}
+
+void ADarkroomActor::UpdateStationOutlines(float DeltaSeconds)
+{
+	OutlineClock -= DeltaSeconds;
+	if (OutlineClock > 0.f)
+	{
+		return;
+	}
+	OutlineClock = 0.2f;
+	// The pickup line (ADetectiveCharacter::UpdatePickupOutlines) on whatever can be used now, within
+	// his reach: the boxes until he holds a sheet, the enlarger while he does, the trays after, the
+	// fixer once the print is finished, the line's pegs while he carries it.
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	const UInteractionComponent* Interaction = Pawn ? Pawn->FindComponentByClass<UInteractionComponent>() : nullptr;
+	const float Reach = Interaction ? Interaction->TraceDistance : 320.f;
+	for (int32 i = 0; i < Stations.Num(); ++i)
+	{
+		ADarkroomStationActor* Station = Stations[i];
+		if (!Station)
+		{
+			continue;
+		}
+		const EDarkroomStation Kind = Station->GetStation();
+		const int32 Slot = Station->GetSlot();
+		const bool bNear = Camera && FVector::DistSquared(Camera->GetCameraLocation(), Station->GetActorLocation()) < FMath::Square(Reach);
+		Station->ShowOutline(bNear && !StationPrompt(Kind, Slot).IsEmpty());
+	}
+}
+
+void ADarkroomActor::SetPrintStage(int32 Stage)
+{
+	if (MatPrintSheet)
+	{
+		const FVector2D At = DarkroomPrintStageAt[FMath::Clamp(Stage, 0, DarkroomPrintStages - 1)];
+		MatPrintSheet->SetVectorParameterValue(TEXT("UVOffset"), FLinearColor(At.X / 2048.f, At.Y / 2048.f, 0.f, 1.f));
+	}
+}
+
+void ADarkroomActor::LaySheet(const FVector& Centre, const FVector& Up)
+{
+	if (!PrintSheet)
+	{
+		return;
+	}
+	// The same frame Paper() builds: local Z out of the sheet, local X to the viewer's right.
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Up).GetSafeNormal();
+	PrintSheet->SetRelativeLocationAndRotation(Centre, FRotationMatrix::MakeFromZX(FVector::UpVector, Right).Rotator());
+	PrintSheet->SetVisibility(true);
+}
+
+FText ADarkroomActor::StationPrompt(EDarkroomStation Station, int32 Slot) const
+{
+	switch (Station)
+	{
+	case EDarkroomStation::PaperBox:
+		if (PrintState == EPrintState::NoSheet || PrintState == EPrintState::Ruined)
+		{
+			return FText::FromString(TEXT("[E] Take a sheet of photo paper"));
+		}
+		break;
+	case EDarkroomStation::Enlarger:
+		if (PrintState == EPrintState::Carrying)
+		{
+			return FText::FromString(TEXT("[E] Expose the paper"));
+		}
+		break;
+	case EDarkroomStation::Tray:
+		// The same words on every tray: nothing here says which comes first (the bottles do).
+		if ((PrintState == EPrintState::Latent || PrintState == EPrintState::Waiting) && SheetSlot != Slot)
+		{
+			return FText::FromString(TEXT("[E] Dip the print"));
+		}
+		if (PrintState == EPrintState::Fixed && SheetSlot == Slot)
+		{
+			return FText::FromString(TEXT("[E] Take the print"));
+		}
+		break;
+	case EDarkroomStation::DryingLine:
+		if (PrintState == EPrintState::CarryingPrint)
+		{
+			return FText::FromString(TEXT("[E] Hang the print"));
+		}
+		break;
+	}
+	return FText::GetEmpty();
+}
+
+void ADarkroomActor::UseStation(EDarkroomStation Station, int32 Slot, ADetectiveCharacter* By)
+{
+	if (StationPrompt(Station, Slot).IsEmpty())
+	{
+		return;
+	}
+	if (By)
+	{
+		Worker = By;
+	}
+	switch (Station)
+	{
+	case EDarkroomStation::PaperBox:
+		// A new sheet: the black one left in its tray is thrown away.
+		PrintState = EPrintState::Carrying;
+		NextBath = 0;
+		SheetBath = -1;
+		SheetSlot = -1;
+		if (MatPrintSheet)
+		{
+			MatPrintSheet->SetVectorParameterValue(TEXT("Tint"), DarkroomPrintTint);
+		}
+		SetPrintStage(0);
+		if (PrintSheet)
+		{
+			PrintSheet->SetVisibility(false);
+		}
+		break;
+	case EDarkroomStation::Enlarger:
+		LaySheet(Easel() + FVector(0.f, 0.f, 1.1f), FVector(1.f, 0.f, 0.f));
+		PrintState = EPrintState::Exposing;
+		PrintTimer = 0.f;
+		break;
+	case EDarkroomStation::Tray:
+	{
+		if (PrintState == EPrintState::Fixed)
+		{
+			// Out of the fixer, into his hand.
+			PrintState = EPrintState::CarryingPrint;
+			if (PrintSheet)
+			{
+				PrintSheet->SetVisibility(false);
+			}
+			break;
+		}
+		// Read from the room, standing at the bench: the top of the sheet towards the wall.
+		LaySheet(FVector(TrayX(Slot), TrayY(), SinkFloor + 2.42f), FRotator(0.f, TrayYaw(Slot), 0.f).RotateVector(FVector(0.f, -1.f, 0.f)));
+		SheetSlot = Slot;
+		SheetBath = TrayBath[Slot];
+		bRuining = SheetBath != NextBath;
+		PrintState = EPrintState::Working;
+		PrintTimer = 0.f;
+		break;
+	}
+	case EDarkroomStation::DryingLine:
+		HangPrint();
+		break;
+	}
+}
+
+void ADarkroomActor::FinishPrint()
+{
+	// Finished in the fixer: he says so, takes it out (the fixer tray is lined and says
+	// "[E] Take the print") and hangs it on the line himself (the user, 12-19).
+	PrintState = EPrintState::Fixed;
+	if (ADetectiveCharacter* Detective = Worker.Get())
+	{
+		Detective->Think(DetectiveThoughts::DarkroomDone);
+	}
+}
+
+void ADarkroomActor::HangPrint()
+{
+	PrintState = EPrintState::Done;
+	for (ADarkroomStationActor* Station : Stations)
+	{
+		if (Station)
+		{
+			Station->SetUsable(false);
+			Station->ShowOutline(false);
+		}
+	}
+	if (!PrintSheet)
+	{
+		return;
+	}
+	// On the drying line between the two empty pegs at its east end, where it stays to be looked at
+	// again: examinable, not taken (the user, 12-19: there was no way to see it again once taken).
+	PrintSheet->SetVisibility(false);
+	const float X = DarkroomDonePrintX;
+	const FVector Normal = FRotator(0.f, 90.f - 3.f, 0.f).Vector();
+	const FVector Centre(X, LineY, DarkroomLineAt(X, HalfX, LineZ) - 4.f - DarkroomPrintH * 0.5f);
+	if (AClueActor* Print = SpawnClue(Centre, FRotator::ZeroRotator))
+	{
+		FRoomBuilder ClueBuild(Print, Print->GetRootScene());
+		const FVector Right = FVector::CrossProduct(Normal, FVector::UpVector).GetSafeNormal();
+		if (UStaticMeshComponent* Sheet = ClueBuild.Add(FRoomShapes::Plane(), Normal * 0.15f, FRotationMatrix::MakeFromZX(Normal, Right).Rotator(),
+				FVector(DarkroomPrintW, DarkroomPrintH, 1.f), MatPrintSheet ? static_cast<UMaterialInterface*>(MatPrintSheet) : MatPaper.Get(), false))
+		{
+			Sheet->SetCastShadow(false);
+			Sheet->SetReceivesDecals(false);
+			Sheet->SetTextureForceResidentFlag(true);
+		}
+		if (UStaticMeshComponent* Back = ClueBuild.Add(FRoomShapes::Plane(), -Normal * 0.15f, FRotationMatrix::MakeFromZ(-Normal).Rotator(),
+				FVector(DarkroomPrintW, DarkroomPrintH, 1.f), MatPrintBack, false))
+		{
+			Back->SetCastShadow(false);
+			Back->SetReceivesDecals(false);
+		}
+		Print->MakeExaminable(/*bTakeable*/ false);
+	}
+	// The detective has it from now on (the TV asks for its code later), whether or not he looks again.
+	ADetectiveCharacter* Detective = Worker.Get();
+	if (!Detective)
+	{
+		Detective = Cast<ADetectiveCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	}
+	if (Detective)
+	{
+		Detective->AddKey(HouseKeys::DevelopedPrint);
+		Detective->Think(DetectiveThoughts::DarkroomHung);
+	}
+	UE_LOG(LogTemp, Log, TEXT("Darkroom print hung at %s"), *GetActorTransform().TransformPosition(Centre).ToCompactString());
+}
+
+void ADarkroomActor::ApplyDevFlag()
+{
+	FString Step;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("DarkroomPrint="), Step))
+	{
+		return;
+	}
+	if (Step == TEXT("exposing"))
+	{
+		UseStation(EDarkroomStation::PaperBox, 0);
+		UseStation(EDarkroomStation::Enlarger, 0);
+		// Held on, so a still taken long after the start still has the lamp burning.
+		ExposeSeconds = 1.0e6f;
+	}
+	else
+	{
+		// Straight into a tray: the developer's part way through, the fixer's first (black), or the
+		// fixer's after the other two (fixed; done also takes it out and hangs it). Slot 0 is the
+		// fixer, 1 the developer (TrayBath).
+		const bool bDone = Step == TEXT("fixed") || Step == TEXT("done");
+		PrintState = bDone ? EPrintState::Waiting : EPrintState::Latent;
+		NextBath = bDone ? 2 : 0;
+		if (bDone)
+		{
+			SetPrintStage(DarkroomPrintStages - 1);
+		}
+		UseStation(EDarkroomStation::Tray, Step == TEXT("developing") ? 1 : 0);
+		PrintTimer = Step == TEXT("developing") ? DarkroomBathSeconds[0] * 0.45f : 100.f;
+		bHangOnFixed = Step == TEXT("done");
+	}
 }
