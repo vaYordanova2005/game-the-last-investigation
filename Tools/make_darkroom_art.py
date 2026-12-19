@@ -26,6 +26,8 @@ DarkroomActor.cpp (DarkroomRects):
               the family by their new car, with 11 10 burned into its corner in orange, as an old
               camera dated its pictures. car0 is the blank sheet, car6 the finished print; the ones
               between are the image rising in the developer (DarkroomActor.cpp steps through them)
+    howto     ARGENTA's instruction card, pinned over the sink (the user's ask, 12-19): how a print is
+              made, the enlarger first, then the three baths in turn
     tape_dev, tape_stop, tape_fix   masking tape on the bench rail in front of each tray, the
               chemical's name on it in grease pencil
     timer     the darkroom timer's dial, sixty seconds round
@@ -78,6 +80,7 @@ RECTS = {
     "tape_dev": (336, 1664, 240, 56),
     "tape_stop": (592, 1664, 240, 56),
     "tape_fix": (848, 1664, 240, 56),
+    "howto": (1104, 1664, 512, 340),
 }
 
 # The print's stages in the developer: car0 is the blank sheet, CAR_STAGES - 1 the finished print.
@@ -479,6 +482,26 @@ def make_car_stages():
     return stages
 
 
+def make_howto():
+    """The paper maker's card, pinned up over the sink: how a print is made, in four lines."""
+    w, h, yy, xx = grid("howto")
+    img = Image.new("RGB", (w * SS, h * SS), (228, 216, 190))
+    d = ImageDraw.Draw(img)
+    d.rectangle([10 * SS, 10 * SS, (w - 10) * SS, (h - 10) * SS], outline=(30, 26, 22), width=3 * SS)
+    ink = (28, 24, 20)
+    centred(d, "ARGENTA", w * SS / 2, 22 * SS, font(FONT_BOLD, 30), (120, 28, 22), spacing=4 * SS)
+    centred(d, "MAKING A PRINT", w * SS / 2, 64 * SS, font(FONT_BOLD, 26), ink, spacing=2 * SS)
+    d.line([(60 * SS, 104 * SS), ((w - 60) * SS, 104 * SS)], fill=ink, width=2 * SS)
+    centred(d, "First, expose the paper", w * SS / 2, 118 * SS, font(FONT_REGULAR, 24), ink)
+    centred(d, "under the enlarger.", w * SS / 2, 150 * SS, font(FONT_REGULAR, 24), ink)
+    centred(d, "Then the baths, in turn:", w * SS / 2, 192 * SS, font(FONT_REGULAR, 24), ink)
+    for k, word in enumerate(("1  DEVELOPER", "2  STOP BATH", "3  FIXER")):
+        centred(d, word, w * SS / 2, (232 + k * 30) * SS, font(FONT_BOLD, 24), ink)
+    img = img.resize((w, h), Image.LANCZOS)
+    rgb = np.asarray(img, dtype=np.float32) / 255.0
+    return age_paper(rgb, 891, foxing=0.6, damp=0.5, edge=0.8, dust=0.6)
+
+
 def make_tape(name, word, seed):
     """A strip of masking tape stuck on the bench rail, the chemical written on it in grease pencil."""
     w, h, yy, xx = grid(name)
@@ -507,7 +530,7 @@ def main():
         "mountains": make_mountains,
         "wall": lambda: stock_print("wall", "great_wall.png", (5, 40, 492, 615), 1321),
         "tape_dev": lambda: make_tape("tape_dev", "DEVELOPER", 881), "tape_stop": lambda: make_tape("tape_stop", "STOP", 882),
-        "tape_fix": lambda: make_tape("tape_fix", "FIXER", 883),
+        "tape_fix": lambda: make_tape("tape_fix", "FIXER", 883), "howto": make_howto,
     }
     for k, stage in enumerate(make_car_stages()):
         makers["car%d" % k] = (lambda img: lambda: img)(stage)

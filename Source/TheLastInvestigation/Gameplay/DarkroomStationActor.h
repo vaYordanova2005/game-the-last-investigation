@@ -32,11 +32,16 @@ public:
 	/** Once the print is done nothing here is used again: the trace goes through to the print. */
 	void SetUsable(bool bUsable);
 
+	/** The visible thing the station is (the tray, the box, the enlarger): lined like a pickup while it can be used. */
+	void AddOutlinePart(UPrimitiveComponent* Part) { if (Part) { OutlineParts.Add(Part); } }
+	void ShowOutline(bool bShow);
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Darkroom")
 	TObjectPtr<UBoxComponent> HitVolume;
 
 	TWeakObjectPtr<ADarkroomActor> Room;
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> OutlineParts;
 	EDarkroomStation Station = EDarkroomStation::PaperBox;
 	/** Which tray (0..2, west to east), for a tray. */
 	int32 Slot = 0;

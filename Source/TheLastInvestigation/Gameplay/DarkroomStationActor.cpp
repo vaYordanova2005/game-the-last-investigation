@@ -45,7 +45,7 @@ void ADarkroomStationActor::Interact(AActor* Interactor)
 {
 	if (ADarkroomActor* R = Room.Get())
 	{
-		R->UseStation(Station, Slot);
+		R->UseStation(Station, Slot, Cast<ADetectiveCharacter>(Interactor));
 	}
 }
 
@@ -53,6 +53,18 @@ FText ADarkroomStationActor::GetInteractPrompt(const AActor* /*Interactor*/) con
 {
 	const ADarkroomActor* R = Room.Get();
 	return R ? R->StationPrompt(Station, Slot) : FText::GetEmpty();
+}
+
+void ADarkroomStationActor::ShowOutline(bool bShow)
+{
+	for (const TWeakObjectPtr<UPrimitiveComponent>& Weak : OutlineParts)
+	{
+		UPrimitiveComponent* Part = Weak.Get();
+		if (Part && Part->bRenderCustomDepth != bShow)
+		{
+			Part->SetRenderCustomDepth(bShow);
+		}
+	}
 }
 
 void ADarkroomStationActor::SetUsable(bool bUsable)

@@ -15,6 +15,7 @@ class UDustMotesComponent;
 class AClueActor;
 class USpotLightComponent;
 class ADarkroomStationActor;
+class ADetectiveCharacter;
 struct FRoomSurface;
 
 /** Where the detective works on a print in the darkroom (ADarkroomStationActor). */
@@ -87,7 +88,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** E on a station (ADarkroomStationActor). Slot is the tray, west to east. */
-	void UseStation(EDarkroomStation Station, int32 Slot);
+	void UseStation(EDarkroomStation Station, int32 Slot, ADetectiveCharacter* By = nullptr);
 	/** What E on a station would do now, or empty if nothing. */
 	FText StationPrompt(EDarkroomStation Station, int32 Slot) const;
 
@@ -201,6 +202,15 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> MatPrintSheet;
 	UPROPERTY(Transient) TObjectPtr<USpotLightComponent> EnlargerLamp;
 	UPROPERTY(Transient) TArray<TObjectPtr<ADarkroomStationActor>> Stations;
+	/** The things he has to use, lined while they can be used (the user's ask, 12-19): the trays west to
+	 *  east, the two boxes of paper (dry bench, shelf), the enlarger. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> TrayMeshes;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PaperBoxMeshes;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> EnlargerMesh;
+	/** Who is working on the print, for his thoughts as it goes. */
+	TWeakObjectPtr<ADetectiveCharacter> Worker;
+	float OutlineClock = 0.f;
+	void UpdateStationOutlines(float DeltaSeconds);
 
 	enum class EWall : uint8 { North, South, East, West };
 	struct FWallKeepOut

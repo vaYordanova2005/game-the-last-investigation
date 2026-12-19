@@ -5,6 +5,11 @@
 #include "DustMotesComponent.h"
 #include "DarkroomStationActor.h"
 #include "KeyPickupActor.h"
+#include "DetectiveCharacter.h"
+#include "DetectiveThoughts.h"
+#include "InteractionComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/SpotLightComponent.h"
 #include "Misc/CommandLine.h"
 #include "Components/SceneComponent.h"
@@ -38,6 +43,7 @@ namespace
 		{ TEXT("tape_dev"), 336.f, 1664.f, 240.f, 56.f },
 		{ TEXT("tape_stop"), 592.f, 1664.f, 240.f, 56.f },
 		{ TEXT("tape_fix"), 848.f, 1664.f, 240.f, 56.f },
+		{ TEXT("howto"), 1104.f, 1664.f, 512.f, 340.f },
 	};
 
 	/** The developing print's stages in the atlas (make_darkroom_art.py: car0..car6): the blank sheet,
@@ -188,6 +194,10 @@ void ADarkroomActor::Tick(float DeltaSeconds)
 				EnlargerLamp->SetIntensity(0.f);
 			}
 			PrintState = EPrintState::Latent;
+			if (ADetectiveCharacter* Detective = Worker.Get())
+			{
+				Detective->Think(DetectiveThoughts::DarkroomExposed);
+			}
 		}
 	}
 	else if (PrintState == EPrintState::Working)
@@ -203,6 +213,11 @@ void ADarkroomActor::Tick(float DeltaSeconds)
 			if (A >= 1.f)
 			{
 				PrintState = EPrintState::Ruined;
+				// Every time, not once: each black sheet means start again.
+				if (ADetectiveCharacter* Detective = Worker.Get())
+				{
+					Detective->Think(DetectiveThoughts::DarkroomRuined, /*bEvenIfHad*/ true);
+				}
 			}
 		}
 		else
@@ -225,6 +240,8 @@ void ADarkroomActor::Tick(float DeltaSeconds)
 			}
 		}
 	}
+
+	UpdateStationOutlines(DeltaSeconds);
 
 	if (!SafeLight)
 	{
@@ -501,8 +518,8 @@ void ADarkroomActor::BuildWetBench(FRoomBuilder& Build)
 	const float TrayXs[3] = { TrayX(0), TrayX(1), TrayX(2) };
 	for (int32 i = 0; i < 3; ++i)
 	{
-		Place(Build, DarkroomProps::Tray, FVector(TrayXs[i], TrayY, SinkFloor), FRotator(0.f, TrayYaw(i), 0.f),
-			{ { TEXT("Enamel"), MatEnamel }, { TEXT("Rim"), MatRim }, { TEXT("Liquid"), MatLiquid } });
+		TrayMeshes.Add(Place(Build, DarkroomProps::Tray, FVector(TrayXs[i], TrayY, SinkFloor), FRotator(0.f, TrayYaw(i), 0.f),
+			{ { TEXT("Enamel"), MatEnamel }, { TEXT("Rim"), MatRim }, { TEXT("Liquid"), MatLiquid } }));
 		// Masking tape on the bench rail in front of each tray, the bath's name on it in grease pencil.
 		// It names the tray; only the bottles' labels say which comes first.
 		static const TCHAR* Tapes[3] = { TEXT("tape_dev"), TEXT("tape_stop"), TEXT("tape_fix") };
@@ -527,8 +544,24 @@ void ADarkroomActor::BuildWetBench(FRoomBuilder& Build)
 		KeepWallDecalsOff(Place(Build, Bottles[i], FVector(Shelf.X + BottleXs[i], ShelfY + (i == 3 ? 3.f : 0.f), Shelf.Z), FRotator(0.f, BottleYaws[i], 0.f),
 			{ { TEXT("Bottle"), MatAmber }, { TEXT("Cap"), MatCap }, { TEXT("Label"), MatLabel } }));
 	}
-	KeepWallDecalsOff(Place(Build, DarkroomProps::PaperBox, FVector(Shelf.X + 44.f, ShelfY, Shelf.Z), FRotator(0.f, -4.f, 0.f),
-		{ { TEXT("Yellow"), MatYellow }, { TEXT("Black"), MatCap } }));
+	UStaticMeshComponent* ShelfBox = Place(Build, DarkroomProps::PaperBox, FVector(Shelf.X + 44.f, ShelfY, Shelf.Z), FRotator(0.f, -4.f, 0.f),
+		{ { TEXT("Yellow"), MatYellow }, { TEXT("Black"), MatCap } });
+	KeepWallDecalsOff(ShelfBox);
+	PaperBoxMeshes.Add(ShelfBox);
+
+	// The paper maker's card pinned over the sink, left of the shelf: how a print is made (the user's
+	// ask, 12-19). Examinable, so it can be lifted and read, and lined like any pickup.
+	const FVector HowtoAt(Shelf.X - 90.f, -HalfY + 1.2f, 138.f);
+	if (AClueActor* Card = SpawnClue(HowtoAt, FRotator::ZeroRotator))
+	{
+		FRoomBuilder CardBuild(Card, Card->GetRootScene());
+		if (UStaticMeshComponent* Sheet = Paper(CardBuild, TEXT("howto"), FVector::ZeroVector, FVector(0.f, 1.f, 0.f), FVector(0.02f, 0.f, 1.f), 24.f, 16.f))
+		{
+			Sheet->SetTextureForceResidentFlag(true);
+			KeepWallDecalsOff(Sheet);
+		}
+		Card->MakeExaminable(/*bTakeable*/ false);
+	}
 
 	// Stock solution in carboys on the slats under the bench.
 	for (const float X : { Bench.X - 70.f, Bench.X + 30.f })
@@ -647,13 +680,14 @@ void ADarkroomActor::BuildDryBench(FRoomBuilder& Build)
 	KeepWallDecalsOff(Place(Build, DarkroomProps::DryBench, Bench, FRotator(0.f, 90.f, 0.f), { { TEXT("Wood"), MatBench }, { TEXT("Chrome"), MatSteel } }));
 	Blocker(Build, Bench + FVector(0.f, 0.f, DryTop * 0.5f), FVector(DryDepth, DryLength, DryTop));
 
-	KeepWallDecalsOff(Place(Build, DarkroomProps::Enlarger, FVector(Bench.X + 2.f, Bench.Y - 30.f, DryTop), FRotator(0.f, 90.f, 0.f),
+	EnlargerMesh = Place(Build, DarkroomProps::Enlarger, FVector(Bench.X + 2.f, Bench.Y - 30.f, DryTop), FRotator(0.f, 90.f, 0.f),
 		{ { TEXT("Wood"), MatBench }, { TEXT("Black"), MatBlackSteel }, { TEXT("Bellows"), MatBellows }, { TEXT("Chrome"), MatSteel },
-		  { TEXT("Lens"), MatLens }, { TEXT("Cord"), MatCord }, { TEXT("Enamel"), MatEnamel } }));
+		  { TEXT("Lens"), MatLens }, { TEXT("Cord"), MatCord }, { TEXT("Enamel"), MatEnamel } });
+	KeepWallDecalsOff(EnlargerMesh);
 	Place(Build, DarkroomProps::Timer, FVector(Bench.X + 10.f, Bench.Y + 26.f, DryTop), FRotator(0.f, 104.f, 0.f),
 		{ { TEXT("Black"), MatBlackSteel }, { TEXT("Label"), MatLabel }, { TEXT("Rubber"), MatRubber }, { TEXT("Chrome"), MatSteel } });
-	Place(Build, DarkroomProps::PaperBox, FVector(Bench.X - 6.f, Bench.Y - 64.f, DryTop), FRotator(0.f, 81.f, 0.f),
-		{ { TEXT("Yellow"), MatYellow }, { TEXT("Black"), MatCap } });
+	PaperBoxMeshes.Insert(Place(Build, DarkroomProps::PaperBox, FVector(Bench.X - 6.f, Bench.Y - 64.f, DryTop), FRotator(0.f, 81.f, 0.f),
+		{ { TEXT("Yellow"), MatYellow }, { TEXT("Black"), MatCap } }), 0);
 	Place(Build, DarkroomProps::DevTank, FVector(Bench.X + 12.f, Bench.Y + 50.f, DryTop), FRotator(0.f, 30.f, 0.f), { { TEXT("Chrome"), MatSteel } });
 	Place(Build, DarkroomProps::FilmCan, FVector(Bench.X - 20.f, Bench.Y + 30.f, DryTop), FRotator(0.f, 64.f, 0.f),
 		{ { TEXT("Label"), MatLabel }, { TEXT("Black"), MatBlackSteel }, { TEXT("Film"), MatFilm } });
@@ -965,6 +999,7 @@ void ADarkroomActor::BuildDevelopingPuzzle(FRoomBuilder& Build)
 
 	// The stations. Two boxes of paper (the dry bench's, by the enlarger, and the shelf's over the sink).
 	const FVector Dry = DryBench();
+	Stations.Reset();
 	Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::PaperBox, 0, FVector(Dry.X - 6.f, Dry.Y - 64.f, DryTop + 3.f), FVector(14.f, 12.f, 5.f), 81.f));
 	const FVector Shelf = WallShelf();
 	Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::PaperBox, 1, FVector(Shelf.X + 44.f, Shelf.Y + WallShelfDepth * 0.5f, Shelf.Z + 3.f),
@@ -974,6 +1009,48 @@ void ADarkroomActor::BuildDevelopingPuzzle(FRoomBuilder& Build)
 	{
 		Stations.Add(ADarkroomStationActor::SpawnAt(this, EDarkroomStation::Tray, Slot, FVector(TrayX(Slot), TrayY(), SinkFloor + 4.f),
 			FVector(TrayWidth * 0.5f, TrayDepth * 0.5f, 5.f), TrayYaw(Slot)));
+	}
+	// What each station lines when it can be used: Stations is boxes (dry bench, shelf), enlarger, trays.
+	TArray<UStaticMeshComponent*> Looks = { PaperBoxMeshes.IsValidIndex(0) ? PaperBoxMeshes[0].Get() : nullptr,
+		PaperBoxMeshes.IsValidIndex(1) ? PaperBoxMeshes[1].Get() : nullptr, EnlargerMesh.Get() };
+	for (const TObjectPtr<UStaticMeshComponent>& Tray : TrayMeshes)
+	{
+		Looks.Add(Tray.Get());
+	}
+	for (int32 i = 0; i < Stations.Num() && i < Looks.Num(); ++i)
+	{
+		if (Stations[i])
+		{
+			Stations[i]->AddOutlinePart(Looks[i]);
+		}
+	}
+}
+
+void ADarkroomActor::UpdateStationOutlines(float DeltaSeconds)
+{
+	OutlineClock -= DeltaSeconds;
+	if (OutlineClock > 0.f)
+	{
+		return;
+	}
+	OutlineClock = 0.2f;
+	// The pickup line (ADetectiveCharacter::UpdatePickupOutlines) on whatever can be used now, within
+	// his reach: the boxes until he holds a sheet, the enlarger while he does, the trays after.
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	const UInteractionComponent* Interaction = Pawn ? Pawn->FindComponentByClass<UInteractionComponent>() : nullptr;
+	const float Reach = Interaction ? Interaction->TraceDistance : 320.f;
+	for (int32 i = 0; i < Stations.Num(); ++i)
+	{
+		ADarkroomStationActor* Station = Stations[i];
+		if (!Station)
+		{
+			continue;
+		}
+		const EDarkroomStation Kind = i < 2 ? EDarkroomStation::PaperBox : i == 2 ? EDarkroomStation::Enlarger : EDarkroomStation::Tray;
+		const int32 Slot = i < 3 ? 0 : i - 3;
+		const bool bNear = Camera && FVector::DistSquared(Camera->GetCameraLocation(), Station->GetActorLocation()) < FMath::Square(Reach);
+		Station->ShowOutline(bNear && !StationPrompt(Kind, Slot).IsEmpty());
 	}
 }
 
@@ -1025,11 +1102,15 @@ FText ADarkroomActor::StationPrompt(EDarkroomStation Station, int32 Slot) const
 	return FText::GetEmpty();
 }
 
-void ADarkroomActor::UseStation(EDarkroomStation Station, int32 Slot)
+void ADarkroomActor::UseStation(EDarkroomStation Station, int32 Slot, ADetectiveCharacter* By)
 {
 	if (StationPrompt(Station, Slot).IsEmpty())
 	{
 		return;
+	}
+	if (By)
+	{
+		Worker = By;
 	}
 	switch (Station)
 	{
@@ -1047,6 +1128,10 @@ void ADarkroomActor::UseStation(EDarkroomStation Station, int32 Slot)
 		if (PrintSheet)
 		{
 			PrintSheet->SetVisibility(false);
+		}
+		if (By)
+		{
+			By->Think(DetectiveThoughts::DarkroomPaper);
 		}
 		break;
 	case EDarkroomStation::Enlarger:
@@ -1076,6 +1161,7 @@ void ADarkroomActor::FinishPrint()
 		if (Station)
 		{
 			Station->SetUsable(false);
+			Station->ShowOutline(false);
 		}
 	}
 	if (!PrintSheet)
