@@ -91,14 +91,34 @@ public:
 	 */
 	void BeginCodeEntry(AActor* Target);
 	bool IsCodeEntryOpen() const { return CodeTarget.IsValid(); }
+	/** What the code screen is open on (a code lock, the television's remote), or null. */
+	AActor* GetCodeEntryTarget() const { return CodeTarget.Get(); }
 	const TArray<int32>& GetCodeEntryDigits() const { return CodeDigits; }
 	int32 GetCodeEntrySlot() const { return CodeSlot; }
 	/** 1 the moment a wrong code is tried, falling to 0: the dials shake with it. */
 	float GetCodeEntryShake() const { return CodeShake; }
 	/** The control line while the code screen is open. */
 	FText GetCodeEntryPrompt() const;
-	/** Opens the code screen on the code lock nearest the eye: for stills of it (-RoomShotCode). */
+	/** Opens the code screen on the code lock (or remote) nearest the eye: for stills of it (-RoomShotCode). */
 	void OpenNearestCodeEntry();
+
+	/**
+	 * The code screen on an electronic keypad (ICodeEntryInterface::IsKeypad, the study door): the
+	 * digits are typed (number keys, or the key picked with the mouse/WASD and pressed with the left
+	 * button), Backspace erases, E or Enter tries. SCodeKeypad draws it instead of the wheels.
+	 */
+	bool IsKeypadOpen() const { return IsCodeEntryOpen() && bCodeKeypad; }
+	/** The key the mouse/WASD has picked: 0-8 are 1-9, 9 erase, 10 is 0, 11 enter. */
+	int32 GetKeypadPick() const { return KeypadPick; }
+	/** The key last pressed and how lit it still is (1 when pressed, falling to 0). */
+	int32 GetKeypadLastKey() const { return KeypadLastKey; }
+	float GetKeypadPressGlow() const { return KeypadPressGlow; }
+	/** 1 the moment the right code is entered, falling to 0, when the screen closes. */
+	float GetCodeEntryAccept() const { return CodeAccept; }
+	/** The keypad's keys in screen order (3 across, 4 down). */
+	static constexpr int32 KeypadKeys = 12;
+	static constexpr int32 KeypadEraseKey = 9;
+	static constexpr int32 KeypadEnterKey = 11;
 
 	/**
 	 * The detective thinks a line (DetectiveThoughts), once ever per thought: shown on screen, and
@@ -125,6 +145,11 @@ private:
 	void HandleCodeUp(const FInputActionValue& Value);
 	void HandleCodeDown(const FInputActionValue& Value);
 	void HandleCancel(const FInputActionValue& Value);
+	void HandleKeypadErase(const FInputActionValue& Value);
+	void HandleKeypadPress(const FInputActionValue& Value);
+	void HandleKeypadEnter(const FInputActionValue& Value);
+	/** Presses a keypad key (see GetKeypadPick for the numbering). */
+	void PressKeypadKey(int32 Key);
 	/** Steps the picked dial by Steps (wrapping 0-9), or picks another dial by Slots. */
 	void TurnCodeDial(int32 Steps);
 	void PickCodeDial(int32 Slots);
@@ -252,11 +277,29 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> CancelAction;
 
+	/** The keypad's digit keys, one action per digit (0-9; the row and the number pad). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInputAction>> KeypadDigitActions;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> KeypadEraseAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> KeypadPressAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> KeypadEnterAction;
+
 	// The code screen.
 	TWeakObjectPtr<AActor> CodeTarget;
 	TArray<int32> CodeDigits;
 	int32 CodeSlot = 0;
 	float CodeShake = 0.f;
+	bool bCodeKeypad = false;
+	int32 KeypadPick = 4;
+	int32 KeypadLastKey = -1;
+	float KeypadPressGlow = 0.f;
+	float CodeAccept = 0.f;
 	/** Mouse travel gathered towards the next dial step (X picks, Y turns). */
 	FVector2D CodeMouse = FVector2D::ZeroVector;
 

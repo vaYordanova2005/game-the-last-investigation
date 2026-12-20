@@ -19,10 +19,10 @@ namespace HouseKeys
 	inline const FName MusicBox(TEXT("MusicBoxKey"));
 	/** In the music box: the cellar door under the stairs. */
 	inline const FName Cellar(TEXT("CellarKey"));
-	/** In the living room's piano bench: the study door. */
-	inline const FName Study(TEXT("StudyKey"));
 	/** Not a key: the print he developed in the darkroom (DarkroomPrint::Code in its corner), once it is done. */
 	inline const FName DevelopedPrint(TEXT("DevelopedPrint"));
+	/** Not a key: the case file from the study safe. Looking at it (it goes back on the shelf) turns the living room's television on (AFinaleTVActor). */
+	inline const FName CaseFile(TEXT("CaseFile"));
 }
 
 /**

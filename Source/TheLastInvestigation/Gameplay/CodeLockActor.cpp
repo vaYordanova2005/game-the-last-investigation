@@ -54,7 +54,10 @@ void ACodeLockActor::Configure(const FSetup& InSetup)
 		Setup.Code = { 0, 0, 0, 0 };
 	}
 	Digits = Setup.StartDigits;
-	Digits.SetNumZeroed(Setup.Code.Num());
+	if (!Setup.bKeypad)
+	{
+		Digits.SetNumZeroed(Setup.Code.Num());
+	}
 	HitVolume->SetRelativeLocation(Setup.HitCentre);
 	HitVolume->SetBoxExtent(Setup.HitExtent);
 
@@ -103,6 +106,12 @@ FText ACodeLockActor::GetInteractPrompt(const AActor* /*Interactor*/) const
 
 void ACodeLockActor::SetCodeDigits(const TArray<int32>& InDigits)
 {
+	if (Setup.bKeypad)
+	{
+		// A keypad keeps nothing: every try starts from an empty field.
+		Digits.Reset();
+		return;
+	}
 	Digits = InDigits;
 	Digits.SetNumZeroed(Setup.Code.Num());
 }
@@ -114,12 +123,13 @@ bool ACodeLockActor::SubmitCode(const TArray<int32>& InDigits, ADetectiveCharact
 	{
 		return true;
 	}
-	if (Digits == Setup.Code)
+	if (InDigits == Setup.Code)
 	{
 		Open();
 		return true;
 	}
-	Rattle = 0.45f;
+	// A padlock jerks on its shackle; a keypad on a door does not move (the door rattles instead).
+	Rattle = Setup.bKeypad ? 0.f : 0.45f;
 	SetActorTickEnabled(true);
 	OnWrongCode.Broadcast();
 	return false;

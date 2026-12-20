@@ -90,6 +90,17 @@ public:
 	static TArray<TPair<FName, UMaterialInterface*>> DoorLeafSlots(UObject* Outer);
 	/** The study door's leaf model. */
 	static const TCHAR* DoorLeafModel();
+	/**
+	 * The electronic keypad on the study door's corridor face (12-20): a code lock on the leaf, over
+	 * the lever, that takes the darkroom print's code (DarkroomPrint::Code). The right code turns its
+	 * display and LED green, unlocks the door and swings it open. Owner: whoever spawned the door.
+	 */
+	static class ACodeLockActor* SpawnDoorKeypad(class AHallDoorActor* Door, AActor* Owner);
+	/** The keypad on the leaf, in the door's swing frame (make_study.py: KEYPAD_*, the lever's line). */
+	static constexpr float DoorKeypadY = 116.f - 9.f;
+	static constexpr float DoorKeypadZ = 140.f;
+	/** The leaf model's corridor face (make_study.py: DOOR_LEAF_T / 2). */
+	static constexpr float DoorLeafFaceX = 2.5f;
 
 	static constexpr float RoomHeight = 400.f;
 
@@ -117,6 +128,8 @@ public:
 	static constexpr float SafeHingeX = SafeW * 0.5f - 4.5f;
 	static constexpr float SafeHingeY = SafeD * 0.5f - 1.2f;
 	static constexpr float SafeBase = 10.f;
+	/** The top of the steel shelf across the safe's cavity (make_study.py: (SAFE_BASE + SAFE_H) / 2 + 0.8). */
+	static constexpr float SafeShelfTop = (SafeBase + SafeH) * 0.5f + 0.8f;
 	/** How far the door swings out: negative turns it towards the safe's front. Square to it, no
 	 *  further: the hinge is a hand from the south wall, and past 90 the door goes into the panelling. */
 	static constexpr float SafeDoorOpenYaw = -90.f;

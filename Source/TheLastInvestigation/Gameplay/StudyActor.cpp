@@ -4,6 +4,9 @@
 #include "DetectiveThoughts.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
+#include "KeyPickupActor.h"
+#include "HallDoorActor.h"
+#include "DarkroomActor.h"
 #include "StormWindowActor.h"
 #include "DustMotesComponent.h"
 #include "ProceduralMeshComponent.h"
@@ -13,6 +16,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
 #include "Algo/Find.h"
+#include "UObject/StrongObjectPtr.h"
 
 namespace
 {
@@ -28,6 +32,7 @@ namespace
 		const TCHAR* Humidor = TEXT("study_humidor");
 		const TCHAR* Ashtray = TEXT("study_ashtray");
 		const TCHAR* Folders = TEXT("study_folders");
+		const TCHAR* CaseFile = TEXT("study_case_file");
 		const TCHAR* Photos = TEXT("study_photos");
 		const TCHAR* ClubChair = TEXT("study_club_chair");
 		const TCHAR* Sofa = TEXT("study_sofa");
@@ -216,6 +221,88 @@ TArray<TPair<FName, UMaterialInterface*>> AStudyActor::DoorLeafSlots(UObject* Ou
 const TCHAR* AStudyActor::DoorLeafModel()
 {
 	return TEXT("study_door");
+}
+
+ACodeLockActor* AStudyActor::SpawnDoorKeypad(AHallDoorActor* Door, AActor* Owner)
+{
+	static_assert(DoorKeypadY == DoorLeafWidth - 9.f, "the keypad stands on the lever's line (make_study.py: hy = W - 9)");
+	if (!Door || !Owner)
+	{
+		return nullptr;
+	}
+	ACodeLockActor::FSetup Args;
+	Args.Code = TArray<int32>(DarkroomPrint::Code, UE_ARRAY_COUNT(DarkroomPrint::Code));
+	Args.bKeypad = true;
+	Args.Prompt = NSLOCTEXT("Study", "KeypadPrompt", "[E] Use the keypad");
+	// Over the plate (9.2 x 16, 1.8 deep), a little proud of it so the trace finds it before the leaf.
+	Args.HitCentre = FVector(1.2f, 0.f, 0.f);
+	Args.HitExtent = FVector(1.6f, 5.4f, 8.8f);
+	const FTransform At = FTransform(FVector(DoorLeafFaceX, DoorKeypadY, DoorKeypadZ)) * Door->GetSwing()->GetComponentTransform();
+	ACodeLockActor* Lock = ACodeLockActor::SpawnAt(Owner, At, Args);
+	if (!Lock)
+	{
+		return nullptr;
+	}
+	Lock->AttachToComponent(Door->GetSwing(), FAttachmentTransformRules::KeepWorldTransform);
+
+	FRoomBuilder OnBody(Lock, Lock->GetBody());
+	UStaticMeshComponent* Pad = OnBody.Prop(TEXT("study_keypad"), FVector::ZeroVector, FRotator::ZeroRotator, 0.f, /*bBlockingCollision*/ false);
+	if (!Pad)
+	{
+		return Lock;
+	}
+	auto Sheet = [Lock](const FRoomSurface& Set, const FLinearColor& Tint, float RoughnessScale) -> UMaterialInterface*
+	{
+		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Materials/MI_%s.MI_%s"), Set.Set, Set.Set));
+		UMaterialInstanceDynamic* Mat = Parent ? UMaterialInstanceDynamic::Create(Parent, Lock) : nullptr;
+		if (Mat)
+		{
+			Mat->SetVectorParameterValue(TEXT("Tint"), Tint);
+			Mat->SetScalarParameterValue(TEXT("RoughnessScale"), RoughnessScale);
+			StudySheet(Mat);
+		}
+		return Mat;
+	};
+	// Brushed black steel gone grey with dust, the keys a shade lighter and matt (worn rubber), the
+	// study's gilt dulled. The display's backlight is all but dead; the LED a dim red: locked.
+	const TPair<const TCHAR*, UMaterialInterface*> Slots[] = {
+		{ TEXT("Plate"), Sheet(StudyMetal, FLinearColor(0.10f, 0.10f, 0.105f), 1.6f) },
+		{ TEXT("Keys"), Sheet(StudyMetal, FLinearColor(0.16f, 0.15f, 0.14f), 3.f) },
+		{ TEXT("Shadow"), Sheet(StudyMetal, FLinearColor(0.02f, 0.02f, 0.02f), 3.f) },
+		{ TEXT("Gilt"), Sheet(StudyMetal, StudyGiltTint * 0.6f, 1.4f) },
+		{ TEXT("Display"), OnBody.Emissive(FLinearColor(0.10f, 0.22f, 0.14f), 0.25f) },
+		{ TEXT("Led"), OnBody.Emissive(FLinearColor(1.f, 0.08f, 0.04f), 1.2f) },
+	};
+	for (const TPair<const TCHAR*, UMaterialInterface*>& Slot : Slots)
+	{
+		if (Slot.Value && Pad->GetMaterialIndex(Slot.Key) != INDEX_NONE)
+		{
+			Pad->SetMaterialByName(Slot.Key, Slot.Value);
+		}
+	}
+	UMaterialInterface* OpenDisplay = OnBody.Emissive(FLinearColor(0.08f, 0.9f, 0.25f), 1.4f);
+	UMaterialInterface* OpenLed = OnBody.Emissive(FLinearColor(0.1f, 1.f, 0.2f), 2.f);
+
+	TWeakObjectPtr<AHallDoorActor> WeakDoor = Door;
+	TWeakObjectPtr<UStaticMeshComponent> WeakPad = Pad;
+	TStrongObjectPtr<UMaterialInterface> KeepDisplay(OpenDisplay);
+	TStrongObjectPtr<UMaterialInterface> KeepLed(OpenLed);
+	Lock->OnOpened.AddLambda([WeakDoor, WeakPad, KeepDisplay, KeepLed]()
+	{
+		if (WeakPad.IsValid())
+		{
+			WeakPad->SetMaterialByName(TEXT("Display"), KeepDisplay.Get());
+			WeakPad->SetMaterialByName(TEXT("Led"), KeepLed.Get());
+		}
+		if (WeakDoor.IsValid())
+		{
+			// Unlocked and swung open in one, as a key turned in it does (12-11).
+			WeakDoor->Unlock();
+			WeakDoor->Interact(nullptr);
+		}
+	});
+	Lock->OnWrongCode.AddLambda([WeakDoor]() { if (WeakDoor.IsValid()) { WeakDoor->RattleAgainstLock(); } });
+	return Lock;
 }
 
 AStudyActor::AStudyActor()
@@ -1181,6 +1268,27 @@ void AStudyActor::BuildEastWall(FRoomBuilder& Build)
 			TWeakObjectPtr<AOpenableActor> WeakDoor = SafeDoor;
 			Lock->OnOpened.AddLambda([WeakDoor]() { if (WeakDoor.IsValid()) { WeakDoor->Unlock(true); } });
 			Lock->OnWrongCode.AddLambda([WeakDoor]() { if (WeakDoor.IsValid()) { WeakDoor->RattleAgainstLock(); } });
+		}
+
+		// What the safe was kept for: the case file, alone on the shelf, tied up (12-20). Taking it
+		// is what turns the living room's television on (AFinaleTVActor). No page, no words: the
+		// notebook is written last. Out of reach until the door is open (AddContents).
+		const FVector OnShelf = Safe + SafeTurn.RotateVector(FVector(0.f, 2.f, SafeShelfTop + 0.05f));
+		if (AClueActor* CaseFile = SpawnClue(OnShelf, FRotator(0.f, SafeTurn.Yaw + 186.f, 0.f)))
+		{
+			FRoomBuilder B(CaseFile, CaseFile->GetRootScene());
+			if (UStaticMeshComponent* Mesh = PlaceStudy(B, StudyProps::CaseFile, FVector::ZeroVector, FRotator::ZeroRotator))
+			{
+				Mesh->SetReceivesDecals(false);
+				// The case number on its cover is read up close, in examine: the streamer would hold
+				// the atlas at the mip its small share of the sheet asks for, and the figures blur
+				// (the darkroom print's lesson, 12-19).
+				Mesh->SetTextureForceResidentFlag(true);
+			}
+			// Not taken: looked at and put back on the shelf like everything else (the user, 12-20);
+			// having looked at it is what gives HouseKeys::CaseFile.
+			CaseFile->MakeExaminable(/*bTakeable*/ false, HouseKeys::CaseFile);
+			SafeDoor->AddContents(CaseFile);
 		}
 	}
 }

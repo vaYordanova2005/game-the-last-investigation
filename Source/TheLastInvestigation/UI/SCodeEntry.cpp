@@ -145,7 +145,8 @@ void SCodeEntry::Construct(const FArguments& InArgs)
 		.Visibility_Lambda([Weak]()
 		{
 			const ADetectiveCharacter* C = Weak.Get();
-			return C && C->IsCodeEntryOpen() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			// A keypad (the study door) has its own screen, SCodeKeypad.
+			return C && C->IsCodeEntryOpen() && !C->IsKeypadOpen() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 		})
 		[
 			SNew(SBox)

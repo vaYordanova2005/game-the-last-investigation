@@ -17,6 +17,9 @@ Writes into Art/Source/Textures (_Diffuse / _nor_dx / _arm):
                   face is a jaw and a mouth and nothing above them.
         map       the city map framed on the east wall: streets, a river, a park, the railway.
         folder    the front of a case file, buff card, a typed label and a red stamp.
+        case_file the front of the case file in the safe (12-20): "CASE No. 3799" typed on its label
+                  (CASE_NUMBER, the television's code) and a red CLOSED stamp. The one cover in
+                  the house meant to be read.
         photo_a/b two prints loose on the desk, from the board's set.
     study_rug       the carpet under the desk, 400 x 280: a burgundy field, a black border with a gold
                     key fret, a gold medallion. Worn in front of the desk and dusty everywhere.
@@ -31,7 +34,9 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from make_cellar_art import SS, TEXTURES, age_paper, handwriting, hexrgb, noise
+from PIL import ImageFont
+
+from make_cellar_art import FONT_BOLD, SS, TEXTURES, age_paper, handwriting, hexrgb, noise
 from make_library_art import crackle, normal_from_height, paint, portrait_head, save_set, soft_shape, to_u8, varnish
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -44,6 +49,7 @@ PICTURES = {
     "portrait": (1280, 0, 512, 640),
     "map": (1280, 660, 768, 512),
     "folder": (0, 820, 384, 288),
+    "case_file": (0, 1120, 384, 288),
     "photo_a": (420, 820, 192, 144),
     "photo_b": (640, 820, 192, 144),
 }
@@ -474,6 +480,44 @@ def make_folder(seed):
     return age_paper(rgb, seed + 3, foxing=0.6, damp=0.3, edge=1.0, dust=0.4)
 
 
+# The case number on the safe's case file: the television's code. Must stay in step with
+# Source/.../FinaleTVActor.h: FinaleTV::CaseNumber.
+CASE_NUMBER = "3799"
+
+
+def make_case_cover(seed):
+    """The case file's front: buff card, a typed label with the case number on it, a CLOSED stamp in
+    red ink. The model shows this cell mirrored left to right (checked in examine, 12-20), so it is
+    drawn as it should read and flipped at the end. Laid out, as read, clear of where its tape
+    crosses (make_study.py case_file): a band down the left of the middle at u 0.34-0.40 and one
+    across at v 0.60-0.66."""
+    w, h = PICTURES["case_file"][2], PICTURES["case_file"][3]
+    s = SS
+    img = Image.new("RGB", (w * s, h * s), hexrgb("#b89c6a"))
+    d = ImageDraw.Draw(img)
+    # The label, a white card pasted on top right of the tape, and the number typed on it.
+    d.rectangle([166 * s, 26 * s, 366 * s, 78 * s], fill=hexrgb("#d9cfb7"), outline=hexrgb("#6d5a3b"), width=s)
+    typed = ImageFont.truetype(FONT_BOLD, int(24 * s))
+    d.text((266 * s, 52 * s), "CASE No. " + CASE_NUMBER, font=typed, fill=hexrgb("#24201c"), anchor="mm")
+    # The stamp, bottom right under the cross tape: a box and the word, uneven ink, turned a little.
+    stamp = Image.new("L", (w * s, h * s), 0)
+    sd = ImageDraw.Draw(stamp)
+    sd.rectangle([182 * s, 200 * s, 350 * s, 254 * s], outline=255, width=4 * s)
+    word = ImageFont.truetype(FONT_BOLD, int(34 * s))
+    sd.text((266 * s, 227 * s), "CLOSED", font=word, fill=255, anchor="mm")
+    stamp = stamp.rotate(6, resample=Image.BICUBIC, center=(266 * s, 227 * s))
+    sm = np.asarray(stamp.resize((w, h), Image.LANCZOS), dtype=np.float32) / 255.0 * (0.55 + 0.45 * noise(w, h, 30, seed + 2))
+    img = img.resize((w, h), Image.LANCZOS)
+    rgb = np.asarray(img, dtype=np.float32) / 255.0
+    rgb = paint(rgb, sm, (0.60, 0.12, 0.10), None, 0.85)
+    # A thumb's grime along the opening edge, where it was handled.
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    grime = np.clip(1.0 - (w - xx) / 60.0, 0.0, 1.0) * noise(w, h, 40, seed + 5) * 0.5
+    rgb = paint(rgb, grime, (0.30, 0.22, 0.12), None, 0.5)
+    rgb = age_paper(rgb, seed + 3, foxing=0.5, damp=0.2, edge=1.0, dust=0.4)
+    return np.ascontiguousarray(np.asarray(rgb)[:, ::-1])
+
+
 def build_pictures():
     out = np.zeros((SIZE, SIZE, 3), dtype=np.float32) + 0.05
     height = np.zeros((SIZE, SIZE), dtype=np.float32)
@@ -493,6 +537,7 @@ def build_pictures():
     put("portrait", man_portrait() if os.path.exists(MAN_SOURCE) else make_portrait(901), noise(512, 640, 120, 902, octaves=2) * 0.5 - crackle(512, 640, 903, 70.0) * 0.4, 0.36)
     put("map", make_city_map(911), None, 0.8)
     put("folder", make_folder(921), None, 0.9)
+    put("case_file", make_case_cover(941), None, 0.9)
     put("photo_a", family_print(932) if os.path.exists(FAMILY_SOURCE) else print_border(scene("road", 180, 132, 931), 932), None, 0.5)
     put("photo_b", family_print(934, source=CAR_SOURCE, crop=CAR_CROP) if os.path.exists(CAR_SOURCE)
         else print_border(scene("figures", 180, 132, 933), 934), None, 0.5)

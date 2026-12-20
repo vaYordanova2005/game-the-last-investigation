@@ -72,6 +72,10 @@ SLOTS = {
     "Felt2": ((0.04, 0.035, 0.035, 1.0), FLAT),
     "Ribbon": ((0.25, 0.04, 0.05, 1.0), FLAT),
     "Pictures": ((0.60, 0.50, 0.40, 1.0), FLAT),
+    "Plate": ((0.05, 0.05, 0.05, 1.0), FLAT),
+    "Keys": ((0.09, 0.085, 0.08, 1.0), FLAT),
+    "Display": ((0.02, 0.04, 0.03, 1.0), FLAT),
+    "Led": ((0.3, 0.05, 0.03, 1.0), FLAT),
 }
 
 # Shared with make_study_art.py: PICTURES (the 2048 atlas).
@@ -81,6 +85,7 @@ PICTURES = {
     "portrait": (1280, 0, 512, 640),
     "map": (1280, 660, 768, 512),
     "folder": (0, 820, 384, 288),
+    "case_file": (0, 1120, 384, 288),
     "photo_a": (420, 820, 192, 144),
     "photo_b": (640, 820, 192, 144),
 }
@@ -222,6 +227,44 @@ def door():
         lathe(gilt, [(0.0, -7.0), (1.3, -7.0), (1.3, 7.0), (0.0, 7.0)], at(-T / 2 - 1.2, 0.0, hz), sides=12)
         ellipsoid(gilt, (-T / 2 - 1.2, 0.0, hz + 7.6), (1.3, 1.3, 0.9), rings=4, sides=10)
     return [lacquer, fields, gilt, shadow]
+
+
+# The keypad on the door's corridor face (12-20), over the lever; shared with StudyActor.h
+# (DoorKeypadY/Z): on the leaf at y = DOOR_LEAF_W - 9 (the lever's line), its middle at z = 140.
+KEYPAD_W = 9.2
+KEYPAD_H = 16.0
+KEYPAD_T = 1.4
+
+
+def keypad():
+    """An electronic keypad lock, a modern one gone dusty: a black brushed-steel plate with a thin
+    gilt line round it, a small display window over twelve keys (3 x 4), a status LED under them
+    and two gilt screws. In the lock's own frame, not a prop's: the back of the plate at the origin
+    on the door's face, +X out of it towards whoever stands at the door, +Z up."""
+    plate = Part("Plate", bevel=0.35, segments=2)
+    keys = Part("Keys", bevel=0.18, segments=2)
+    display = Part("Display")
+    shadow = Part("Shadow")
+    gilt = Part("Gilt")
+    led = Part("Led")
+    W, H, T = KEYPAD_W, KEYPAD_H, KEYPAD_T
+    box(plate, 0.0, T, -W / 2, W / 2, -H / 2, H / 2)
+    bead_rect(gilt, -W / 2 + 0.45, W / 2 - 0.45, -H / 2 + 0.45, H / 2 - 0.45, T + 0.02, radius=0.1, axis="x")
+    # The display: a dark window in a sunk bezel near the top.
+    box(shadow, T - 0.1, T + 0.04, -3.4, 3.4, 4.0, 6.7)
+    box(display, T + 0.04, T + 0.08, -3.1, 3.1, 4.25, 6.45)
+    # The keys, each on a dark well so it reads as a key and not a stud.
+    for row, kz in enumerate((2.3, 0.0, -2.3, -4.6)):
+        for col, ky in enumerate((-2.55, 0.0, 2.55)):
+            box(shadow, T - 0.05, T + 0.03, ky - 1.12, ky + 1.12, kz - 0.92, kz + 0.92)
+            box(keys, T, T + 0.42, ky - 0.98, ky + 0.98, kz - 0.78, kz + 0.78)
+    # The LED and the two screws.
+    ellipsoid(shadow, (T + 0.02, 3.0, -6.6), (0.08, 0.5, 0.5), rings=4, sides=10)
+    ellipsoid(led, (T + 0.08, 3.0, -6.6), (0.18, 0.3, 0.3), rings=4, sides=10)
+    for sz in (-6.8, 6.95):
+        sy = 0.0 if sz > 0 else -2.6
+        ellipsoid(gilt, (T + 0.05, sy, sz), (0.18, 0.42, 0.42), rings=4, sides=10)
+    return [plate, keys, display, shadow, gilt, led]
 
 
 def door_case():
@@ -478,6 +521,47 @@ def folders():
             uv_quad(pics, [tuple(c) for c in corners], "folder", thickness=-0.03)
         z += 2.0
     return [buff, paper, pics]
+
+
+def case_file():
+    """The case file in the safe (12-20): one buff folder, fat with papers, tied round both ways
+    with a faded red tape. Its own face in the atlas (case_file): the case number, which is the
+    television's code, and a CLOSED stamp, both clear of the tape. Origin on
+    the middle of its underside; its label reads for somebody at -Y, like the desk's."""
+    buff = Part("Buff", bevel=0.1)
+    paper = Part("Paper")
+    tape = Part("Ribbon")
+    pics = Part("Pictures")
+    pics.uv_fn = no_uvs
+    w, d, thick = 31.0, 23.5, 3.2
+    cbox(buff, 0.0, 0.0, 0.25, w, d, 0.5)
+    # The papers inside, not squared up: three bundles, each a little off the last.
+    rng = random.Random(1104)
+    z = 0.5
+    for k in range(3):
+        h = (thick - 1.0) / 3.0
+        cbox(paper, rng.uniform(-0.6, 0.6), rng.uniform(-0.5, 0.5), z + h / 2, w - 1.6, d - 1.3, h,
+             matrix=at(0.0, 0.0, 0.0, yaw=rng.uniform(-1.5, 1.5)), bm=paper.bm)
+        z += h
+    cbox(buff, 0.0, 0.0, thick - 0.25, w, d, 0.5)
+    # The spine along +X, where the board folds over the papers.
+    cbox(buff, w / 2 - 0.2, 0.0, thick / 2, 0.4, d, thick)
+    # The tape: once round the long way, once round the short way, a bow where they cross.
+    cbox(tape, 4.0, 0.0, thick + 0.05, 1.6, d + 0.2, 0.1)
+    cbox(tape, 4.0, 0.0, -0.05, 1.6, d + 0.2, 0.1)
+    for sy in (-1, 1):
+        cbox(tape, 4.0, sy * (d / 2 + 0.05), thick / 2, 1.6, 0.1, thick + 0.2)
+    cbox(tape, 0.0, -3.0, thick + 0.05, w + 0.2, 1.4, 0.1)
+    cbox(tape, 0.0, -3.0, -0.05, w + 0.2, 1.4, 0.1)
+    for sx in (-1, 1):
+        cbox(tape, sx * (w / 2 + 0.05), -3.0, thick / 2, 0.1, 1.4, thick + 0.2)
+    for sx in (-1, 1):
+        ellipsoid(tape, (4.0 + sx * 1.6, -3.0, thick + 0.35), (1.6, 0.9, 0.3), rings=5, sides=10)
+        tube(tape, [(4.0, -3.0, thick + 0.2), (4.0 + sx * 1.2, -7.5, thick + 0.12)], 0.35, sides=5)
+    # The face from the atlas, on the top board under the tape.
+    corners = ((-w / 2, -d / 2, thick + 0.02), (w / 2, -d / 2, thick + 0.02), (w / 2, d / 2, thick + 0.02), (-w / 2, d / 2, thick + 0.02))
+    uv_quad(pics, corners, "case_file", thickness=-0.03)
+    return [buff, paper, tape, pics]
 
 
 def photos():
@@ -1071,6 +1155,7 @@ def fedora():
 MODELS = [
     ("study_door", door),
     ("study_door_case", door_case),
+    ("study_keypad", keypad),
     ("study_desk", desk),
     ("study_desk_drawer", desk_drawer),
     ("study_tumbler", tumbler_model),
@@ -1080,6 +1165,7 @@ MODELS = [
     ("study_ashtray", ashtray),
     ("study_folders", folders),
     ("study_photos", photos),
+    ("study_case_file", case_file),
     ("study_club_chair", club_chair),
     ("study_sofa", sofa),
     ("study_coffee_table", coffee_table),

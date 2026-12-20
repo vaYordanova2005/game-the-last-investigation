@@ -19,7 +19,10 @@ public class TheLastInvestigation : ModuleRules
 			"RHI",
 			// The curtains are a generated surface, not an arrangement of boxes: a drape is a
 			// curved sheet with a torn outline, and neither of those is a thing a primitive has.
-			"ProceduralMeshComponent"
+			"ProceduralMeshComponent",
+			// The finale's television plays a recording off disk: Unreal's own media player (free).
+			"MediaAssets",
+			"AudioMixer"
 		});
 	}
 }

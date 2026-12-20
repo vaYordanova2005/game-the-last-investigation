@@ -10,6 +10,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UDustMotesComponent;
 class AStormWindowActor;
+class AFinaleTVActor;
 class AClueActor;
 
 /** Where the living room meets the stair hall, handed over by the hall that spawns it. */
@@ -160,6 +161,8 @@ private:
 	void BuildDamage(FRoomBuilder& Build);
 	void BuildDebris(FRoomBuilder& Build);
 	void BuildClues();
+	/** The remote on the coffee table, for the television that comes on at the finale (12-20). */
+	void BuildRemote();
 	void SpawnWindows();
 
 	/** A slab laid on a wall's room face, cut around every opening on that wall. */
@@ -204,6 +207,10 @@ private:
 	TArray<FOpening> Openings;
 	/** What stands on the floor, in plan, so the scattered debris keeps out of it (IsFloorSpotClear). */
 	TArray<FBox2D> Footprints;
+
+	/** What lights up in front of the television's glass at the finale (BuildTelevision). */
+	UPROPERTY(Transient)
+	TObjectPtr<AFinaleTVActor> FinaleTV;
 	FLivingRoomSetup Setup;
 	FRandomStream Random;
 	float ElapsedTime = 0.f;
