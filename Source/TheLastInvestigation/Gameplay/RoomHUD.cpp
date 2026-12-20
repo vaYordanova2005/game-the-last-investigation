@@ -2,6 +2,7 @@
 #include "../UI/SInteractionPrompt.h"
 #include "../UI/SNotebook.h"
 #include "../UI/SCodeEntry.h"
+#include "../UI/SCodeKeypad.h"
 #include "../UI/MenuStyle.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -65,6 +66,8 @@ void ARoomHUD::BeginPlay()
 	// Under the prompt in z, so the controls line stays readable over the dimmed room.
 	SAssignNew(CodeEntryWidget, SCodeEntry).Character(WeakCharacter);
 	GEngine->GameViewport->AddViewportWidgetContent(CodeEntryWidget.ToSharedRef(), -1);
+	SAssignNew(KeypadWidget, SCodeKeypad).Character(WeakCharacter);
+	GEngine->GameViewport->AddViewportWidgetContent(KeypadWidget.ToSharedRef(), -1);
 
 	// His thought, in the notebook's hand, a line over where the prompt sits, on a dark plate like
 	// the prompt's (12-19, the user: the bare line was lost against a lit wall). The plate fades with
@@ -124,7 +127,7 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		GEngine->GameViewport->RemoveViewportWidgetContent(NotebookWidget.ToSharedRef());
 	}
 	NotebookWidget.Reset();
-	for (TSharedPtr<SWidget> Widget : { StaticCastSharedPtr<SWidget>(CodeEntryWidget), ThoughtWidget })
+	for (TSharedPtr<SWidget> Widget : { StaticCastSharedPtr<SWidget>(CodeEntryWidget), StaticCastSharedPtr<SWidget>(KeypadWidget), ThoughtWidget })
 	{
 		if (Widget.IsValid() && GEngine && GEngine->GameViewport)
 		{
@@ -132,6 +135,7 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		}
 	}
 	CodeEntryWidget.Reset();
+	KeypadWidget.Reset();
 	ThoughtWidget.Reset();
 
 	Super::EndPlay(EndPlayReason);

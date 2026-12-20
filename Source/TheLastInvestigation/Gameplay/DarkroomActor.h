@@ -35,6 +35,7 @@ enum class EDarkroomStation : uint8
  */
 namespace DarkroomPrint
 {
+	/** Burned into the print's corner as "11 10"; it opens the study door's keypad (AStudyActor::SpawnDoorKeypad). */
 	inline constexpr int32 Code[4] = { 1, 1, 1, 0 };
 }
 

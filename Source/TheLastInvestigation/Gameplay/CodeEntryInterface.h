@@ -26,6 +26,12 @@ public:
 	/** How many digits: four for everything so far. */
 	virtual int32 GetCodeLength() const { return 4; }
 
+	/**
+	 * True for an electronic keypad (the study door, 12-20): the digits are typed one after another,
+	 * the field starts empty every time, and the screen is a keypad (SCodeKeypad) instead of wheels.
+	 */
+	virtual bool IsKeypad() const { return false; }
+
 	/** Where the dials stand now: what the last person left them at. */
 	virtual TArray<int32> GetCodeDigits() const = 0;
 

@@ -34,6 +34,7 @@
 #include "Components/AudioComponent.h"
 #include "Sound/SoundBase.h"
 #include "StoppedClockComponent.h"
+#include "KeypadTones.h"
 
 namespace
 {
@@ -272,6 +273,30 @@ void ADetectiveCharacter::BuildInputActions()
 	CancelAction = NewObject<UInputAction>(this, TEXT("IA_Cancel"));
 	CancelAction->ValueType = EInputActionValueType::Boolean;
 	MappingContext->MapKey(CancelAction, EKeys::Escape);
+
+	// The keypad (the study door): the number keys type, Backspace erases, Enter tries as E does,
+	// the left button presses the key picked on screen. None of them does anything elsewhere.
+	const FKey RowKeys[10] = { EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+	const FKey PadKeys[10] = { EKeys::NumPadZero, EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour,
+		EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine };
+	for (int32 Digit = 0; Digit < 10; ++Digit)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this, *FString::Printf(TEXT("IA_KeypadDigit%d"), Digit));
+		Action->ValueType = EInputActionValueType::Boolean;
+		MappingContext->MapKey(Action, RowKeys[Digit]);
+		MappingContext->MapKey(Action, PadKeys[Digit]);
+		KeypadDigitActions.Add(Action);
+	}
+	KeypadEraseAction = NewObject<UInputAction>(this, TEXT("IA_KeypadErase"));
+	KeypadEraseAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(KeypadEraseAction, EKeys::BackSpace);
+	MappingContext->MapKey(KeypadEraseAction, EKeys::Delete);
+	KeypadPressAction = NewObject<UInputAction>(this, TEXT("IA_KeypadPress"));
+	KeypadPressAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(KeypadPressAction, EKeys::LeftMouseButton);
+	KeypadEnterAction = NewObject<UInputAction>(this, TEXT("IA_KeypadEnter"));
+	KeypadEnterAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(KeypadEnterAction, EKeys::Enter);
 }
 
 void ADetectiveCharacter::BeginPlay()
@@ -390,6 +415,16 @@ void ADetectiveCharacter::Tick(float DeltaTime)
 	UpdateWakeUp(DeltaTime);
 	NotebookToastTime = FMath::Max(NotebookToastTime - DeltaTime, 0.f);
 	CodeShake = FMath::Max(CodeShake - DeltaTime * 2.5f, 0.f);
+	KeypadPressGlow = FMath::Max(KeypadPressGlow - DeltaTime * 6.f, 0.f);
+	if (CodeAccept > 0.f)
+	{
+		// The right code on the keypad: the display stays green a moment, then the screen goes.
+		CodeAccept = FMath::Max(CodeAccept - DeltaTime * 1.4f, 0.f);
+		if (CodeAccept <= 0.f)
+		{
+			CodeTarget.Reset();
+		}
+	}
 	ThoughtTime += DeltaTime;
 	if (IsCodeEntryOpen() && !CodeTarget->Implements<UCodeEntryInterface>())
 	{
@@ -551,6 +586,22 @@ void ADetectiveCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		EIC->BindAction(CodeUpAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCodeUp);
 		EIC->BindAction(CodeDownAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCodeDown);
 		EIC->BindAction(CancelAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCancel);
+		for (int32 Digit = 0; Digit < KeypadDigitActions.Num(); ++Digit)
+		{
+			// Digit 0 is the key under 8 (10), 1-9 are 0-8.
+			const int32 Key = Digit == 0 ? 10 : Digit - 1;
+			EIC->BindActionValueLambda(KeypadDigitActions[Digit], ETriggerEvent::Started, [this, Key](const FInputActionValue&)
+			{
+				if (IsKeypadOpen())
+				{
+					KeypadPick = Key;
+					PressKeypadKey(Key);
+				}
+			});
+		}
+		EIC->BindAction(KeypadEraseAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleKeypadErase);
+		EIC->BindAction(KeypadPressAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleKeypadPress);
+		EIC->BindAction(KeypadEnterAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleKeypadEnter);
 	}
 }
 
@@ -758,6 +809,60 @@ void ADetectiveCharacter::HandleCancel(const FInputActionValue& Value)
 	}
 }
 
+void ADetectiveCharacter::HandleKeypadErase(const FInputActionValue& Value)
+{
+	if (IsKeypadOpen())
+	{
+		KeypadPick = KeypadEraseKey;
+		PressKeypadKey(KeypadEraseKey);
+	}
+}
+
+void ADetectiveCharacter::HandleKeypadPress(const FInputActionValue& Value)
+{
+	if (IsKeypadOpen())
+	{
+		PressKeypadKey(KeypadPick);
+	}
+}
+
+void ADetectiveCharacter::HandleKeypadEnter(const FInputActionValue& Value)
+{
+	if (IsCodeEntryOpen())
+	{
+		TryCode();
+	}
+}
+
+void ADetectiveCharacter::PressKeypadKey(int32 Key)
+{
+	if (!IsKeypadOpen() || CodeAccept > 0.f || Key < 0 || Key >= KeypadKeys)
+	{
+		return;
+	}
+	KeypadLastKey = Key;
+	KeypadPressGlow = 1.f;
+	if (Key == KeypadEnterKey)
+	{
+		TryCode();
+		return;
+	}
+	KeypadTones::Play(this, KeypadTones::ETone::Press);
+	if (Key == KeypadEraseKey)
+	{
+		if (CodeDigits.Num() > 0)
+		{
+			CodeDigits.Pop();
+		}
+		return;
+	}
+	const ICodeEntryInterface* Entry = Cast<ICodeEntryInterface>(CodeTarget.Get());
+	if (Entry && CodeDigits.Num() < Entry->GetCodeLength())
+	{
+		CodeDigits.Add(Key == 10 ? 0 : Key + 1);
+	}
+}
+
 void ADetectiveCharacter::BeginCodeEntry(AActor* Target)
 {
 	ICodeEntryInterface* Entry = Cast<ICodeEntryInterface>(Target);
@@ -766,8 +871,21 @@ void ADetectiveCharacter::BeginCodeEntry(AActor* Target)
 		return;
 	}
 	CodeTarget = Target;
+	bCodeKeypad = Entry->IsKeypad();
 	CodeDigits = Entry->GetCodeDigits();
-	CodeDigits.SetNumZeroed(FMath::Max(Entry->GetCodeLength(), 1));
+	if (bCodeKeypad)
+	{
+		// A keypad's field is empty every time it is woken.
+		CodeDigits.Reset();
+		KeypadPick = 4;
+		KeypadLastKey = -1;
+		KeypadPressGlow = 0.f;
+	}
+	else
+	{
+		CodeDigits.SetNumZeroed(FMath::Max(Entry->GetCodeLength(), 1));
+	}
+	CodeAccept = 0.f;
 	CodeSlot = 0;
 	CodeShake = 0.f;
 	CodeMouse = FVector2D::ZeroVector;
@@ -777,6 +895,10 @@ void ADetectiveCharacter::BeginCodeEntry(AActor* Target)
 
 void ADetectiveCharacter::EndCodeEntry()
 {
+	if (CodeAccept > 0.f)
+	{
+		return;
+	}
 	if (ICodeEntryInterface* Entry = Cast<ICodeEntryInterface>(CodeTarget.Get()))
 	{
 		Entry->SetCodeDigits(CodeDigits);
@@ -786,6 +908,13 @@ void ADetectiveCharacter::EndCodeEntry()
 
 void ADetectiveCharacter::TurnCodeDial(int32 Steps)
 {
+	if (bCodeKeypad)
+	{
+		// On the keypad, "turn" moves the pick up and down the grid (a positive step is up).
+		const int32 Row = FMath::Clamp(KeypadPick / 3 - Steps, 0, KeypadKeys / 3 - 1);
+		KeypadPick = Row * 3 + KeypadPick % 3;
+		return;
+	}
 	if (CodeDigits.IsValidIndex(CodeSlot))
 	{
 		CodeDigits[CodeSlot] = ((CodeDigits[CodeSlot] + Steps) % 10 + 10) % 10;
@@ -794,6 +923,12 @@ void ADetectiveCharacter::TurnCodeDial(int32 Steps)
 
 void ADetectiveCharacter::PickCodeDial(int32 Slots)
 {
+	if (bCodeKeypad)
+	{
+		const int32 Column = FMath::Clamp(KeypadPick % 3 + Slots, 0, 2);
+		KeypadPick = (KeypadPick / 3) * 3 + Column;
+		return;
+	}
 	CodeSlot = FMath::Clamp(CodeSlot + Slots, 0, FMath::Max(CodeDigits.Num() - 1, 0));
 }
 
@@ -803,6 +938,27 @@ void ADetectiveCharacter::TryCode()
 	if (!Entry)
 	{
 		CodeTarget.Reset();
+		return;
+	}
+	if (bCodeKeypad)
+	{
+		if (CodeAccept > 0.f)
+		{
+			return;
+		}
+		KeypadLastKey = KeypadEnterKey;
+		KeypadPressGlow = 1.f;
+		if (Entry->SubmitCode(CodeDigits, this))
+		{
+			KeypadTones::Play(this, KeypadTones::ETone::Right);
+			CodeAccept = 1.f;
+		}
+		else
+		{
+			KeypadTones::Play(this, KeypadTones::ETone::Wrong);
+			CodeShake = 1.f;
+			CodeDigits.Reset();
+		}
 		return;
 	}
 	if (Entry->SubmitCode(CodeDigits, this))
@@ -817,6 +973,10 @@ void ADetectiveCharacter::TryCode()
 
 FText ADetectiveCharacter::GetCodeEntryPrompt() const
 {
+	if (bCodeKeypad)
+	{
+		return NSLOCTEXT("Detective", "KeypadControls", "[0-9] Type   [Backspace] Erase   [E] Enter   [Tab] Back");
+	}
 	return NSLOCTEXT("Detective", "CodeEntryControls", "[W/S] Turn   [A/D] Next   [E] Try   [Tab] Back");
 }
 

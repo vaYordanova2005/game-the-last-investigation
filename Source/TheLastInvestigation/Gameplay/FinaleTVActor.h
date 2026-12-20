@@ -42,6 +42,13 @@ namespace FinaleTV
 	 * directories (CLAUDE.md, 12-20).
 	 */
 	inline const TCHAR* MoviePath = TEXT("Movies/news.mp4");
+
+	/**
+	 * The television's code (12-20, the user's number): the case number on the cover of the case
+	 * file in the study safe, "CASE No. 3799". Tools/make_study_art.py bakes the cover from the same
+	 * figures (CASE_NUMBER); keep the two in step.
+	 */
+	inline constexpr int32 CaseNumber[4] = { 3, 7, 9, 9 };
 }
 
 /**
@@ -50,8 +57,8 @@ namespace FinaleTV
  * actor is what lights up in front of the glass. Off until the detective takes the case file out of
  * the study safe (HouseKeys::CaseFile), wherever he is then; it then comes on by itself to snow, and
  * after a few seconds asks for a code over the snow. The remote on the coffee table (ATVRemoteActor)
- * opens the shared code screen; the right code is the one burned into the darkroom print
- * (DarkroomPrint::Code), and it plays FinaleTV::MoviePath with Unreal's media player, sound and
+ * opens the shared code screen; the right code is the case number on the file's cover
+ * (FinaleTV::CaseNumber), and it plays FinaleTV::MoviePath with Unreal's media player, sound and
  * all. When the recording ends it goes back to snow and nothing else happens: what follows the video
  * is a later step.
  *

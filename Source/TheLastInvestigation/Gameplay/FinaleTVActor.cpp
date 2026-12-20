@@ -1,6 +1,5 @@
 #include "FinaleTVActor.h"
 #include "DetectiveCharacter.h"
-#include "DarkroomActor.h"
 #include "KeyPickupActor.h"
 #include "Components/BoxComponent.h"
 #include "Components/RectLightComponent.h"
@@ -298,10 +297,10 @@ bool AFinaleTVActor::SubmitCode(const TArray<int32>& Digits)
 	{
 		return false;
 	}
-	bool bRight = Digits.Num() == UE_ARRAY_COUNT(DarkroomPrint::Code);
+	bool bRight = Digits.Num() == UE_ARRAY_COUNT(FinaleTV::CaseNumber);
 	for (int32 i = 0; bRight && i < Digits.Num(); ++i)
 	{
-		bRight = Digits[i] == DarkroomPrint::Code[i];
+		bRight = Digits[i] == FinaleTV::CaseNumber[i];
 	}
 	if (!bRight)
 	{

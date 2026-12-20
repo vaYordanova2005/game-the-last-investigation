@@ -52,6 +52,8 @@ public:
 		bool bBodyDrops = false;
 		/** Opened, the hasp folds back about its own origin by this much yaw (after the body has dropped). */
 		float HaspFoldYaw = 0.f;
+		/** An electronic keypad (the study door): typed, not turned; nothing kept between tries. */
+		bool bKeypad = false;
 	};
 
 	void Configure(const FSetup& InSetup);
@@ -75,6 +77,7 @@ public:
 
 	// ICodeEntryInterface
 	virtual int32 GetCodeLength() const override { return Setup.Code.Num(); }
+	virtual bool IsKeypad() const override { return Setup.bKeypad; }
 	virtual TArray<int32> GetCodeDigits() const override { return Digits; }
 	virtual void SetCodeDigits(const TArray<int32>& InDigits) override;
 	virtual bool SubmitCode(const TArray<int32>& InDigits, ADetectiveCharacter* By) override;

@@ -1034,8 +1034,8 @@ void ALivingRoomActor::BuildPiano(FRoomBuilder& Build)
 			FRoomBuilder L(Openable, Openable->GetLeaf());
 			Dress(L.Prop(RoomProps::PianoBenchLid, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false));
 
-			// What is kept in it: music, three loose pieces in a pile on the felt (its top at 31.5),
-			// and on them the study key.
+			// What is kept in it: music, three loose pieces in a pile on the felt (its top at 31.5).
+			// (The study key that lay on them is gone: the study door has a keypad now, 12-20.)
 			const FVector Sheets[] = { FVector(-6.f, -16.f, 31.6f), FVector(5.f, 4.f, 32.5f), FVector(-2.f, 14.f, 33.4f) };
 			const float Turns[] = { 84.f, 97.f, 90.f };
 			for (int32 i = 0; i < 3; ++i)
@@ -1043,9 +1043,6 @@ void ALivingRoomActor::BuildPiano(FRoomBuilder& Build)
 				P.Mark(BenchFrame.TransformPosition(Sheets[i]), BenchTurn + FRotator(0.f, Turns[i], 0.f), FVector2D(22.f, 30.f),
 					i == 1 ? MatPaperDamp.Get() : MatPaper.Get());
 			}
-			const FTransform KeyAt = FTransform(FRotator(0.f, 62.f, 0.f), FVector(-3.f, 10.f, 34.25f)) * BenchFrame * Root->GetComponentTransform();
-			Openable->AddContents(AKeyPickupActor::SpawnKey(this, HouseKeys::Study, KeyAt, nullptr, 1.15f,
-				FLinearColor(0.27f, 0.19f, 0.075f), 0.4f));
 		}
 	}
 

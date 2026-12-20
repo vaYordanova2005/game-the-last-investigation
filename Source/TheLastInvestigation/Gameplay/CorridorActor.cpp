@@ -2,7 +2,6 @@
 #include "StoppedClockComponent.h"
 #include "RoomBuildLibrary.h"
 #include "HallDoorActor.h"
-#include "KeyPickupActor.h"
 #include "ClueActor.h"
 #include "StormWindowActor.h"
 #include "DustMotesComponent.h"
@@ -1302,14 +1301,15 @@ void ACorridorActor::SpawnDoors()
 	}
 
 	// The study's: a tall black door with gilt beading, generated (AStudyActor::DoorLeafModel), shut
-	// and locked (12-11): its key is in the living room's piano bench. Hinged on the east jamb like
-	// every north door, 2 inside the opening.
+	// and locked behind an electronic keypad on its corridor face (12-20, AStudyActor::SpawnDoorKeypad):
+	// the code is the darkroom print's. Hinged on the east jamb like every north door, 2 inside the
+	// opening.
 	{
 		FHallDoorSetup DoorSetup;
 		DoorSetup.Width = AStudyActor::DoorLeafWidth;
 		DoorSetup.Height = AStudyActor::DoorLeafHeight;
 		DoorSetup.AjarYaw = 0.f;
-		DoorSetup.RequiredKey = HouseKeys::Study;
+		DoorSetup.bLocked = true;
 		DoorSetup.OpenYaw = StudyDoorOpenYaw;
 		DoorSetup.Seed = Seed++;
 		DoorSetup.LeafModel = AStudyActor::DoorLeafModel();
@@ -1321,6 +1321,7 @@ void ACorridorActor::SpawnDoors()
 			Door->Configure(DoorSetup);
 			Door->FinishSpawning(Transform);
 			Doors.Add(Door);
+			AStudyActor::SpawnDoorKeypad(Door, this);
 		}
 	}
 }
