@@ -1428,6 +1428,10 @@ void ADetectiveCharacter::EndExamine(bool bTake)
 	if (const IExaminableInterface* Examinable = Cast<IExaminableInterface>(ExamineItem.Get()))
 	{
 		AddNotebookEntry(Examinable->GetNotebookEntry());
+		if (Examinable->GetKeyOnExamine() != NAME_None)
+		{
+			AddKey(Examinable->GetKeyOnExamine());
+		}
 	}
 	bExamineReturning = true;
 	bExamineTaking = bTake;

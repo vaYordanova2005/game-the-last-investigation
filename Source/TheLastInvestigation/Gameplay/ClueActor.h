@@ -31,7 +31,8 @@ public:
 
 	/**
 	 * Call once the body is built: fits an invisible hit volume round it (Visibility only) so the
-	 * interaction trace finds it. bTakeable: E keeps it. KeyId: taking it gives the detective that key.
+	 * interaction trace finds it. bTakeable: E keeps it. KeyId: taking it gives the detective that key;
+	 * on one that is not takeable, looking at it and putting it back does (the case file, 12-20).
 	 */
 	void MakeExaminable(bool bInTakeable, FName InKeyId = NAME_None);
 
@@ -55,6 +56,7 @@ public:
 	virtual bool IsTakeable() const override { return bTakeable; }
 	virtual void OnTaken(ADetectiveCharacter* Detective) override;
 	virtual FName GetNotebookEntry() const override { return NotebookEntry; }
+	virtual FName GetKeyOnExamine() const override { return bTakeable ? NAME_None : KeyId; }
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Clue")

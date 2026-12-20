@@ -1285,7 +1285,9 @@ void AStudyActor::BuildEastWall(FRoomBuilder& Build)
 				// (the darkroom print's lesson, 12-19).
 				Mesh->SetTextureForceResidentFlag(true);
 			}
-			CaseFile->MakeExaminable(/*bTakeable*/ true, HouseKeys::CaseFile);
+			// Not taken: looked at and put back on the shelf like everything else (the user, 12-20);
+			// having looked at it is what gives HouseKeys::CaseFile.
+			CaseFile->MakeExaminable(/*bTakeable*/ false, HouseKeys::CaseFile);
 			SafeDoor->AddContents(CaseFile);
 		}
 	}

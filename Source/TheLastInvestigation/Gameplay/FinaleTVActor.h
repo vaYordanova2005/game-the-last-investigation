@@ -54,7 +54,7 @@ namespace FinaleTV
 /**
  * The living room's television over the fireplace, as the finale's start (12-20). The set itself
  * (bezel, black glass, its cable) is the room's primitives (ALivingRoomActor::BuildTelevision); this
- * actor is what lights up in front of the glass. Off until the detective takes the case file out of
+ * actor is what lights up in front of the glass. Off until the detective has looked at the case file in
  * the study safe (HouseKeys::CaseFile), wherever he is then; it then comes on by itself to snow, and
  * after a few seconds asks for a code over the snow. The remote on the coffee table (ATVRemoteActor)
  * opens the shared code screen; the right code is the case number on the file's cover

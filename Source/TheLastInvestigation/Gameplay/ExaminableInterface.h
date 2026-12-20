@@ -30,4 +30,7 @@ public:
 
 	/** The notebook page its words open once it has been looked at (NotebookEntries), or none. */
 	virtual FName GetNotebookEntry() const { return NAME_None; }
+
+	/** A key (HouseKeys) the detective gets for having looked at it and put it back (the case file, 12-20), or none. */
+	virtual FName GetKeyOnExamine() const { return NAME_None; }
 };
