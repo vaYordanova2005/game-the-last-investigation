@@ -4,6 +4,7 @@
 #include "DetectiveThoughts.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
+#include "KeyPickupActor.h"
 #include "StormWindowActor.h"
 #include "DustMotesComponent.h"
 #include "ProceduralMeshComponent.h"
@@ -28,6 +29,7 @@ namespace
 		const TCHAR* Humidor = TEXT("study_humidor");
 		const TCHAR* Ashtray = TEXT("study_ashtray");
 		const TCHAR* Folders = TEXT("study_folders");
+		const TCHAR* CaseFile = TEXT("study_case_file");
 		const TCHAR* Photos = TEXT("study_photos");
 		const TCHAR* ClubChair = TEXT("study_club_chair");
 		const TCHAR* Sofa = TEXT("study_sofa");
@@ -1181,6 +1183,21 @@ void AStudyActor::BuildEastWall(FRoomBuilder& Build)
 			TWeakObjectPtr<AOpenableActor> WeakDoor = SafeDoor;
 			Lock->OnOpened.AddLambda([WeakDoor]() { if (WeakDoor.IsValid()) { WeakDoor->Unlock(true); } });
 			Lock->OnWrongCode.AddLambda([WeakDoor]() { if (WeakDoor.IsValid()) { WeakDoor->RattleAgainstLock(); } });
+		}
+
+		// What the safe was kept for: the case file, alone on the shelf, tied up (12-20). Taking it
+		// is what turns the living room's television on (AFinaleTVActor). No page, no words: the
+		// notebook is written last. Out of reach until the door is open (AddContents).
+		const FVector OnShelf = Safe + SafeTurn.RotateVector(FVector(0.f, 2.f, SafeShelfTop + 0.05f));
+		if (AClueActor* CaseFile = SpawnClue(OnShelf, FRotator(0.f, SafeTurn.Yaw + 186.f, 0.f)))
+		{
+			FRoomBuilder B(CaseFile, CaseFile->GetRootScene());
+			if (UStaticMeshComponent* Mesh = PlaceStudy(B, StudyProps::CaseFile, FVector::ZeroVector, FRotator::ZeroRotator))
+			{
+				Mesh->SetReceivesDecals(false);
+			}
+			CaseFile->MakeExaminable(/*bTakeable*/ true, HouseKeys::CaseFile);
+			SafeDoor->AddContents(CaseFile);
 		}
 	}
 }

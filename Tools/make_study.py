@@ -480,6 +480,46 @@ def folders():
     return [buff, paper, pics]
 
 
+def case_file():
+    """The case file in the safe (12-20): one buff folder, fat with papers, tied round both ways
+    with a faded red tape. The same face from the atlas as the top folder on the desk. Origin on
+    the middle of its underside; its label reads for somebody at -Y, like the desk's."""
+    buff = Part("Buff", bevel=0.1)
+    paper = Part("Paper")
+    tape = Part("Ribbon")
+    pics = Part("Pictures")
+    pics.uv_fn = no_uvs
+    w, d, thick = 31.0, 23.5, 3.2
+    cbox(buff, 0.0, 0.0, 0.25, w, d, 0.5)
+    # The papers inside, not squared up: three bundles, each a little off the last.
+    rng = random.Random(1104)
+    z = 0.5
+    for k in range(3):
+        h = (thick - 1.0) / 3.0
+        cbox(paper, rng.uniform(-0.6, 0.6), rng.uniform(-0.5, 0.5), z + h / 2, w - 1.6, d - 1.3, h,
+             matrix=at(0.0, 0.0, 0.0, yaw=rng.uniform(-1.5, 1.5)), bm=paper.bm)
+        z += h
+    cbox(buff, 0.0, 0.0, thick - 0.25, w, d, 0.5)
+    # The spine along +X, where the board folds over the papers.
+    cbox(buff, w / 2 - 0.2, 0.0, thick / 2, 0.4, d, thick)
+    # The tape: once round the long way, once round the short way, a bow where they cross.
+    cbox(tape, 4.0, 0.0, thick + 0.05, 1.6, d + 0.2, 0.1)
+    cbox(tape, 4.0, 0.0, -0.05, 1.6, d + 0.2, 0.1)
+    for sy in (-1, 1):
+        cbox(tape, 4.0, sy * (d / 2 + 0.05), thick / 2, 1.6, 0.1, thick + 0.2)
+    cbox(tape, 0.0, -3.0, thick + 0.05, w + 0.2, 1.4, 0.1)
+    cbox(tape, 0.0, -3.0, -0.05, w + 0.2, 1.4, 0.1)
+    for sx in (-1, 1):
+        cbox(tape, sx * (w / 2 + 0.05), -3.0, thick / 2, 0.1, 1.4, thick + 0.2)
+    for sx in (-1, 1):
+        ellipsoid(tape, (4.0 + sx * 1.6, -3.0, thick + 0.35), (1.6, 0.9, 0.3), rings=5, sides=10)
+        tube(tape, [(4.0, -3.0, thick + 0.2), (4.0 + sx * 1.2, -7.5, thick + 0.12)], 0.35, sides=5)
+    # The face from the atlas, on the top board under the tape.
+    corners = ((-w / 2, -d / 2, thick + 0.02), (w / 2, -d / 2, thick + 0.02), (w / 2, d / 2, thick + 0.02), (-w / 2, d / 2, thick + 0.02))
+    uv_quad(pics, corners, "folder", thickness=-0.03)
+    return [buff, paper, tape, pics]
+
+
 def photos():
     """Two prints from the board's set, lying loose on the leather: the road and the two figures.
     Seen by somebody at -Y looking +Y."""
@@ -1080,6 +1120,7 @@ MODELS = [
     ("study_ashtray", ashtray),
     ("study_folders", folders),
     ("study_photos", photos),
+    ("study_case_file", case_file),
     ("study_club_chair", club_chair),
     ("study_sofa", sofa),
     ("study_coffee_table", coffee_table),

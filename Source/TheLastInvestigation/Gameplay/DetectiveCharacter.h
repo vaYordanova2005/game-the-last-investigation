@@ -91,13 +91,15 @@ public:
 	 */
 	void BeginCodeEntry(AActor* Target);
 	bool IsCodeEntryOpen() const { return CodeTarget.IsValid(); }
+	/** What the code screen is open on (a code lock, the television's remote), or null. */
+	AActor* GetCodeEntryTarget() const { return CodeTarget.Get(); }
 	const TArray<int32>& GetCodeEntryDigits() const { return CodeDigits; }
 	int32 GetCodeEntrySlot() const { return CodeSlot; }
 	/** 1 the moment a wrong code is tried, falling to 0: the dials shake with it. */
 	float GetCodeEntryShake() const { return CodeShake; }
 	/** The control line while the code screen is open. */
 	FText GetCodeEntryPrompt() const;
-	/** Opens the code screen on the code lock nearest the eye: for stills of it (-RoomShotCode). */
+	/** Opens the code screen on the code lock (or remote) nearest the eye: for stills of it (-RoomShotCode). */
 	void OpenNearestCodeEntry();
 
 	/**

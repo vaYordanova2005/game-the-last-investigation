@@ -27,6 +27,7 @@
 #include "MasterBedroomActor.h"
 #include "NotebookEntries.h"
 #include "CodeEntryInterface.h"
+#include "InteractableInterface.h"
 #include "CodeLockActor.h"
 #include "DetectiveThoughts.h"
 #include "Kismet/GameplayStatics.h"
@@ -821,20 +822,27 @@ FText ADetectiveCharacter::GetCodeEntryPrompt() const
 
 void ADetectiveCharacter::OpenNearestCodeEntry()
 {
-	ACodeLockActor* Nearest = nullptr;
+	// Anything a code goes into that would take E now: an unopened code lock, the television's
+	// remote while the set asks for its code.
+	AActor* Nearest = nullptr;
 	float Best = 400.f;
-	for (TActorIterator<ACodeLockActor> It(GetWorld()); It; ++It)
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
+		IInteractableInterface* Usable = Cast<IInteractableInterface>(*It);
+		if (!Usable || !It->Implements<UCodeEntryInterface>() || Usable->GetInteractPrompt(this).IsEmpty())
+		{
+			continue;
+		}
 		const float Away = FVector::Dist(It->GetActorLocation(), GetPawnViewLocation());
-		if (!It->IsOpened() && Away < Best)
+		if (Away < Best)
 		{
 			Best = Away;
 			Nearest = *It;
 		}
 	}
-	if (Nearest)
+	if (IInteractableInterface* Usable = Cast<IInteractableInterface>(Nearest))
 	{
-		Nearest->Interact(this);
+		Usable->Interact(this);
 	}
 }
 

@@ -3,6 +3,8 @@
 #include "ClueActor.h"
 #include "OpenableActor.h"
 #include "KeyPickupActor.h"
+#include "FinaleTVActor.h"
+#include "CollisionQueryParams.h"
 #include "StormWindowActor.h"
 #include "DustMotesComponent.h"
 #include "Components/SceneComponent.h"
@@ -169,6 +171,7 @@ void ALivingRoomActor::BeginPlay()
 
 	SpawnWindows();
 	BuildClues();
+	BuildRemote();
 }
 
 void ALivingRoomActor::CacheMaterials(FRoomBuilder& Build)
@@ -842,6 +845,11 @@ void ALivingRoomActor::BuildTelevision(FRoomBuilder& Build)
 	Build.Box(FVector(Face + 3.f, H, CentreZ), FRotator::ZeroRotator, FVector(6.f, 64.f, 40.f), MatPlastic, false);
 	Build.Box(FVector(Face + 7.2f, H, CentreZ), FRotator::ZeroRotator, FVector(2.4f, Width, Height), MatPlastic, false);
 	Build.Box(FVector(Face + 8.6f, H, CentreZ + 1.4f), FRotator::ZeroRotator, FVector(0.4f, Width - 2.4f, Height - 5.2f), MatScreen, false);
+
+	// What comes on in front of that glass at the finale: snow, a screen asking for a code, the
+	// news (AFinaleTVActor). Its origin is the middle of the glass's face, +X into the room.
+	const FTransform Glass = FTransform(FRotator::ZeroRotator, FVector(Face + 8.8f, H, CentreZ + 1.4f)) * RoomRoot->GetComponentTransform();
+	FinaleTV = AFinaleTVActor::SpawnAt(this, Glass, FVector2D(Width - 2.4f, Height - 5.2f));
 
 	// Its cable, which nobody hid: down onto the mantel shelf, along it past the end, over the edge,
 	// down the stone to the floor, round the corner of the breast and into a socket on the wall.
@@ -1676,4 +1684,48 @@ void ALivingRoomActor::BuildClues()
 		// The hole in the front page shows the page under it, darker.
 		B.Mark(FVector(7.f, -6.f, Top - 0.55f), FRotator::ZeroRotator, FVector2D(6.f, 14.f), MatPaperDamp);
 	}
+}
+
+void ALivingRoomActor::BuildRemote()
+{
+	// The set's remote, in plain sight on the coffee table, a hand from the edge nearest the big
+	// sofa and pointing roughly at the set (its top end, local +Y, turned towards -X). Rested on
+	// whatever the table's top really is under it (the maid's-corner trace), not on a number.
+	const FVector Local(LoungeX() + 16.f, HearthY() - 14.f, FloorZ() + 46.f);
+	FVector World = RoomRoot->GetComponentTransform().TransformPosition(Local);
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(LivingRemoteRest), false, this);
+	if (FinaleTV)
+	{
+		Params.AddIgnoredActor(FinaleTV);
+	}
+	if (GetWorld()->LineTraceSingleByChannel(Hit, World + FVector(0.f, 0.f, 25.f), World - FVector(0.f, 0.f, 25.f), ECC_Visibility, Params))
+	{
+		World.Z = Hit.ImpactPoint.Z;
+	}
+	const FRotator Turn(0.f, GetActorRotation().Yaw + 90.f + 17.f, 0.f);
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ATVRemoteActor* Remote = GetWorld()->SpawnActor<ATVRemoteActor>(ATVRemoteActor::StaticClass(), World, Turn, SpawnParams);
+	if (!Remote)
+	{
+		return;
+	}
+	FRoomBuilder R(Remote, Remote->GetBody());
+	if (UStaticMeshComponent* Mesh = R.Prop(TEXT("living_tv_remote"), FVector::ZeroVector, FRotator::ZeroRotator, 0.f, /*bBlockingCollision*/ false))
+	{
+		Mesh->SetReceivesDecals(false);
+		// Black plastic gone grey with dust, grey rubber keys, a red power key.
+		Mesh->SetMaterialByName(TEXT("Plastic"), R.Flat(FLinearColor(0.018f, 0.018f, 0.019f), 0.55f));
+		Mesh->SetMaterialByName(TEXT("Rubber"), R.Flat(FLinearColor(0.05f, 0.05f, 0.052f), 0.8f));
+		Mesh->SetMaterialByName(TEXT("Power"), R.Flat(FLinearColor(0.16f, 0.012f, 0.01f), 0.6f));
+		Mesh->SetMaterialByName(TEXT("Window"), R.Flat(FLinearColor(0.008f, 0.f, 0.f), 0.15f));
+	}
+	Remote->SetTelevision(FinaleTV);
+	if (FinaleTV)
+	{
+		FinaleTV->SetRemote(Remote);
+	}
+	UE_LOG(LogTemp, Log, TEXT("Living room: the TV remote at %s"), *World.ToString());
 }

@@ -23,6 +23,8 @@ namespace HouseKeys
 	inline const FName Study(TEXT("StudyKey"));
 	/** Not a key: the print he developed in the darkroom (DarkroomPrint::Code in its corner), once it is done. */
 	inline const FName DevelopedPrint(TEXT("DevelopedPrint"));
+	/** Not a key: the case file from the study safe. Taking it turns the living room's television on (AFinaleTVActor). */
+	inline const FName CaseFile(TEXT("CaseFile"));
 }
 
 /**
