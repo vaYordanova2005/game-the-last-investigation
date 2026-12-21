@@ -1510,7 +1510,7 @@ void AGrandStaircaseActor::BuildChandelier(FRoomBuilder& Build)
 				Part->SetCastShadow(false);
 			}
 		}
-		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 135.f), 1300.f, 2200.f);
+		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 135.f), 900.f, 1800.f);
 		return;
 	}
 

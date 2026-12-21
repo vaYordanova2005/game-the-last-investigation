@@ -1,4 +1,4 @@
-#include "CorridorActor.h"
+﻿#include "CorridorActor.h"
 #include "StoppedClockComponent.h"
 #include "RoomBuildLibrary.h"
 #include "HallDoorActor.h"
@@ -893,19 +893,19 @@ void ACorridorActor::BuildCeiling(FRoomBuilder& Build)
 	if (RoomRestore::IsActive())
 	{
 		// The finale's house: the landing light is on.
-		RoomRestore::Lamp(this, CorridorRoot, Rose - FVector(0.f, 0.f, 84.f), 500.f, 1400.f);
+		RoomRestore::Lamp(this, CorridorRoot, Rose - FVector(0.f, 0.f, 84.f), 250.f, 1000.f);
 		// And a second light at the east end, by the bedroom door, where the landing starts: a
 		// flush fitting like the bedroom's, its light unshadowed so the whole run is lit.
 		const FVector EastLight(Setup.StartDoorCenterX, CenterY(), H);
 		Build.Cyl(EastLight - FVector(0.f, 0.f, 3.f), FRotator::ZeroRotator, FVector(34.f, 34.f, 6.f), RoomRestore::Glow(this, 4.f), false)->SetCastShadow(false);
-		RoomRestore::Lamp(this, CorridorRoot, EastLight - FVector(0.f, 0.f, 20.f), 450.f, 900.f, /*bShadows*/ false);
+		RoomRestore::Lamp(this, CorridorRoot, EastLight - FVector(0.f, 0.f, 20.f), 320.f, 800.f, /*bShadows*/ false);
 		// And one at the west end, by the archway onto the gallery, where the corridor starts.
 		const FVector WestLight(-1000.f, CenterY(), H);
 		Build.Cyl(WestLight - FVector(0.f, 0.f, 3.f), FRotator::ZeroRotator, FVector(34.f, 34.f, 6.f), RoomRestore::Glow(this, 4.f), false)->SetCastShadow(false);
-		RoomRestore::Lamp(this, CorridorRoot, WestLight - FVector(0.f, 0.f, 20.f), 450.f, 900.f, /*bShadows*/ false);
+		RoomRestore::Lamp(this, CorridorRoot, WestLight - FVector(0.f, 0.f, 20.f), 320.f, 800.f, /*bShadows*/ false);
 		const FVector MidLight(-580.f, CenterY(), H);
 		Build.Cyl(MidLight - FVector(0.f, 0.f, 3.f), FRotator::ZeroRotator, FVector(34.f, 34.f, 6.f), RoomRestore::Glow(this, 4.f), false)->SetCastShadow(false);
-		RoomRestore::Lamp(this, CorridorRoot, MidLight - FVector(0.f, 0.f, 20.f), 450.f, 900.f, /*bShadows*/ false);
+		RoomRestore::Lamp(this, CorridorRoot, MidLight - FVector(0.f, 0.f, 20.f), 320.f, 800.f, /*bShadows*/ false);
 	}
 
 	// Water stains, spreading out from the hole and down the length of the ceiling.

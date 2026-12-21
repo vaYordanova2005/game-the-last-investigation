@@ -314,7 +314,7 @@ void AInvestigationRoomActor::BeginPlay()
 		PP.VignetteIntensity = 0.3f;
 		// A lit house is lit everywhere: a stop brighter, so what the lamps do not reach directly is
 		// dim, not black.
-		PP.AutoExposureBias += 1.f;
+		PP.AutoExposureBias -= 0.5f;
 		PP.FilmGrainIntensity = 0.2f;
 	}
 

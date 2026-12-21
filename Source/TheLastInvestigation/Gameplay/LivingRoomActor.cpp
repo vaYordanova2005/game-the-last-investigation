@@ -1278,7 +1278,7 @@ void ALivingRoomActor::BuildChandelier(FRoomBuilder& Build)
 	// The finale's house: lit, every drop on its arm.
 	if (RoomRestore::IsActive())
 	{
-		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 50.f), 3000.f, 1600.f, /*bShadows*/ false);
+		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 50.f), 1500.f, 1400.f, /*bShadows*/ false);
 		// A room this size is not lit by one fitting: a grid of soft fills under the ceiling, so no
 		// corner of it is black, and a pair of sconces on the long walls.
 		for (int32 IX = 0; IX < 3; ++IX)
@@ -1286,7 +1286,7 @@ void ALivingRoomActor::BuildChandelier(FRoomBuilder& Build)
 			for (int32 IY = 0; IY < 3; ++IY)
 			{
 				const FVector Fill(FMath::Lerp(WestX(), EastX(), (IX + 0.5f) / 3.f), FMath::Lerp(NorthY(), SouthY(), (IY + 0.5f) / 3.f), CeilingZ() - 60.f);
-				RoomRestore::Lamp(this, RoomRoot, Fill, 90.f, 900.f, /*bShadows*/ false);
+				RoomRestore::Lamp(this, RoomRoot, Fill, 30.f, 700.f, /*bShadows*/ false);
 			}
 		}
 		return;
