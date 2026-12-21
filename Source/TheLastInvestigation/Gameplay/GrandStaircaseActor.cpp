@@ -1511,6 +1511,12 @@ void AGrandStaircaseActor::BuildChandelier(FRoomBuilder& Build)
 			}
 		}
 		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 135.f), 900.f, 1800.f);
+		// The side galleries upstairs are out of the chandelier's reach: a soft light over each,
+		// along the walk from the corridor's archway.
+		for (const float GY : { NorthY() + 70.f, SouthY() - 70.f })
+		{
+			RoomRestore::Lamp(this, RootComponent, FVector(GalleryEdgeX() - 120.f, GY, 300.f), 260.f, 700.f, /*bShadows*/ false);
+		}
 		return;
 	}
 

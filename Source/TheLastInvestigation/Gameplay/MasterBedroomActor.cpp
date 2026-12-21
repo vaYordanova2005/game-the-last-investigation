@@ -771,7 +771,7 @@ void AMasterBedroomActor::BuildCeiling(FRoomBuilder& Build)
 		{ { TEXT("Plastic"), F(TEXT("Plastic")) }, { TEXT("Diffuser"), RoomRestore::IsActive() ? RoomRestore::Glow(this, 4.f) : F(TEXT("Diffuser")) } });
 	if (RoomRestore::IsActive())
 	{
-		RoomRestore::Lamp(this, RoomRoot, FVector(0.f, 0.f, C - 18.f), 260.f, 1200.f); // half: the finale grade is a stop brighter
+		RoomRestore::Lamp(this, RoomRoot, FVector(0.f, 0.f, C - 18.f), 740.f, 1200.f); // half: the finale grade is a stop brighter
 	}
 
 	// Water through the ceiling, where the storm has been getting at the roof: over the window and
