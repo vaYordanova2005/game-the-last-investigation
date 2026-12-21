@@ -1511,6 +1511,12 @@ void AGrandStaircaseActor::BuildChandelier(FRoomBuilder& Build)
 			}
 		}
 		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 135.f), 900.f, 1800.f);
+		// One ceiling light in the hall over the gallery, right in front of the corridor's archway.
+		{
+			const FVector At(EastX() - 90.f, Setup.CenterY, CeilingZ);
+			Build.Cyl(At - FVector(0.f, 0.f, 4.f), FRotator::ZeroRotator, FVector(40.f, 40.f, 7.f), RoomRestore::Glow(this, 4.f), false)->SetCastShadow(false);
+			RoomRestore::Lamp(this, RootComponent, At - FVector(0.f, 0.f, 30.f), 600.f, 1000.f, /*bShadows*/ false);
+		}
 		return;
 	}
 
