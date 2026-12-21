@@ -523,7 +523,7 @@ void ALivingRoomActor::BuildWallFinish(FRoomBuilder& Build)
 			const float A = R.U0 + Strip * StripWidth;
 			const float Bottom = Dado + 4.f + Random.FRandRange(0.f, 24.f);
 			const float Top = Rail - 3.f - Random.FRandRange(0.f, 30.f);
-			WallFill(Build, R.Wall, A, A + StripWidth - 0.3f, Bottom, Top, (Strip % 2) ? MatWallpaper.Get() : MatWallpaperDark.Get(), 0.5f);
+			if (!RoomRestore::IsActive()) WallFill(Build, R.Wall, A, A + StripWidth - 0.3f, Bottom, Top, (Strip % 2) ? MatWallpaper.Get() : MatWallpaperDark.Get(), 0.5f);
 		}
 
 		// The picture rail and the cornice. The cornice on the east wall has lost a length, and the
@@ -1278,7 +1278,7 @@ void ALivingRoomActor::BuildChandelier(FRoomBuilder& Build)
 	// The finale's house: lit, every drop on its arm.
 	if (RoomRestore::IsActive())
 	{
-		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 50.f), 5000.f, 2200.f);
+		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 50.f), 3000.f, 1600.f, /*bShadows*/ false);
 		return;
 	}
 	FRandomStream Drops(4177);

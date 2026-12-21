@@ -894,6 +894,11 @@ void ACorridorActor::BuildCeiling(FRoomBuilder& Build)
 	{
 		// The finale's house: the landing light is on.
 		RoomRestore::Lamp(this, CorridorRoot, Rose - FVector(0.f, 0.f, 84.f), 500.f, 1400.f);
+		// And a second light at the east end, by the bedroom door, where the landing starts: a
+		// flush fitting like the bedroom's, its light unshadowed so the whole run is lit.
+		const FVector EastLight(Setup.StartDoorCenterX, CenterY(), H);
+		Build.Cyl(EastLight - FVector(0.f, 0.f, 3.f), FRotator::ZeroRotator, FVector(34.f, 34.f, 6.f), RoomRestore::Glow(this, 4.f), false)->SetCastShadow(false);
+		RoomRestore::Lamp(this, CorridorRoot, EastLight - FVector(0.f, 0.f, 20.f), 450.f, 900.f, /*bShadows*/ false);
 	}
 
 	// Water stains, spreading out from the hole and down the length of the ceiling.
@@ -1085,7 +1090,10 @@ void ACorridorActor::BuildPortraits(FRoomBuilder& Build)
 	// hard edge is right. Plus the nail.
 	// Kept clear of the portrait at -1080 (and once of the library arch's architrave, out to -974).
 	const float GhostU = -1012.f;
-	Build.Mark(FVector(GhostU, SouthFace() - 0.2f, 170.f), FRotator(0.f, 0.f, -90.f), FVector2D(50.f, 66.f), MatWallpaper);
+	if (!RoomRestore::IsActive())
+	{
+		Build.Mark(FVector(GhostU, SouthFace() - 0.2f, 170.f), FRotator(0.f, 0.f, -90.f), FVector2D(50.f, 66.f), MatWallpaper);
+	}
 	Build.Sph(FVector(GhostU, SouthFace() - 1.f, 216.f), 1.6f, MatIron);
 }
 

@@ -698,7 +698,14 @@ void AGrandStaircaseActor::BuildFloors(FRoomBuilder& Build)
 	// upstairs, and a worn path down its middle.
 	const FVector2D Pieces[] = { { EastX() - 40.f, EastX() - 190.f }, { EastX() - 214.f, EastX() - 420.f }, { EastX() - 446.f, FlightEastX() + 60.f } };
 	int32 Seed = 1711;
-	for (const FVector2D& Piece : Pieces)
+	// The finale's house: one runner, whole, from the door to the stairs.
+	if (RoomRestore::IsActive())
+	{
+		const float From = Pieces[0].X;
+		const float To = Pieces[UE_ARRAY_COUNT(Pieces) - 1].Y;
+		Build.Cloth(FVector((From + To) * 0.5f, Setup.CenterY, GroundZ + 1.2f), FRotator::ZeroRotator, FVector2D(From - To, 110.f), 0.4f, 0.f, Seed, MatCarpet, 30.f, /*bWorn*/ false);
+	}
+	for (const FVector2D& Piece : RoomRestore::IsActive() ? TArrayView<const FVector2D>() : TArrayView<const FVector2D>(Pieces))
 	{
 		const float Length = Piece.X - Piece.Y;
 		Build.Cloth(FVector((Piece.X + Piece.Y) * 0.5f, Setup.CenterY + Random.FRandRange(-5.f, 5.f), GroundZ + 1.2f),
@@ -1168,7 +1175,11 @@ void AGrandStaircaseActor::BuildWallFinish(FRoomBuilder& Build)
 			}
 			const float A = R.U0 + Strip * StripWidth;
 			const float Bottom = Dado + 4.f + Random.FRandRange(0.f, 20.f);
-			WallFill(Build, R.Wall, A, A + StripWidth - 0.3f, Bottom, -FloorDepth - 2.f, (Strip % 2) ? MatWallpaper.Get() : MatWallpaperDark.Get(), 0.5f);
+			// The finale's house: painted walls; the paper photograph read as brown boards.
+			if (!RoomRestore::IsActive())
+			{
+				WallFill(Build, R.Wall, A, A + StripWidth - 0.3f, Bottom, -FloorDepth - 2.f, (Strip % 2) ? MatWallpaper.Get() : MatWallpaperDark.Get(), 0.5f);
+			}
 		}
 	}
 
@@ -1207,7 +1218,7 @@ void AGrandStaircaseActor::BuildWallFinish(FRoomBuilder& Build)
 		WallBox(Build, Wall, (U0 + U1) * 0.5f, ZB - W * 0.5f, U1 - U0, W, 2.4f, 0.f, MatOak);
 		WallBox(Build, Wall, U0 + W * 0.5f, (ZA + ZB) * 0.5f, W, ZB - ZA, 2.4f, 0.f, MatOak);
 		WallBox(Build, Wall, U1 - W * 0.5f, (ZA + ZB) * 0.5f, W, ZB - ZA, 2.4f, 0.f, MatOak);
-		if (bPaper)
+		if (bPaper && !RoomRestore::IsActive())
 		{
 			WallFill(Build, Wall, U0 + W, U1 - W, ZA + W, ZB - W, MatWallpaperDark, 0.4f);
 		}
@@ -1251,8 +1262,11 @@ void AGrandStaircaseActor::BuildWallFinish(FRoomBuilder& Build)
 		{
 			WallBox(Build, R.Wall, Piece.GetCenter().X, 92.f, Piece.GetSize().X, 7.f, 3.2f, 0.f, MatOak);
 		}
-		WallFill(Build, R.Wall, NorthY() + 40.f, Setup.CenterY - Setup.OpeningWidth * 0.5f - 40.f, 98.f, GalleryPictureRail - 4.f, MatWallpaper, 0.4f);
-		WallFill(Build, R.Wall, Setup.CenterY + Setup.OpeningWidth * 0.5f + 90.f, SouthY() - 60.f, 98.f, GalleryPictureRail - 4.f, MatWallpaperDark, 0.4f);
+		if (!RoomRestore::IsActive())
+		{
+			WallFill(Build, R.Wall, NorthY() + 40.f, Setup.CenterY - Setup.OpeningWidth * 0.5f - 40.f, 98.f, GalleryPictureRail - 4.f, MatWallpaper, 0.4f);
+			WallFill(Build, R.Wall, Setup.CenterY + Setup.OpeningWidth * 0.5f + 90.f, SouthY() - 60.f, 98.f, GalleryPictureRail - 4.f, MatWallpaperDark, 0.4f);
+		}
 	}
 
 	// The archway from the corridor, cased on this side, and lined through the wall.
@@ -1496,7 +1510,7 @@ void AGrandStaircaseActor::BuildChandelier(FRoomBuilder& Build)
 				Part->SetCastShadow(false);
 			}
 		}
-		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 135.f), 4500.f, 2200.f);
+		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 135.f), 2500.f, 2200.f);
 		return;
 	}
 
@@ -1667,7 +1681,10 @@ void AGrandStaircaseActor::BuildFurniture(FRoomBuilder& Build)
 	Build.Cloth(ChairSeat + FVector(0.f, 30.f, 104.f), FRotator(0.f, -12.f, 0.f), FVector2D(170.f, 120.f), 5.5f, 70.f, 2203,
 		Build.Surface(RoomSurfaces::Drapery, FLinearColor(0.20f, 0.15f, 0.11f)), 34.f, /*bWorn*/ false);
 	// The mirror's ghost: the one place a hard edge is right, the wall the dirt never reached.
-	Build.Mark(WallPoint(EWall::North, ChairSeat.X, GroundZ + 200.f, 0.8f), FRotator(0.f, 0.f, 90.f), FVector2D(90.f, 110.f), MatWallpaper);
+	if (!RoomRestore::IsActive())
+	{
+		Build.Mark(WallPoint(EWall::North, ChairSeat.X, GroundZ + 200.f, 0.8f), FRotator(0.f, 0.f, 90.f), FVector2D(90.f, 110.f), MatWallpaper);
+	}
 	Build.Sph(WallPoint(EWall::North, ChairSeat.X, GroundZ + 262.f, 1.f), 1.8f, MatIron);
 
 	// The bust at the foot of the stairs on a marble column: the column cracked through and a
@@ -1747,7 +1764,10 @@ void AGrandStaircaseActor::BuildFurniture(FRoomBuilder& Build)
 			FVector(Random.FRandRange(4.f, 12.f), Random.FRandRange(3.f, 9.f), 0.6f), MatGlass, false);
 	}
 	// And where it hung, a nail and the clean patch.
-	Build.Mark(WallPoint(EWall::South, WestX() + 110.f, LandingZ + 190.f, 0.8f), FRotator(0.f, 0.f, -90.f), FVector2D(52.f, 70.f), MatWallpaper);
+	if (!bHung)
+	{
+		Build.Mark(WallPoint(EWall::South, WestX() + 110.f, LandingZ + 190.f, 0.8f), FRotator(0.f, 0.f, -90.f), FVector2D(52.f, 70.f), MatWallpaper);
+	}
 	Build.Sph(WallPoint(EWall::South, WestX() + 110.f, LandingZ + 236.f, 1.f), 1.8f, MatIron);
 }
 
