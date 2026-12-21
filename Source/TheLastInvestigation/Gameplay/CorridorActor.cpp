@@ -112,8 +112,12 @@ void ACorridorActor::BeginPlay()
 	BuildDamage(Build);
 	BuildPortraits(Build);
 	BuildFurniture(Build);
-	BuildDebris(Build);
-	BuildFigures(Build);
+	// The finale's house: nothing on the floor, nobody at the end of the corridor.
+	if (!RoomRestore::IsActive())
+	{
+		BuildDebris(Build);
+		BuildFigures(Build);
+	}
 
 	SpawnDoors();
 	SpawnWindow();
@@ -129,7 +133,10 @@ void ACorridorActor::CacheMaterials(FRoomBuilder& Build)
 	// The bedroom's tints, for the bedroom's reasons: everything held around a tenth to a fifth
 	// reflectance so the lantern is the brightest thing in frame, and everything warm, because the
 	// only fill up here is a cold rectangle of sky at the end of the corridor.
-	MatPlaster = Build.Surface(RoomSurfaces::Plaster, FLinearColor(0.150f, 0.142f, 0.130f));
+	// The finale's house (RoomRestore): smooth painted plaster, not the cracked photograph.
+	MatPlaster = RoomRestore::IsActive()
+		? Build.Surface(RoomSurfaces::Paint, FLinearColor(0.300f, 0.282f, 0.250f))
+		: Build.Surface(RoomSurfaces::Plaster, FLinearColor(0.150f, 0.142f, 0.130f));
 	// decrepit_wallpaper is a pale printed paper; held well under the plaster's value so that what
 	// is left of it reads as darkened paper and not as the cleanest surface in the house.
 	// First pass was 0.30 and the paper came out the palest surface on the landing, its printed
@@ -325,6 +332,11 @@ void ACorridorActor::BuildShell(FRoomBuilder& Build)
 	FloorPiece(FloorHole.Max.X, EastX + T, FloorY0, FloorY1);
 	FloorPiece(FloorHole.Min.X, FloorHole.Max.X, FloorY0, FloorHole.Min.Y);
 	FloorPiece(FloorHole.Min.X, FloorHole.Max.X, FloorHole.Max.Y, FloorY1);
+	if (RoomRestore::IsActive())
+	{
+		// The finale's house: the boards never gave way.
+		FloorPiece(FloorHole.Min.X, FloorHole.Max.X, FloorHole.Min.Y, FloorHole.Max.Y);
+	}
 
 	Build.Box(FVector((WestOuter + EastX + T) * 0.5f, (NorthFace() + FloorY1) * 0.5f, H + 5.f), FRotator::ZeroRotator,
 		FVector(EastX + T - WestOuter, FloorY1 - NorthFace(), 10.f), MatShell);
@@ -333,6 +345,10 @@ void ACorridorActor::BuildShell(FRoomBuilder& Build)
 	// a floor at the bottom so a detective who steps in stumbles rather than falls out of the world.
 	const FVector2D HoleC = FloorHole.GetCenter();
 	const FVector2D HoleS = FloorHole.GetSize();
+	if (RoomRestore::IsActive())
+	{
+		return;
+	}
 	Build.Box(FVector(HoleC.X, HoleC.Y, -66.f), FRotator::ZeroRotator, FVector(HoleS.X, HoleS.Y, 10.f), MatVoid);
 	Build.Box(FVector(FloorHole.Min.X + 0.5f, HoleC.Y, -36.f), FRotator::ZeroRotator, FVector(1.f, HoleS.Y, 60.f), MatVoid, false);
 	Build.Box(FVector(FloorHole.Max.X - 0.5f, HoleC.Y, -36.f), FRotator::ZeroRotator, FVector(1.f, HoleS.Y, 60.f), MatVoid, false);
@@ -435,7 +451,7 @@ void ACorridorActor::BuildFloor(FRoomBuilder& Build)
 	// its edges rather than skipped whole.
 	auto CutByHole = [&](float Y, float A, float B, TArray<FVector2D>& Out)
 	{
-		const bool bCrosses = Y > FloorHole.Min.Y && Y < FloorHole.Max.Y;
+		const bool bCrosses = !RoomRestore::IsActive() && Y > FloorHole.Min.Y && Y < FloorHole.Max.Y;
 		if (!bCrosses || B <= FloorHole.Min.X || A >= FloorHole.Max.X)
 		{
 			Out.Add(FVector2D(A, B));
@@ -478,7 +494,9 @@ void ACorridorActor::BuildFloor(FRoomBuilder& Build)
 			for (const FVector2D& Span : Spans)
 			{
 				const float SpanLength = Span.Y - Span.X;
-				if (SpanLength < 16.f || Random.FRand() < 0.04f)
+				// Drawn only for a span long enough, as before, so the stream is unchanged.
+				const bool bGone = SpanLength >= 16.f && Random.FRand() < 0.04f;
+				if (SpanLength < 16.f || (bGone && !RoomRestore::IsActive()))
 				{
 					continue; // one in twenty-five simply gone
 				}
@@ -491,7 +509,11 @@ void ACorridorActor::BuildFloor(FRoomBuilder& Build)
 					Random.FRand() < 0.3f ? MatFloorboardsWorn.Get() : MatFloorboards.Get());
 				if (Board && Random.FRand() < 0.04f && (Y < CenterY() - 50.f || Y > CenterY() + 50.f))
 				{
-					Board->AddRelativeRotation(FRotator(Random.FRandRange(1.f, 2.5f), 0.f, 0.f));
+					const FRotator Lifted(Random.FRandRange(1.f, 2.5f), 0.f, 0.f);
+					if (!RoomRestore::IsActive())
+					{
+						Board->AddRelativeRotation(Lifted);
+					}
 				}
 			}
 			Cursor += Length;
@@ -499,7 +521,7 @@ void ACorridorActor::BuildFloor(FRoomBuilder& Build)
 	}
 
 	// Broken board ends at the lip of the hole, snapped and hanging into it.
-	for (int32 Row = 0; Row < 3; ++Row)
+	for (int32 Row = 0; Row < (RoomRestore::IsActive() ? 0 : 3); ++Row)
 	{
 		const float Y = NorthFace() + BoardWidth * (Row + 0.5f);
 		const float Snap = Random.FRandRange(18.f, 34.f);
@@ -550,6 +572,14 @@ void ACorridorActor::BuildRunner(FRoomBuilder& Build)
 	const float Z = 5.f;
 	const FVector2D Pieces[] = { { -1190.f, -905.f }, { -884.f, -575.f }, { -552.f, -362.f }, { -214.f, 86.f }, { 104.f, 336.f } };
 	int32 Seed = 311;
+	// The finale's house: one runner, whole, the length of the landing.
+	if (RoomRestore::IsActive())
+	{
+		const float From = Pieces[0].X;
+		const float To = Pieces[UE_ARRAY_COUNT(Pieces) - 1].Y;
+		Build.Cloth(FVector((From + To) * 0.5f, CenterY(), Z), FRotator::ZeroRotator, FVector2D(To - From, Width), 0.4f, 0.f, Seed, MatCarpet, 30.f, /*bWorn*/ false);
+		return;
+	}
 	for (const FVector2D& Piece : Pieces)
 	{
 		const float Length = Piece.Y - Piece.X;
@@ -592,6 +622,20 @@ void ACorridorActor::BuildWallFinish(FRoomBuilder& Build)
 		float U0, U1;
 		SideRange(Side, U0, U1);
 		const int32 StripCount = FMath::FloorToInt((U1 - U0) / StripWidth);
+
+		// The finale's house: the paper is whole, rail to rail, and nothing hangs off the wall.
+		if (RoomRestore::IsActive())
+		{
+			for (const FBox2D& Piece : CutAround(Side, U0, U1, ChairRail + 2.f, PictureRail))
+			{
+				const FVector2D C = Piece.GetCenter();
+				const FVector2D S = Piece.GetSize();
+				FVector Location = (Side == ESide::North) ? FVector(C.X, NorthFace(), C.Y) : FVector(C.X, SouthFace(), C.Y);
+				Location += Normal * 0.25f;
+				Build.Mark(Location, FRotator(0.f, 0.f, Side == ESide::North ? 90.f : -90.f), S, MatWallpaper);
+			}
+			continue;
+		}
 
 		// Runs as [first strip, count]: written out, not rolled, so the paper is gone from the
 		// places it should be gone from — above all the stretch round the bedroom door, where the
@@ -812,8 +856,11 @@ void ACorridorActor::BuildCeiling(FRoomBuilder& Build)
 
 	// The ceiling face, looking down, with a hole in it where it has come through.
 	Build.Mark(FVector((X0 + X1) * 0.5f, CenterY(), H), FRotator(0.f, 0.f, 180.f), FVector2D(X1 - X0, ClearWidth), MatCeiling);
-	Build.Mark(FVector(CeilingHole.X, CeilingHole.Y, H - 0.3f), FRotator(0.f, 0.f, 180.f), FVector2D(70.f, 52.f), MatVoid);
-	for (int32 i = 0; i < 6; ++i)
+	if (!RoomRestore::IsActive())
+	{
+		Build.Mark(FVector(CeilingHole.X, CeilingHole.Y, H - 0.3f), FRotator(0.f, 0.f, 180.f), FVector2D(70.f, 52.f), MatVoid);
+	}
+	for (int32 i = 0; i < (RoomRestore::IsActive() ? 0 : 6); ++i)
 	{
 		// Lath hanging out of the hole: the strips the plaster was keyed to.
 		const float Y = CeilingHole.Y - 22.f + i * 9.f;
@@ -832,8 +879,22 @@ void ACorridorActor::BuildCeiling(FRoomBuilder& Build)
 	{
 		Build.Box(Rose - FVector(0.f, 0.f, 8.f + Link * 6.f), FRotator(0.f, (Link % 2) * 90.f, 0.f), FVector(0.8f, 3.f, 6.f), MatIron, false);
 	}
-	Build.Add(FRoomShapes::Cone(), Rose - FVector(0.f, 0.f, 76.f), FRotator(0.f, 0.f, 4.f), FVector(36.f, 36.f, 18.f), MatBrass, false);
-	Build.Sph(Rose - FVector(0.f, 0.f, 84.f), 11.f, MatGlass);
+	UStaticMeshComponent* Shade = Build.Add(FRoomShapes::Cone(), Rose - FVector(0.f, 0.f, 76.f), FRotator(0.f, 0.f, 4.f), FVector(36.f, 36.f, 18.f), MatBrass, false);
+	if (Shade && RoomRestore::IsActive())
+	{
+		// Lit from inside, a solid shade threw a black disc the width of the landing on the ceiling.
+		Shade->SetCastShadow(false);
+	}
+	UStaticMeshComponent* Globe = Build.Sph(Rose - FVector(0.f, 0.f, 84.f), 11.f, RoomRestore::IsActive() ? RoomRestore::Glow(this, 5.f) : MatGlass.Get());
+	if (Globe && RoomRestore::IsActive())
+	{
+		Globe->SetCastShadow(false); // the bulb's light is inside it
+	}
+	if (RoomRestore::IsActive())
+	{
+		// The finale's house: the landing light is on.
+		RoomRestore::Lamp(this, CorridorRoot, Rose - FVector(0.f, 0.f, 84.f), 500.f, 1400.f);
+	}
 
 	// Water stains, spreading out from the hole and down the length of the ceiling.
 	const FLinearColor DampTint(0.46f, 0.38f, 0.30f);
@@ -1277,12 +1338,14 @@ void ACorridorActor::SpawnDoors()
 		FHallDoorSetup DoorSetup;
 		DoorSetup.Width = HallDoorWidth - 4.f;
 		DoorSetup.Height = HallDoorHeight - 2.f;
-		DoorSetup.AjarYaw = Spec.Ajar;
+		// The finale's house: every door on the landing shut, mended and not to be opened (the rooms
+		// behind them are not restored).
+		DoorSetup.AjarYaw = RoomRestore::IsActive() ? 0.f : Spec.Ajar;
 		DoorSetup.Seed = Seed++;
 		DoorSetup.WoodTint = Spec.Tint;
 		DoorSetup.bSixPanel = Spec.bSix;
-		DoorSetup.bRotHole = Spec.bHole;
-		DoorSetup.OpenYaw = Spec.OpenYaw;
+		DoorSetup.bRotHole = Spec.bHole && !RoomRestore::IsActive();
+		DoorSetup.OpenYaw = RoomRestore::IsActive() ? 0.f : Spec.OpenYaw;
 
 		// Hinge on the corridor face, 2cm inside the opening so the reveal lining clears the leaf.
 		// Local +X is the corridor side: yaw 90 on the north wall, -90 on the south.

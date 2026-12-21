@@ -131,6 +131,11 @@ namespace
 
 		auto Keep = [&](float U) -> float
 		{
+			// The finale's house: the curtains hang whole, hemmed straight.
+			if (RoomRestore::IsActive())
+			{
+				return 1.f;
+			}
 			float Left = 0.99f - 0.05f * FMath::Abs(FMath::PerlinNoise1D(U * 6.1f + Grain));
 			Left -= Bitten(U);
 			Left -= 0.035f * FMath::Abs(FMath::PerlinNoise1D(U * 29.f + Grain * 3.1f));
@@ -159,7 +164,7 @@ namespace
 			{
 				return false;
 			}
-			for (const FHole& Hole : Holes)
+			for (const FHole& Hole : RoomRestore::IsActive() ? TArrayView<const FHole>() : TArrayView<const FHole>(Holes))
 			{
 				const float DU = (U - Hole.U) / Hole.RU;
 				const float DT = (T - Hole.T) / Hole.RT;
@@ -708,7 +713,7 @@ void AStormWindowActor::BuildWindow()
 				// it is a texture — it takes the two holes and the one starred pane down with it.
 				// Damage is worth what it is worth by being somewhere and not everywhere.
 				FPaneDamage Damage;
-				if (bBlown)
+				if (bBlown && !RoomRestore::IsActive())
 				{
 					Damage.BreakAt = FVector2D(Random.FRandRange(0.34f, 0.66f), Random.FRandRange(0.32f, 0.68f));
 					Damage.HoleRadiusCm = FMath::Min(CellW, CellH) * Random.FRandRange(0.34f, 0.46f);
@@ -720,7 +725,7 @@ void AStormWindowActor::BuildWindow()
 					FVector2D(CellH + 1.f, CellW + 1.f),
 					Damage, Random.RandRange(1, 90000), GlassMat);
 
-				if (bCracked)
+				if (bCracked && !RoomRestore::IsActive())
 				{
 					// One sheet, laid a centimetre in front of the glass, SQUARE and centred on the
 					// impact. The crack map covers a square patch of glass so that the star lands on
@@ -846,7 +851,7 @@ void AStormWindowActor::BuildWindow()
 			const float AtY = Random.FRandRange(4.f, 58.f);
 			const float AtX = Random.FRandRange(-5.f, 2.f);
 			const FVector At(AtX, -SideSign * AtY, -DrapeLength * AtZ - Hang * 0.5f);
-			if (Style.Tie <= 0.f && !Setup.bDrapeToFloor)
+			if (Style.Tie <= 0.f && !Setup.bDrapeToFloor && !RoomRestore::IsActive())
 			{
 				CurtainBuild.Box(At, Turn, Size, ClothMat, /*bBlockingCollision*/ false);
 			}

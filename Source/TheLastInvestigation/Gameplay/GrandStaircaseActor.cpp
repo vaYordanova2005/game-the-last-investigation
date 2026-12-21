@@ -1,4 +1,4 @@
-#include "GrandStaircaseActor.h"
+﻿#include "GrandStaircaseActor.h"
 #include "MansionExteriorActor.h"
 #include "RoomBuildLibrary.h"
 #include "HallDoorActor.h"
@@ -268,8 +268,12 @@ void AGrandStaircaseActor::BeginPlay()
 	BuildChandelier(Build);
 	BuildDamage(Build);
 	BuildFurniture(Build);
-	BuildDebris(Build);
-	BuildFigure(Build);
+	// The finale's house: nothing on the floor, nobody on the stairs.
+	if (!RoomRestore::IsActive())
+	{
+		BuildDebris(Build);
+		BuildFigure(Build);
+	}
 
 	SpawnDoors();
 	SpawnWindow();
@@ -286,7 +290,10 @@ void AGrandStaircaseActor::CacheMaterials(FRoomBuilder& Build)
 	// The corridor's values for everything the two share, so walking through the archway does not
 	// change the house; the new surfaces are held to the same rule — a tenth to a fifth reflectance
 	// and warm, because the only fill in here is the cold light through the window.
-	MatPlaster = Build.Surface(RoomSurfaces::Plaster, FLinearColor(0.150f, 0.142f, 0.130f));
+	// The finale's house (RoomRestore): smooth painted plaster, not the cracked photograph.
+	MatPlaster = RoomRestore::IsActive()
+		? Build.Surface(RoomSurfaces::Paint, FLinearColor(0.300f, 0.282f, 0.250f))
+		: Build.Surface(RoomSurfaces::Plaster, FLinearColor(0.150f, 0.142f, 0.130f));
 	MatWallpaper = Build.Surface(RoomSurfaces::Wallpaper, FLinearColor(0.160f, 0.132f, 0.108f));
 	MatWallpaperDark = Build.Surface(RoomSurfaces::Wallpaper, FLinearColor(0.120f, 0.098f, 0.080f));
 	// dark_paneled_wood is photographed nearly black-red (linear 0.024, 0.008, 0.006); lifted and
@@ -636,12 +643,13 @@ void AGrandStaircaseActor::BuildFloors(FRoomBuilder& Build)
 				const float Length = FMath::Min(Random.FRandRange(140.f, 380.f), Along1 - Cursor);
 				const float Mid = Cursor + Length * 0.5f;
 				Cursor += Length;
-				if (Length < 16.f || Random.FRand() < 0.03f)
+				const bool bGone = Length < 16.f || Random.FRand() < 0.03f;
+				if (bGone && (Length < 16.f || !RoomRestore::IsActive()))
 				{
 					continue;
 				}
 				// A lifted board is tilted about its own short axis, so one end stands proud.
-				const bool bLifted = Random.FRand() < 0.05f;
+				const bool bLifted = Random.FRand() < 0.05f && !RoomRestore::IsActive();
 				const float Tilt = bLifted ? Random.FRandRange(1.2f, 2.6f) : Random.FRandRange(-0.4f, 0.4f);
 				const FVector At = D.bAlongY ? FVector(Across, Mid, D.Z) : FVector(Mid, Across, D.Z);
 				const FVector Size = D.bAlongY ? FVector(RowWidth - 1.5f, Length - 1.5f, 6.f) : FVector(Length - 1.5f, RowWidth - 1.5f, 6.f);
@@ -727,7 +735,7 @@ void AGrandStaircaseActor::BuildFlight(FRoomBuilder& Build, const FVector& FootN
 		// The tread, with its nosing standing three centimetres proud of the riser below. Worn
 		// hollow down the middle: a darker board where the runner is gone and the feet went.
 		const float Top = (Step + 1) * Rise;
-		const bool bLoose = Wear.FRand() < 0.1f;
+		const bool bLoose = Wear.FRand() < 0.1f && !RoomRestore::IsActive();
 		const FRotator TreadRot = Yaw + FRotator(bLoose ? Wear.FRandRange(-1.5f, 1.5f) : 0.f, bLoose ? Wear.FRandRange(-1.2f, 1.2f) : 0.f, Wear.FRandRange(-0.3f, 0.3f));
 		Build.Box(P(Step * Going + Going * 0.5f - 1.5f, 0.f, Top - 2.f + (bLoose ? 0.6f : 0.f)), TreadRot,
 			FVector(Going + 3.f, Width - 4.f, 4.f), Wear.FRand() < 0.35f ? MatTreadWorn.Get() : MatTread.Get(), false);
@@ -737,12 +745,12 @@ void AGrandStaircaseActor::BuildFlight(FRoomBuilder& Build, const FVector& FootN
 		// The runner: a length of carpet down each tread and riser, held by a brass rod in the
 		// angle between them. A carpet runner is the one thing on these stairs that has an honest
 		// straight edge. Some of it has gone, and some rods.
-		if (bRunner && Wear.FRand() > 0.14f)
+		if (bRunner && (Wear.FRand() > 0.14f || RoomRestore::IsActive()))
 		{
 			const float Shift = Wear.FRandRange(-3.f, 3.f);
 			Build.Box(P(Step * Going + Going * 0.5f - 1.f, Shift, Top + 0.4f), Yaw, FVector(Going + 1.f, RunnerWidth, 0.8f), MatCarpet, false);
 			Build.Box(P((Step + 1) * Going + 0.9f, Shift, Top + Rise * 0.5f), Yaw, FVector(0.8f, RunnerWidth, Rise), MatCarpet, false);
-			if (Wear.FRand() > 0.25f)
+			if (Wear.FRand() > 0.25f || RoomRestore::IsActive())
 			{
 				Build.Cyl(P((Step + 1) * Going - 0.5f, Shift, Top + 1.6f), Yaw + FRotator(0.f, 0.f, 90.f), FVector(1.5f, 1.5f, RunnerWidth + 10.f), MatBrass, false);
 				for (const float End : { -1.f, 1.f })
@@ -995,7 +1003,8 @@ void AGrandStaircaseActor::Banister(FRoomBuilder& Build, const FVector& From, co
 	{
 		const float T = (i + 0.5f) / Count;
 		const FVector Foot = From + Delta * T;
-		const float Roll = Wear.FRand();
+		// The finale's house: every baluster in its place.
+		const float Roll = RoomRestore::IsActive() ? (Wear.FRand(), 1.f) : Wear.FRand();
 		if (Roll < 0.07f)
 		{
 			continue; // gone
@@ -1472,8 +1481,23 @@ void AGrandStaircaseActor::BuildChandelier(FRoomBuilder& Build)
 	// it stands. Over two metres of brass and crystal, dulled with sixty years of dust.
 	if (UStaticMeshComponent* Body = Hang.Prop(RoomProps::Chandelier, FVector(0.f, 0.f, -Chain), FRotator(0.f, 17.f, 0.f), 215.f, false))
 	{
-		FRoomShapes::TintSlots(Body, FLinearColor(0.24f, 0.21f, 0.17f), 0);
-		FRoomShapes::TintSlots(Body, FLinearColor(0.55f, 0.55f, 0.56f), 1);
+		FRoomShapes::TintSlots(Body, RoomRestore::IsActive() ? FLinearColor(0.55f, 0.46f, 0.32f) : FLinearColor(0.24f, 0.21f, 0.17f), 0);
+		FRoomShapes::TintSlots(Body, RoomRestore::IsActive() ? FLinearColor(0.85f, 0.85f, 0.86f) : FLinearColor(0.55f, 0.55f, 0.56f), 1);
+	}
+
+	// The finale's house: lit, and nothing on the tiles under it.
+	if (RoomRestore::IsActive())
+	{
+		// Its bowl closes round the light, and shadowed it lit nothing but the tiles straight under it.
+		for (USceneComponent* Child : ChandelierPivot->GetAttachChildren())
+		{
+			if (UPrimitiveComponent* Part = Cast<UPrimitiveComponent>(Child))
+			{
+				Part->SetCastShadow(false);
+			}
+		}
+		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 135.f), 4500.f, 2200.f);
+		return;
 	}
 
 	// What is left of the drops: a few hanging on threads at the wrong lengths from arms that have
@@ -1638,6 +1662,8 @@ void AGrandStaircaseActor::BuildFurniture(FRoomBuilder& Build)
 	// 76cm) stops 9cm short of the plaster; the front falls about where it used to.
 	const FVector ChairSeat(EastX() - 130.f, NorthY() + 55.f, GroundZ);
 	Build.PropSeated(RoomProps::Armchair, ChairSeat, FRotator(0.f, -12.f, 0.f), 0.f);
+	// The finale's house is lived in: no dust sheet.
+	if (!RoomRestore::IsActive())
 	Build.Cloth(ChairSeat + FVector(0.f, 30.f, 104.f), FRotator(0.f, -12.f, 0.f), FVector2D(170.f, 120.f), 5.5f, 70.f, 2203,
 		Build.Surface(RoomSurfaces::Drapery, FLinearColor(0.20f, 0.15f, 0.11f)), 34.f, /*bWorn*/ false);
 	// The mirror's ghost: the one place a hard edge is right, the wall the dirt never reached.
@@ -1650,13 +1676,16 @@ void AGrandStaircaseActor::BuildFurniture(FRoomBuilder& Build)
 	Build.Box(Column + FVector(0.f, 0.f, 6.f), FRotator::ZeroRotator, FVector(46.f, 46.f, 12.f), MatMarble);
 	Build.Box(Column + FVector(0.f, 0.f, 58.f), FRotator::ZeroRotator, FVector(34.f, 34.f, 92.f), MatMarble);
 	Build.Box(Column + FVector(0.f, 0.f, 108.f), FRotator::ZeroRotator, FVector(44.f, 44.f, 8.f), MatMarble);
-	Build.Box(Column + FVector(17.f, 17.f, 110.f), FRotator(0.f, 45.f, 0.f), FVector(12.f, 12.f, 9.f), MatVoid, false);
+	if (!RoomRestore::IsActive())
+	{
+		Build.Box(Column + FVector(17.f, 17.f, 110.f), FRotator(0.f, 45.f, 0.f), FVector(12.f, 12.f, 9.f), MatVoid, false);
+	}
 	Build.Crack(Column + FVector(24.f, 0.f, 60.f), FRotator(0.f, 180.f, 0.f), FVector2D(40.f, 110.f), 1.f, 22.f);
 	if (UStaticMeshComponent* Bust = Build.PropSeated(RoomProps::Bust, Column + FVector(3.f, -4.f, 112.f), FRotator(0.f, 170.f, 2.f), 58.f))
 	{
 		FRoomShapes::TintSlots(Bust, FLinearColor(0.46f, 0.45f, 0.43f));
 	}
-	for (int32 i = 0; i < 6; ++i)
+	for (int32 i = 0; i < (RoomRestore::IsActive() ? 0 : 6); ++i)
 	{
 		Build.Box(Column + FVector(Random.FRandRange(20.f, 50.f), Random.FRandRange(10.f, 40.f), 1.5f), FRotator(Random.FRandRange(-20.f, 20.f), Random.FRandRange(0.f, 360.f), 0.f),
 			FVector(Random.FRandRange(2.f, 6.f), Random.FRandRange(2.f, 5.f), 2.f), MatMarble, false);
@@ -1690,7 +1719,9 @@ void AGrandStaircaseActor::BuildFurniture(FRoomBuilder& Build)
 	{
 		FRoomShapes::TintSlots(Vase, FLinearColor(0.44f, 0.42f, 0.40f));
 	}
-	if (UStaticMeshComponent* Fallen = Build.PropSeated(RoomProps::BrassVase, FVector(WestX() + 70.f, Setup.CenterY + WindowWidth * 0.5f + 90.f, LandingZ + 3.f), FRotator(0.f, 60.f, 90.f), 50.f, false))
+	// Standing, in the finale's house.
+	if (UStaticMeshComponent* Fallen = Build.PropSeated(RoomProps::BrassVase, FVector(WestX() + 70.f, Setup.CenterY + WindowWidth * 0.5f + 90.f, LandingZ + (RoomRestore::IsActive() ? 0.f : 3.f)),
+		RoomRestore::IsActive() ? FRotator(0.f, 60.f, 0.f) : FRotator(0.f, 60.f, 90.f), 50.f, false))
 	{
 		FRoomShapes::TintSlots(Fallen, FLinearColor(0.40f, 0.34f, 0.26f));
 	}
@@ -1700,13 +1731,17 @@ void AGrandStaircaseActor::BuildFurniture(FRoomBuilder& Build)
 	// is roll -90 for this mesh (roll 90 is face down, the bedroom's 09-23 note), and slots 0 and 2
 	// ship as the engine checkerboard; the glass slot goes to a glass that is very nearly nothing.
 	const FVector Fallen(WestX() + 110.f, SouthInnerY() - 60.f, LandingZ + 3.f);
-	if (UStaticMeshComponent* Frame = Build.PropSeated(RoomProps::PictureFrame, Fallen, FRotator(0.f, 28.f, -90.f), 54.f, false))
+	// In the finale's house it still hangs on its nail, facing the landing (the mesh faces its +Y;
+	// yaw 180 turns it to -Y, off the south wall; only yaw, so it stays flat on the plaster).
+	const bool bHung = RoomRestore::IsActive();
+	const FVector FrameSeat = bHung ? FVector(WestX() + 110.f, SouthInnerY() - 2.f, LandingZ + 236.f - 6.f - 54.f) : Fallen;
+	if (UStaticMeshComponent* Frame = Build.PropSeated(RoomProps::PictureFrame, FrameSeat, bHung ? FRotator(0.f, 180.f, 0.f) : FRotator(0.f, 28.f, -90.f), 54.f, false))
 	{
 		Frame->SetMaterial(0, Build.Glass(RoomPalette::GlassShard, 0.035f, 0.06f));
 		Frame->SetMaterial(1, Build.Print(TEXT("stair_fallen_photo")));
 		Frame->SetMaterial(2, MatOak);
 	}
-	for (int32 i = 0; i < 9; ++i)
+	for (int32 i = 0; i < (bHung ? 0 : 9); ++i)
 	{
 		Build.Box(Fallen + FVector(Random.FRandRange(-45.f, 45.f), Random.FRandRange(-40.f, 40.f), 1.f), FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f),
 			FVector(Random.FRandRange(4.f, 12.f), Random.FRandRange(3.f, 9.f), 0.6f), MatGlass, false);
@@ -2270,22 +2305,29 @@ void AGrandStaircaseActor::BuildClues()
 	if (AClueActor* Clock = SpawnClue(ClockAt, FRotator::ZeroRotator))
 	{
 		FRoomBuilder B(Clock, Clock->GetRootScene());
-		if (UStaticMeshComponent* Mesh = B.PropSeated(RoomProps::LongcaseClock, FVector::ZeroVector, FRotator(0.f, -86.f, 90.f), 0.f))
+		// The finale's house: it still stands, at the mouth of the alcove where the flight above is
+		// high enough for it, facing the hall (+Y of the mesh turned to +X).
+		const bool bStanding = RoomRestore::IsActive();
+		const FVector ClockSeat = bStanding ? FVector(FlightEastX() - 35.f - ClockAt.X, 0.f, 0.f) : FVector::ZeroVector;
+		if (UStaticMeshComponent* Mesh = B.PropSeated(RoomProps::LongcaseClock, ClockSeat, bStanding ? FRotator(0.f, -90.f, 0.f) : FRotator(0.f, -86.f, 90.f), 0.f))
 		{
 			FRoomShapes::TintSlots(Mesh, FLinearColor(0.50f, 0.45f, 0.40f), 0);
 		}
-		for (int32 i = 0; i < 12; ++i)
+		for (int32 i = 0; i < (bStanding ? 0 : 12); ++i)
 		{
 			B.Box(FVector(Random.FRandRange(-120.f, 120.f), Random.FRandRange(-45.f, 45.f), 0.5f), FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f),
 				FVector(Random.FRandRange(3.f, 10.f), Random.FRandRange(2.f, 7.f), 0.5f), MatGlass, false);
 		}
-		B.Cyl(FVector(-40.f, 46.f, 1.2f), FRotator(90.f, 10.f, 0.f), FVector(1.2f, 1.2f, 80.f), MatBrass, false);
-		B.Cyl(FVector(-82.f, 52.f, 1.6f), FRotator::ZeroRotator, FVector(17.f, 17.f, 2.4f), MatBrass, false);
+		if (!bStanding)
+		{
+			B.Cyl(FVector(-40.f, 46.f, 1.2f), FRotator(90.f, 10.f, 0.f), FVector(1.2f, 1.2f, 80.f), MatBrass, false);
+			B.Cyl(FVector(-82.f, 52.f, 1.6f), FRotator::ZeroRotator, FVector(17.f, 17.f, 2.4f), MatBrass, false);
+		}
 	}
 
 	// A card on the central flight, trodden flat.
 	const int32 CardStep = 6;
-	if (AClueActor* Card = SpawnClue(FVector(FlightEastX() - Going * (CardStep + 0.5f), Setup.CenterY + 70.f, GroundZ + (CardStep + 1) * Rise + 1.2f),
+	if (AClueActor* Card = RoomRestore::IsActive() ? nullptr : SpawnClue(FVector(FlightEastX() - Going * (CardStep + 0.5f), Setup.CenterY + 70.f, GroundZ + (CardStep + 1) * Rise + 1.2f),
 		FRotator(0.f, 20.f, 0.f)))
 	{
 		FRoomBuilder B(Card, Card->GetRootScene());

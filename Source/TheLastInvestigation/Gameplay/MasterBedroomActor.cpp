@@ -209,7 +209,11 @@ void AMasterBedroomActor::BeginPlay()
 	BuildJoinery(Build);
 	BuildCeiling(Build);
 	BuildHook(Build);
-	BuildHangedMan(Build);
+	// The finale's house: nobody on the hook yet.
+	if (!RoomRestore::IsActive())
+	{
+		BuildHangedMan(Build);
+	}
 	BuildBed(Build);
 	BuildWardrobes(Build);
 	BuildDresser(Build);
@@ -218,7 +222,11 @@ void AMasterBedroomActor::BeginPlay()
 	BuildSittingCorner(Build);
 	BuildFloorThings(Build);
 	BuildDamage(Build);
-	BuildDecay(Build);
+	// The finale's house: no fallen plaster, glass or leaves (its decals are off in the builder).
+	if (!RoomRestore::IsActive())
+	{
+		BuildDecay(Build);
+	}
 	BuildClues();
 }
 
@@ -240,18 +248,21 @@ void AMasterBedroomActor::CacheMaterials(FRoomBuilder& Build)
 	// the rest of the mansion. Warm rather than neutral, as everywhere: the only fill is the window.
 	// Poly Haven's ceiling_interior was the first paint, and is a knock-down stucco: a wall of it
 	// came out as heavy blobs.
-	MatWall = Sheet(RoomSurfaces::Paint, FLinearColor(0.250f, 0.228f, 0.196f), 1.1f);
-	MatCeiling = Build.Surface(RoomSurfaces::Paint, FLinearColor(0.252f, 0.238f, 0.215f), 1.1f);
-	MatPaint = Sheet(RoomSurfaces::Paint, FLinearColor(0.294f, 0.284f, 0.262f), 0.9f);
-	MatPaintBox = Build.Surface(RoomSurfaces::Paint, FLinearColor(0.294f, 0.284f, 0.262f), 0.9f);
-	MatInside = Sheet(RoomSurfaces::Paint, FLinearColor(0.218f, 0.207f, 0.187f), 1.f);
+	// The finale's house (RoomRestore): the same paint as it was the year it went on, white with
+	// the faintest warmth, and the linen fresh.
+	const bool bNew = RoomRestore::IsActive();
+	MatWall = Sheet(RoomSurfaces::Paint, bNew ? FLinearColor(0.330f, 0.320f, 0.300f) : FLinearColor(0.250f, 0.228f, 0.196f), 1.1f);
+	MatCeiling = Build.Surface(RoomSurfaces::Paint, bNew ? FLinearColor(0.350f, 0.342f, 0.325f) : FLinearColor(0.252f, 0.238f, 0.215f), 1.1f);
+	MatPaint = Sheet(RoomSurfaces::Paint, bNew ? FLinearColor(0.370f, 0.362f, 0.345f) : FLinearColor(0.294f, 0.284f, 0.262f), 0.9f);
+	MatPaintBox = Build.Surface(RoomSurfaces::Paint, bNew ? FLinearColor(0.370f, 0.362f, 0.345f) : FLinearColor(0.294f, 0.284f, 0.262f), 0.9f);
+	MatInside = Sheet(RoomSurfaces::Paint, bNew ? FLinearColor(0.300f, 0.292f, 0.275f) : FLinearColor(0.218f, 0.207f, 0.187f), 1.f);
 
 	// Cloth on the linen photograph (0.284, 0.408, 0.614 — a blue linen; see the bedroom's notes),
 	// each tint worked back from it: ivory upholstery, white bedding gone the yellow-grey of linen
 	// nobody has washed or aired in years, a beige throw.
-	MatUpholstery = Sheet(RoomSurfaces::Drapery, FLinearColor(0.60f, 0.40f, 0.23f), 1.15f);
-	MatLinen = Sheet(RoomSurfaces::Drapery, FLinearColor(0.64f, 0.43f, 0.24f), 1.15f);
-	MatMattress = Sheet(RoomSurfaces::Drapery, FLinearColor(0.64f, 0.43f, 0.25f), 1.15f);
+	MatUpholstery = Sheet(RoomSurfaces::Drapery, bNew ? FLinearColor(0.78f, 0.53f, 0.33f) : FLinearColor(0.60f, 0.40f, 0.23f), 1.15f);
+	MatLinen = Sheet(RoomSurfaces::Drapery, bNew ? FLinearColor(0.86f, 0.60f, 0.40f) : FLinearColor(0.64f, 0.43f, 0.24f), 1.15f);
+	MatMattress = Sheet(RoomSurfaces::Drapery, bNew ? FLinearColor(0.86f, 0.60f, 0.40f) : FLinearColor(0.64f, 0.43f, 0.25f), 1.15f);
 	MatThrow = Sheet(RoomSurfaces::Drapery, FLinearColor(0.60f, 0.32f, 0.14f), 1.2f);
 	MatShirt = Sheet(RoomSurfaces::Drapery, FLinearColor(0.70f, 0.49f, 0.34f), 1.1f);
 	MatShirtBlue = Sheet(RoomSurfaces::Drapery, FLinearColor(0.25f, 0.22f, 0.21f), 1.1f);
@@ -305,7 +316,7 @@ void AMasterBedroomActor::CacheMaterials(FRoomBuilder& Build)
 		{ TEXT("Plaster"), FLinearColor(0.20f, 0.19f, 0.17f), 0.95f, 0.f },
 		{ TEXT("Soil"), FLinearColor(0.025f, 0.018f, 0.012f), 1.f, 0.f },
 		{ TEXT("Stem"), FLinearColor(0.06f, 0.04f, 0.025f), 0.9f, 0.f },
-		{ TEXT("Leaf"), FLinearColor(0.09f, 0.055f, 0.025f), 0.85f, 0.f },
+		{ TEXT("Leaf"), RoomRestore::IsActive() ? FLinearColor(0.035f, 0.07f, 0.025f) : FLinearColor(0.09f, 0.055f, 0.025f), 0.85f, 0.f }, // green in the finale's house
 		{ TEXT("Leather"), FLinearColor(0.03f, 0.015f, 0.008f), 0.6f, 0.f },
 		{ TEXT("Velvet"), FLinearColor(0.05f, 0.01f, 0.015f), 0.95f, 0.f },
 		{ TEXT("Diffuser"), FLinearColor(0.22f, 0.22f, 0.21f), 0.4f, 0.f },
@@ -755,8 +766,13 @@ void AMasterBedroomActor::BuildCeiling(FRoomBuilder& Build)
 	Build.Mark(FVector(0.f, 0.f, C - 1.f), FRotator(0.f, 0.f, 180.f), FVector2D(EastX() - WestX(), SouthY() - NorthY()), MatCeiling);
 
 	// The flush light in the middle of the ceiling, off since the house was shut.
+	// In the finale's house it is on.
 	Place(Build, BedroomProps::CeilingLight, FVector(0.f, 0.f, C - 1.f), FRotator::ZeroRotator,
-		{ { TEXT("Plastic"), F(TEXT("Plastic")) }, { TEXT("Diffuser"), F(TEXT("Diffuser")) } });
+		{ { TEXT("Plastic"), F(TEXT("Plastic")) }, { TEXT("Diffuser"), RoomRestore::IsActive() ? RoomRestore::Glow(this, 4.f) : F(TEXT("Diffuser")) } });
+	if (RoomRestore::IsActive())
+	{
+		RoomRestore::Lamp(this, RoomRoot, FVector(0.f, 0.f, C - 18.f), 520.f, 1200.f);
+	}
 
 	// Water through the ceiling, where the storm has been getting at the roof: over the window and
 	// in two other places, a faint tide-mark with a darker one inside each. Aimed straight up. Every number drawn first.
