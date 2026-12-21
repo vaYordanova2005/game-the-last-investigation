@@ -12,6 +12,29 @@ class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UDecalComponent;
 class UProceduralMeshComponent;
+class UPointLightComponent;
+
+/**
+ * The finale's house: the same rooms before anything happened to them (dev flag -Restored for
+ * now; the transition into it is not decided). While it is on, every builder lays no damage:
+ * Stain() and Crack() make nothing and cobwebs are invisible, so the callers still draw every
+ * random number and nothing else in a room moves. What decay is geometry (debris, holes, broken
+ * glass, the hanged man) each room leaves out itself.
+ */
+namespace RoomRestore
+{
+	bool IsActive();
+
+	/**
+	 * A lit fitting in the finale's house: a warm incandescent point light on Parent (so a swinging
+	 * chandelier carries its light), in candelas. Shadowed by default: an unshadowed light is a
+	 * light through walls (the 10-05 cellar lesson).
+	 */
+	UPointLightComponent* Lamp(AActor* Owner, USceneComponent* Parent, const FVector& Location, float Candelas, float Radius, bool bShadows = true);
+
+	/** The glowing bulb or flame of a lit fitting: unlit warm emissive. */
+	UMaterialInstanceDynamic* Glow(AActor* Owner, float Intensity = 6.f);
+}
 
 /**
  * The surface sets built by Tools/build_art.py from CC0 Poly Haven textures. Each name matches a

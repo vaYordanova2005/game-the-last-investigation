@@ -12,6 +12,43 @@
 #include "Engine/Texture.h"
 #include "UObject/UObjectGlobals.h"
 #include "Algo/Sort.h"
+#include "Misc/CommandLine.h"
+#include "Components/PointLightComponent.h"
+
+bool RoomRestore::IsActive()
+{
+	static const bool bActive = FParse::Param(FCommandLine::Get(), TEXT("Restored"));
+	return bActive;
+}
+
+UPointLightComponent* RoomRestore::Lamp(AActor* Owner, USceneComponent* Parent, const FVector& Location, float Candelas, float Radius, bool bShadows)
+{
+	if (!Owner || !Parent)
+	{
+		return nullptr;
+	}
+	UPointLightComponent* Light = NewObject<UPointLightComponent>(Owner);
+	Light->SetMobility(EComponentMobility::Movable);
+	Light->AttachToComponent(Parent, FAttachmentTransformRules::KeepRelativeTransform);
+	Light->SetRelativeLocation(Location);
+	Light->SetIntensityUnits(ELightUnits::Candelas);
+	Light->SetIntensity(Candelas);
+	Light->SetAttenuationRadius(Radius);
+	Light->SetSourceRadius(4.f);
+	// A tungsten bulb behind a warm shade: about 2700K.
+	Light->SetLightColor(FLinearColor(1.f, 0.74f, 0.48f));
+	Light->SetCastShadows(bShadows);
+	Light->SetVolumetricScatteringIntensity(0.12f);
+	Light->RegisterComponent();
+	Owner->AddInstanceComponent(Light);
+	return Light;
+}
+
+UMaterialInstanceDynamic* RoomRestore::Glow(AActor* Owner, float Intensity)
+{
+	FRoomBuilder Build(Owner, Owner ? Owner->GetRootComponent() : nullptr);
+	return Build.Emissive(FLinearColor(1.f, 0.72f, 0.42f), Intensity);
+}
 
 namespace RoomSurfaces
 {
@@ -732,7 +769,7 @@ UMaterialInstanceDynamic* FRoomBuilder::Cobweb(const FLinearColor& Tint, float O
 	if (Instance)
 	{
 		Instance->SetVectorParameterValue(TEXT("Tint"), Tint);
-		Instance->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+		Instance->SetScalarParameterValue(TEXT("Opacity"), RoomRestore::IsActive() ? 0.f : Opacity);
 		Instance->SetScalarParameterValue(TEXT("Sharpness"), Sharpness);
 		DecalCache.Add(Key, Instance);
 	}
@@ -771,7 +808,7 @@ UDecalComponent* FRoomBuilder::AddDecal(UMaterialInterface* Mat, const FVector& 
 UDecalComponent* FRoomBuilder::Stain(const FRoomSurface& Set, const FVector& Location, const FRotator& Rotation,
 	const FVector2D& SizeUU, const FLinearColor& Tint, float Opacity, float EdgeNoise, float RoughnessScale)
 {
-	if (!Owner || !Set.Set)
+	if (!Owner || !Set.Set || RoomRestore::IsActive())
 	{
 		return nullptr;
 	}
@@ -855,7 +892,7 @@ UDecalComponent* FRoomBuilder::Stain(const FRoomSurface& Set, const FVector& Loc
 UDecalComponent* FRoomBuilder::Crack(const FVector& Location, const FRotator& Rotation, const FVector2D& SizeUU,
 	float Opacity, float Sharpness)
 {
-	if (!Owner)
+	if (!Owner || RoomRestore::IsActive())
 	{
 		return nullptr;
 	}
@@ -1685,6 +1722,17 @@ void FRoomBuilder::Sconce(const FVector& WallPoint, float Yaw, float CandleLengt
 		Sph(At(PanOut + Run[0], Run[1], Top - Length), 0.9f, Wax);
 	}
 	Cyl(At(PanOut, 0.f, CandleBase + CandleLength + 0.5f), Turn, FVector(0.3f, 0.3f, 1.1f), Wick, false);
+
+	// The finale's house: the candle is burning.
+	if (RoomRestore::IsActive())
+	{
+		const FVector Flame = At(PanOut, 0.f, CandleBase + CandleLength + 2.6f);
+		if (UStaticMeshComponent* Tongue = Add(FRoomShapes::Sphere(), Flame, Turn, FVector(1.1f, 1.1f, 3.2f), RoomRestore::Glow(Owner, 12.f), false))
+		{
+			Tongue->SetCastShadow(false);
+		}
+		RoomRestore::Lamp(Owner, ParentComponent, Flame + FVector(0.f, 0.f, 2.f), 180.f, 700.f, /*bShadows*/ false);
+	}
 }
 
 UInstancedStaticMeshComponent* FRoomBuilder::Instances(UStaticMesh* Mesh, UMaterialInterface* Mat)

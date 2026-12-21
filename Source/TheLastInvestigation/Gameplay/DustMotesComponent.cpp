@@ -20,6 +20,13 @@ void UDustMotesComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// The finale's house has been dusted.
+	if (RoomRestore::IsActive())
+	{
+		SetComponentTickEnabled(false);
+		return;
+	}
+
 	Random.Initialize(771402);
 
 	AActor* Owner = GetOwner();

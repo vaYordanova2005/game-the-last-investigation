@@ -7,6 +7,7 @@
 #include "CollisionQueryParams.h"
 #include "StormWindowActor.h"
 #include "DustMotesComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -167,7 +168,11 @@ void ALivingRoomActor::BeginPlay()
 	BuildWallFurniture(Build);
 	BuildChandelier(Build);
 	BuildDamage(Build);
-	BuildDebris(Build);
+	// The finale's house: nothing on the floor.
+	if (!RoomRestore::IsActive())
+	{
+		BuildDebris(Build);
+	}
 
 	SpawnWindows();
 	BuildClues();
@@ -179,7 +184,10 @@ void ALivingRoomActor::CacheMaterials(FRoomBuilder& Build)
 	// Everything the hall has too is at the hall's values, so walking through the door does not
 	// change the house. The new surfaces are held to the same rule — a tenth reflectance or under,
 	// and warm, because the only fill in here is the cold light through three windows.
-	MatPlaster = Build.Surface(RoomSurfaces::Plaster, FLinearColor(0.150f, 0.142f, 0.130f));
+	// The finale's house (RoomRestore): smooth painted plaster, not the cracked photograph.
+	MatPlaster = RoomRestore::IsActive()
+		? Build.Surface(RoomSurfaces::Paint, FLinearColor(0.300f, 0.282f, 0.250f))
+		: Build.Surface(RoomSurfaces::Plaster, FLinearColor(0.150f, 0.142f, 0.130f));
 	MatWallpaper = Build.Surface(RoomSurfaces::Wallpaper, FLinearColor(0.160f, 0.132f, 0.108f));
 	MatWallpaperDark = Build.Surface(RoomSurfaces::Wallpaper, FLinearColor(0.120f, 0.098f, 0.080f));
 	MatWainscot = Build.Surface(RoomSurfaces::Wainscot, FLinearColor(2.1f, 3.3f, 3.5f));
@@ -515,7 +523,7 @@ void ALivingRoomActor::BuildWallFinish(FRoomBuilder& Build)
 			const float A = R.U0 + Strip * StripWidth;
 			const float Bottom = Dado + 4.f + Random.FRandRange(0.f, 24.f);
 			const float Top = Rail - 3.f - Random.FRandRange(0.f, 30.f);
-			WallFill(Build, R.Wall, A, A + StripWidth - 0.3f, Bottom, Top, (Strip % 2) ? MatWallpaper.Get() : MatWallpaperDark.Get(), 0.5f);
+			if (!RoomRestore::IsActive()) WallFill(Build, R.Wall, A, A + StripWidth - 0.3f, Bottom, Top, (Strip % 2) ? MatWallpaper.Get() : MatWallpaperDark.Get(), 0.5f);
 		}
 
 		// The picture rail and the cornice. The cornice on the east wall has lost a length, and the
@@ -683,6 +691,21 @@ void ALivingRoomActor::BuildFireplace(FRoomBuilder& Build)
 	Build.Box(FVector((BoxBack + Face) * 0.5f, H, BoxTop - 1.f), FRotator::ZeroRotator, FVector(FireboxDepth, FireboxWidth, 2.f), MatSoot, false);
 	Build.Box(FVector(BoxBack + 6.f, H, BoxTop - 6.f), FRotator::ZeroRotator, FVector(10.f, FireboxWidth - 16.f, 8.f), MatShadow, false);
 	Build.Box(FVector((BoxBack + Face) * 0.5f, H, F + 1.f), FRotator::ZeroRotator, FVector(FireboxDepth, FireboxWidth, 2.f), MatSoot, false);
+
+	// The finale's house: a fire in the grate. Two logs across a bed of embers, and the light the
+	// embers throw, low, orange and shadowed, so the fender and the chairs stand in it.
+	if (RoomRestore::IsActive())
+	{
+		const float GrateX = (BoxBack + Face) * 0.5f;
+		Build.Box(FVector(GrateX, H, F + 3.5f), FRotator::ZeroRotator, FVector(FireboxDepth - 14.f, FireboxWidth - 40.f, 3.f), Build.Emissive(FLinearColor(1.f, 0.32f, 0.06f), 8.f), false)->SetCastShadow(false);
+		Build.Cyl(FVector(GrateX - 4.f, H - 6.f, F + 10.f), FRotator(0.f, 0.f, 90.f + 8.f), FVector(13.f, 13.f, 72.f), MatSoot, false);
+		Build.Cyl(FVector(GrateX + 6.f, H + 8.f, F + 18.f), FRotator(0.f, 14.f, 90.f - 6.f), FVector(11.f, 11.f, 64.f), MatSoot, false);
+		Build.Sph(FVector(GrateX + 2.f, H, F + 26.f), 26.f, Build.Emissive(FLinearColor(1.f, 0.42f, 0.10f), 10.f))->SetCastShadow(false);
+		if (UPointLightComponent* Fire = RoomRestore::Lamp(this, RoomRoot, FVector(Face + 20.f, H, F + 30.f), 900.f, 1300.f))
+		{
+			Fire->SetLightColor(FLinearColor(1.f, 0.50f, 0.20f));
+		}
+	}
 
 	// The surround: plinths, jambs, a lintel with a keystone, a frieze, and the mantel shelf on it.
 	// Every piece its own stone, standing proud of the breast.
@@ -963,6 +986,13 @@ void ALivingRoomActor::BuildSeating(FRoomBuilder& Build)
 		// Modelled lit. The flame goes to glass, which is nearly nothing: a lamp this long out has
 		// no flame in it, not a black one.
 		Lamp->SetMaterial(2, MatGlass);
+		// The finale's house: the lamp is lit, a low flame behind its chimney.
+		if (RoomRestore::IsActive())
+		{
+			Lamp->SetMaterial(2, RoomRestore::Glow(this, 3.f));
+			Lamp->SetCastShadow(false); // its own flame is inside it
+			RoomRestore::Lamp(this, RoomRoot, LampTable + FVector(-10.f, -6.f, LampTableHeight + 32.f), 110.f, 700.f);
+		}
 		FRoomShapes::TintSlots(Lamp, FLinearColor(0.50f, 0.45f, 0.38f), 1);
 	}
 	Footprints.Add(FBox2D(FVector2D(LampTable.X - 44.f, LampTable.Y - 44.f), FVector2D(LampTable.X + 44.f, LampTable.Y + 44.f)));
@@ -1242,8 +1272,24 @@ void ALivingRoomActor::BuildChandelier(FRoomBuilder& Build)
 	}
 	if (UStaticMeshComponent* Body = Hang.Prop(RoomProps::Chandelier, FVector(0.f, 0.f, -Chain), FRotator(0.f, 40.f, 0.f), 92.f, false))
 	{
-		FRoomShapes::TintSlots(Body, FLinearColor(0.24f, 0.21f, 0.17f), 0);
-		FRoomShapes::TintSlots(Body, FLinearColor(0.55f, 0.55f, 0.56f), 1);
+		FRoomShapes::TintSlots(Body, RoomRestore::IsActive() ? FLinearColor(0.55f, 0.46f, 0.32f) : FLinearColor(0.24f, 0.21f, 0.17f), 0);
+		FRoomShapes::TintSlots(Body, RoomRestore::IsActive() ? FLinearColor(0.85f, 0.85f, 0.86f) : FLinearColor(0.55f, 0.55f, 0.56f), 1);
+	}
+	// The finale's house: lit, every drop on its arm.
+	if (RoomRestore::IsActive())
+	{
+		RoomRestore::Lamp(this, ChandelierPivot, FVector(0.f, 0.f, -Chain - 50.f), 1500.f, 1400.f, /*bShadows*/ false);
+		// A room this size is not lit by one fitting: a grid of soft fills under the ceiling, so no
+		// corner of it is black, and a pair of sconces on the long walls.
+		for (int32 IX = 0; IX < 3; ++IX)
+		{
+			for (int32 IY = 0; IY < 3; ++IY)
+			{
+				const FVector Fill(FMath::Lerp(WestX(), EastX(), (IX + 0.5f) / 3.f), FMath::Lerp(NorthY(), SouthY(), (IY + 0.5f) / 3.f), CeilingZ() - 60.f);
+				RoomRestore::Lamp(this, RoomRoot, Fill, 30.f, 700.f, /*bShadows*/ false);
+			}
+		}
+		return;
 	}
 	FRandomStream Drops(4177);
 	for (int32 i = 0; i < 5; ++i)
@@ -1593,7 +1639,8 @@ void ALivingRoomActor::BuildClues()
 			Frame->SetMaterial(2, PhotoGlass);
 		}
 		// And a small one gone over on its face: roll 90 turns its face, +Y, to the commode's top.
-		if (UStaticMeshComponent* Frame = B.PropSeated(RoomProps::PhotoFrame, FVector(-2.f, -8.f, 0.f), FRotator(0.f, 70.f, 90.f), 18.f, false))
+		// Standing, in the finale's house.
+		if (UStaticMeshComponent* Frame = B.PropSeated(RoomProps::PhotoFrame, FVector(-2.f, -8.f, 0.f), RoomRestore::IsActive() ? FRotator(0.f, 20.f, 0.f) : FRotator(0.f, 70.f, 90.f), 18.f, false))
 		{
 			Frame->SetMaterial(0, PhotoGlass);
 			FRoomShapes::TintSlots(Frame, FLinearColor(0.35f, 0.32f, 0.30f), 2);
@@ -1622,17 +1669,21 @@ void ALivingRoomActor::BuildClues()
 	}
 
 	// The mantel clock, face down on the hearth where it fell.
-	if (AClueActor* Clock = SpawnClue(FVector(BreastX() + 36.f, H + 34.f, F + 4.f), FRotator::ZeroRotator))
+	// In the finale's house it stands on the mantel shelf, in the gap the dust left round it, facing
+	// the room (its +Y turned to +X).
+	const bool bOnMantel = RoomRestore::IsActive();
+	const FVector ClockAt = bOnMantel ? FVector(BreastX() + 14.f, H + 8.f, F + MantelHeight) : FVector(BreastX() + 36.f, H + 34.f, F + 4.f);
+	if (AClueActor* Clock = SpawnClue(ClockAt, FRotator::ZeroRotator))
 	{
 		FRoomBuilder B(Clock, Clock->GetRootScene());
 		// mantel_clock_01 faces its local +Y; roll 90 puts that face on the marble.
-		if (UStaticMeshComponent* Mesh = B.PropSeated(RoomProps::MantelClock, FVector::ZeroVector, FRotator(0.f, 70.f, 90.f), 0.f))
+		if (UStaticMeshComponent* Mesh = B.PropSeated(RoomProps::MantelClock, FVector::ZeroVector, bOnMantel ? FRotator(0.f, -90.f, 0.f) : FRotator(0.f, 70.f, 90.f), 0.f))
 		{
 			FRoomShapes::TintSlots(Mesh, FLinearColor(0.55f, 0.50f, 0.45f), 0);
 			Mesh->SetMaterial(1, MatGlass);
 		}
 		FRandomStream Shards(1104);
-		for (int32 i = 0; i < 8; ++i)
+		for (int32 i = 0; i < (bOnMantel ? 0 : 8); ++i)
 		{
 			B.Box(FVector(Shards.FRandRange(-26.f, 26.f), Shards.FRandRange(-26.f, 26.f), 0.3f), FRotator(0.f, Shards.FRandRange(0.f, 360.f), 0.f),
 				FVector(Shards.FRandRange(1.5f, 5.f), Shards.FRandRange(1.f, 3.5f), 0.4f), MatGlass, false);

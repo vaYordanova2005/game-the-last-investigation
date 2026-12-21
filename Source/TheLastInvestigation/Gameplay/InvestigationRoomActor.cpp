@@ -304,6 +304,20 @@ void AInvestigationRoomActor::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// The finale's house is lit by its own lamps: a warm grade, no blue drift in the shadows, and
+	// the frame opened up.
+	if (RoomRestore::IsActive() && PostProcess)
+	{
+		FPostProcessSettings& PP = PostProcess->Settings;
+		PP.ColorSaturation = FVector4(0.92f, 0.92f, 0.92f, 1.f);
+		PP.ColorGainShadows = FVector4(1.f, 0.97f, 0.94f, 1.f);
+		PP.VignetteIntensity = 0.3f;
+		// A lit house is lit everywhere: a stop brighter, so what the lamps do not reach directly is
+		// dim, not black.
+		PP.AutoExposureBias -= 0.5f;
+		PP.FilmGrainIntensity = 0.2f;
+	}
+
 	ApplySurfaceMaterial();
 	SpawnOccupants();
 }
