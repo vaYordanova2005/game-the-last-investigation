@@ -899,6 +899,13 @@ void ACorridorActor::BuildCeiling(FRoomBuilder& Build)
 		const FVector EastLight(Setup.StartDoorCenterX, CenterY(), H);
 		Build.Cyl(EastLight - FVector(0.f, 0.f, 3.f), FRotator::ZeroRotator, FVector(34.f, 34.f, 6.f), RoomRestore::Glow(this, 4.f), false)->SetCastShadow(false);
 		RoomRestore::Lamp(this, CorridorRoot, EastLight - FVector(0.f, 0.f, 20.f), 450.f, 900.f, /*bShadows*/ false);
+		// And one at the west end, by the archway onto the gallery, where the corridor starts.
+		const FVector WestLight(-1000.f, CenterY(), H);
+		Build.Cyl(WestLight - FVector(0.f, 0.f, 3.f), FRotator::ZeroRotator, FVector(34.f, 34.f, 6.f), RoomRestore::Glow(this, 4.f), false)->SetCastShadow(false);
+		RoomRestore::Lamp(this, CorridorRoot, WestLight - FVector(0.f, 0.f, 20.f), 450.f, 900.f, /*bShadows*/ false);
+		const FVector MidLight(-580.f, CenterY(), H);
+		Build.Cyl(MidLight - FVector(0.f, 0.f, 3.f), FRotator::ZeroRotator, FVector(34.f, 34.f, 6.f), RoomRestore::Glow(this, 4.f), false)->SetCastShadow(false);
+		RoomRestore::Lamp(this, CorridorRoot, MidLight - FVector(0.f, 0.f, 20.f), 450.f, 900.f, /*bShadows*/ false);
 	}
 
 	// Water stains, spreading out from the hole and down the length of the ceiling.
