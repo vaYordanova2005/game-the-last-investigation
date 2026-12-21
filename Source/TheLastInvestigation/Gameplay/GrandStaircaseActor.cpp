@@ -1517,6 +1517,14 @@ void AGrandStaircaseActor::BuildChandelier(FRoomBuilder& Build)
 		{
 			RoomRestore::Lamp(this, RootComponent, FVector(GalleryEdgeX() - 120.f, GY, 300.f), 260.f, 700.f, /*bShadows*/ false);
 		}
+		// Flush ceiling lights over the gallery outside the corridor's archway, where the walk starts.
+		const float GX = (GalleryEdgeX() + EastX()) * 0.5f;
+		for (const float GY : { NorthY() + 120.f, Setup.CenterY, SouthY() - 120.f })
+		{
+			const FVector At(GX, GY, CeilingZ);
+			Build.Cyl(At - FVector(0.f, 0.f, 4.f), FRotator::ZeroRotator, FVector(36.f, 36.f, 7.f), RoomRestore::Glow(this, 4.f), false)->SetCastShadow(false);
+			RoomRestore::Lamp(this, RootComponent, At - FVector(0.f, 0.f, 25.f), 300.f, 800.f, /*bShadows*/ false);
+		}
 		return;
 	}
 
