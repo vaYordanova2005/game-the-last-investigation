@@ -29,4 +29,5 @@ namespace NotebookEntries
 	// The ids the rooms hand to the things that carry them.
 	inline const FName TripPhoto(TEXT("TripPhoto"));
 	inline const FName WeddingPhoto(TEXT("WeddingPhoto"));
+	inline const FName CarPhoto(TEXT("CarPhoto"));
 }
