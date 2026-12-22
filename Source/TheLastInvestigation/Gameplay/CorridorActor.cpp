@@ -1303,7 +1303,7 @@ void ACorridorActor::Tick(float DeltaTime)
 			{
 				const FVector Local = GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation());
 				const bool bInCorridor = Local.Y > NorthFace() && Local.Y < SouthFace();
-				bFar = bInCorridor && Horror && Horror->IsWomanGone() && FVector::Dist2D(Local, Figures->GetRelativeLocation()) > 800.f;
+				bFar = bInCorridor && Horror && Horror->IsWomanGone() && !Horror->IsHangingDue() && FVector::Dist2D(Local, Figures->GetRelativeLocation()) > 800.f;
 			}
 		}
 		bFiguresThisStrike = bFar && (Strike % 3 == 2);
@@ -1463,6 +1463,9 @@ void ACorridorActor::SpawnHorror()
 		const FVector2D Corner(EastFace() - ANurseryActor::RoomWidth, SouthFace() + Setup.WallThickness);
 		HorrorSetup.Nursery = FBox2D(Corner, Corner + FVector2D(ANurseryActor::RoomWidth, ANurseryActor::RoomDepth));
 		HorrorSetup.MusicBox = Nursery ? Nursery->GetMusicBoxSpot() : FVector(Corner, 130.f);
+		HorrorSetup.StudyDoorX = StudyDoorU;
+		HorrorSetup.CorridorHeight = Setup.Height;
+		HorrorSetup.Storm = LeadStorm;
 		Horror->Configure(HorrorSetup);
 		Horror->FinishSpawning(Transform);
 	}

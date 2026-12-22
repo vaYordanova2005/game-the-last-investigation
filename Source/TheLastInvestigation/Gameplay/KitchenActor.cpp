@@ -1,4 +1,5 @@
 #include "KitchenActor.h"
+#include "HorrorStirComponent.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
 #include "StormWindowActor.h"
@@ -1432,6 +1433,24 @@ void AKitchenActor::BuildTable(FRoomBuilder& Build)
 			// were the palest things on the floor. Warmed and held to about 0.06, under the table's
 			// scrubbed top, so they are the same kitchen and not a white set.
 			FRoomShapes::TintSlots(Chair, FLinearColor(0.42f, 0.355f, 0.32f));
+			if (&Seat == &Seats[2])
+			{
+				// A horror moment (AHorrorDirectorActor): the one on the near side is pulled out from the
+				// table, as for somebody to sit down. Clear of the south wall's worktop where it ends.
+				FHorrorStir Stir;
+				Stir.Name = TEXT("the kitchen chair");
+				Stir.Room = FBox(FVector(WestX(), NorthY(), F - 40.f), FVector(EastX(), SouthY(), F + 60.f));
+				Stir.Dwell = 3.f;
+				// Heard behind his back and not seen, it was lost (the user, 12-22).
+				Stir.bInView = true;
+				Stir.Point = Seat.At + FVector(0.f, 20.f, 60.f);
+				Stir.MinDistance = 150.f;
+				Stir.Sound = TEXT("horror_kitchen_chair");
+				Stir.Seconds = 0.9f;
+				const FVector From = Chair->GetRelativeLocation();
+				Stir.Move = [Chair, From](float A) { Chair->SetRelativeLocation(From + FVector(-4.f, 46.f, 0.f) * FMath::InterpEaseInOut(0.f, 1.f, A, 1.8f)); };
+				UHorrorStirComponent::Add(this, MoveTemp(Stir));
+			}
 		}
 		Footprints.Add(FBox2D(FVector2D(Seat.At.X - 36.f, Seat.At.Y - 36.f), FVector2D(Seat.At.X + 36.f, Seat.At.Y + 36.f)));
 	}

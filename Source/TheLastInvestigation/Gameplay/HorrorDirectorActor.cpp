@@ -1,11 +1,21 @@
 #include "HorrorDirectorActor.h"
+#include "CellarActor.h"
+#include "DarkroomActor.h"
 #include "DetectiveCharacter.h"
+#include "HallDoorActor.h"
+#include "HorrorStirComponent.h"
+#include "KeyPickupActor.h"
+#include "LibraryActor.h"
+#include "MasterBedroomActor.h"
 #include "RoomBuildLibrary.h"
+#include "StormWindowActor.h"
+#include "StudyActor.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
@@ -15,6 +25,11 @@
 namespace
 {
 	const TCHAR* HorrorWomanModel = TEXT("figure_woman");
+	/** Her in the darkroom (make_scare_woman.py), and where her eyes are in it. */
+	const TCHAR* HorrorScareModel = TEXT("figure_woman_scare");
+	const FVector HorrorScareEye(2.2f, 13.4f, 151.1f);
+	/** Brought up so they are level with his. */
+	constexpr float HorrorScareScale = 164.f / 151.1f;
 	const TCHAR* HorrorGirlModel = TEXT("figure_girl");
 	/** Eye heights of the two (make_figures.py: 168 and 148 tall). */
 	constexpr float HorrorWomanEye = 156.f;
@@ -50,6 +65,34 @@ namespace
 	/** And once seen she is there at least this long, whatever he does. */
 	constexpr float HorrorLeastSeen = 0.9f;
 	constexpr float HorrorSeenAfterDark = 1.2f;
+
+	/** From the library's arch to the book, and the longest the ladder waits to be looked at. */
+	constexpr float HorrorBookAfter = 0.5f;
+	constexpr float HorrorLadderLatest = 10.f;
+	/** From the print on the line to her, and how long she waits for him to turn round. */
+	constexpr float HorrorDarkAfter = 0.8f;
+	constexpr float HorrorDarkLatest = 7.f;
+	/** Short: a glimpse, right in his face (the user, 12-22: over a second was far too long). */
+	constexpr float HorrorDarkLook = 0.4f;
+	/** The lights out as she goes. */
+	constexpr float HorrorDarkOut = 0.55f;
+
+	/** From the case file back on its shelf to the chair, and the longest it waits for his back. */
+	constexpr float HorrorChairAfter = 1.0f;
+	constexpr float HorrorChairLatest = 6.f;
+	/** Past the study's door, from east of it to west without a stop, this far either side in this long.
+	 *  Stopping in the doorway to look at him was tried twice and taken out (the user, 12-22). */
+	constexpr float HorrorPassHalf = 150.f;
+	constexpr float HorrorPassSeconds = 0.8f;
+	/** It comes only when he is this near, and the doorway this close to the middle of his view. */
+	constexpr float HorrorPassNear = 430.f;
+	constexpr float HorrorPassView = 15.f;
+	constexpr float HorrorPassLight = 45.f;
+	/** The hanged one: how near he may be when the sky goes. */
+	/** A small thing is only seen from close by: the duck is in the bath's shadow until the lantern is over it. */
+	constexpr float HorrorQuietSeen = 150.f;
+	constexpr float HorrorHangedNear = 220.f;
+	constexpr float HorrorHangedLight = 160.f;
 }
 
 AHorrorDirectorActor::AHorrorDirectorActor()
@@ -61,7 +104,12 @@ AHorrorDirectorActor::AHorrorDirectorActor()
 
 UStaticMeshComponent* AHorrorDirectorActor::BuildFigure(FRoomBuilder& Build, bool bGirl, const FVector& Location, float Yaw, UMaterialInterface* Silhouette)
 {
-	UStaticMeshComponent* Mesh = Build.Prop(bGirl ? HorrorGirlModel : HorrorWomanModel, Location, FRotator(0.f, Yaw, 0.f), 0.f, /*bBlockingCollision*/ false);
+	return BuildFigure(Build, bGirl ? HorrorGirlModel : HorrorWomanModel, bGirl, Location, Yaw, Silhouette);
+}
+
+UStaticMeshComponent* AHorrorDirectorActor::BuildFigure(FRoomBuilder& Build, const TCHAR* Model, bool bGirl, const FVector& Location, float Yaw, UMaterialInterface* Silhouette)
+{
+	UStaticMeshComponent* Mesh = Build.Prop(Model, Location, FRotator(0.f, Yaw, 0.f), 0.f, /*bBlockingCollision*/ false);
 	if (!Mesh)
 	{
 		return nullptr;
@@ -176,6 +224,64 @@ void AHorrorDirectorActor::BeginPlay()
 		GirlMesh->SetVisibility(false);
 	}
 
+	DarkWomanMesh = BuildFigure(Build, HorrorScareModel, false, FVector::ZeroVector, 0.f, nullptr);
+	if (DarkWomanMesh)
+	{
+		// The drowned grey, the white eyes and the teeth as they are baked; the hair black with wet.
+		const TPair<const TCHAR*, FLinearColor> Tints[] = {
+			{ TEXT("Skin"), FLinearColor(0.80f, 0.80f, 0.80f) }, { TEXT("Eyes"), FLinearColor(1.f, 1.f, 1.f) },
+			{ TEXT("Teeth"), FLinearColor(0.35f, 0.31f, 0.24f) }, { TEXT("Hair"), FLinearColor(0.03f, 0.03f, 0.03f) },
+			{ TEXT("Dress"), FLinearColor(0.20f, 0.20f, 0.20f) } };
+		for (const TPair<const TCHAR*, FLinearColor>& Tint : Tints)
+		{
+			const int32 Slot = DarkWomanMesh->GetMaterialIndex(FName(Tint.Key));
+			UMaterialInstanceDynamic* Mat = Slot == INDEX_NONE ? nullptr : Cast<UMaterialInstanceDynamic>(DarkWomanMesh->GetMaterial(Slot));
+			if (!Mat && Slot != INDEX_NONE)
+			{
+				Mat = UMaterialInstanceDynamic::Create(DarkWomanMesh->GetMaterial(Slot), DarkWomanMesh);
+				DarkWomanMesh->SetMaterial(Slot, Mat);
+			}
+			if (Mat)
+			{
+				Mat->SetVectorParameterValue(TEXT("Tint"), Tint.Value);
+			}
+		}
+		DarkWomanMesh->SetRelativeScale3D(DarkWomanMesh->GetRelativeScale3D() * HorrorScareScale);
+		DarkWomanMesh->SetTextureForceResidentFlag(true);
+		// Her own light, whatever he holds and wherever he turned: a flame's from low on one side, and
+		// the safelight's red from behind her shoulders. The lantern itself burned her white.
+		DarkWomanMesh->SetLightingChannels(false, false, true);
+		// Shadowed by her alone (nothing else but his hand is on the channel): without it the red behind
+		// her came through her head and lit the inside of the mouth.
+		DarkWomanMesh->SetCastShadow(true);
+		struct FOwnLight { const TCHAR* Name; FVector Off; float Candelas; FLinearColor Colour; };
+		const FOwnLight Lights[] = {
+			{ TEXT("DarkWomanFlame"), FVector(-26.f, 40.f, -30.f), 6.f, FLinearColor(1.f, 0.55f, 0.28f) },
+			{ TEXT("DarkWomanRedEast"), FVector(55.f, -20.f, 35.f), 40.f, FLinearColor(1.f, 0.03f, 0.02f) },
+			{ TEXT("DarkWomanRedWest"), FVector(-50.f, 10.f, 45.f), 14.f, FLinearColor(1.f, 0.03f, 0.02f) } };
+		for (const FOwnLight& L : Lights)
+		{
+			UPointLightComponent* Light = NewObject<UPointLightComponent>(this, L.Name);
+			Light->SetMobility(EComponentMobility::Movable);
+			Light->AttachToComponent(DarkWomanMesh, FAttachmentTransformRules::KeepRelativeTransform);
+			Light->SetRelativeLocation(HorrorScareEye + L.Off);
+			Light->SetLightingChannels(false, false, true);
+			Light->SetIntensityUnits(ELightUnits::Candelas);
+			Light->SetIntensity(L.Candelas);
+			Light->SetAttenuationRadius(170.f);
+			Light->SetSourceRadius(4.f);
+			Light->SetLightColor(L.Colour);
+			Light->SetCastShadows(true);
+			Light->SetVolumetricScatteringIntensity(0.f);
+			Light->SetIndirectLightingIntensity(0.f);
+			Light->RegisterComponent();
+			AddInstanceComponent(Light);
+		}
+		DarkWomanMesh->SetVisibility(false, /*bPropagateToChildren*/ true);
+	}
+
+	BuildStudyShapes(Build);
+
 	FaceSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Sounds/horror_face.horror_face"));
 	if (FaceSound)
 	{
@@ -194,9 +300,22 @@ void AHorrorDirectorActor::BeginPlay()
 			WomanMesh->SetVisibility(false, /*bPropagateToChildren*/ true);
 		}
 	}
+	else if (Held == TEXT("library") || Held == TEXT("cellar") || Held == TEXT("darkroom") || Held == TEXT("study") || Held == TEXT("quiet") || Held == TEXT("turn"))
+	{
+		ShotStep = Held;
+	}
 	else if (!Held.IsEmpty())
 	{
 		bHeldForShot = true;
+		if (Held == TEXT("passing") && PasserMesh)
+		{
+			PasserMesh->SetVisibility(true);
+			PasserLight->SetVisibility(true);
+		}
+		if (Held == TEXT("hanged") && HangedRoot)
+		{
+			HangedRoot->SetVisibility(true, true);
+		}
 		if (GirlMesh)
 		{
 			GirlMesh->SetVisibility(Held == TEXT("girl"));
@@ -273,6 +392,535 @@ void AHorrorDirectorActor::Tick(float DeltaTime)
 	TickWoman(DeltaTime, LocalEye, LocalLook, LocalFeet, Detective);
 	TickGirl(DeltaTime, LocalEye, LocalLook, LocalFeet, Detective);
 	TickFace(Detective);
+
+	FindRooms();
+	SetOffForShot(Detective);
+	const FVector OnFloor = LocalFeet - FVector(0.f, 0.f, Detective->GetSimpleCollisionHalfHeight());
+	TickLibrary(DeltaTime, LocalEye, LocalLook, OnFloor, Detective);
+	TickCellar(OnFloor, Detective);
+	TickDarkroom(DeltaTime, LocalEye, LocalLook, OnFloor, Detective);
+	TickStudy(DeltaTime, LocalEye, LocalLook, OnFloor, Detective);
+	TickHanged(DeltaTime, LocalEye, LocalLook, OnFloor, Detective);
+	TickQuiet(DeltaTime, LocalEye, LocalLook, OnFloor, Detective);
+}
+
+void AHorrorDirectorActor::FindRooms()
+{
+	if (Library && Cellar && CellarDoor && Darkroom && Study && StudyDoor)
+	{
+		return;
+	}
+	for (TActorIterator<ALibraryActor> It(GetWorld()); It; ++It)
+	{
+		Library = *It;
+	}
+	for (TActorIterator<ACellarActor> It(GetWorld()); It; ++It)
+	{
+		Cellar = *It;
+	}
+	for (TActorIterator<AStudyActor> It(GetWorld()); It; ++It)
+	{
+		Study = *It;
+	}
+	for (TActorIterator<ADarkroomActor> It(GetWorld()); It; ++It)
+	{
+		Darkroom = *It;
+	}
+	for (TActorIterator<AHallDoorActor> It(GetWorld()); It; ++It)
+	{
+		if (It->GetRequiredKey() == HouseKeys::Cellar)
+		{
+			CellarDoor = *It;
+		}
+		// The study's needs no key, so it is known by where it hangs: in the corridor's north wall.
+		const FVector At = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
+		if (FVector::Dist2D(At, FVector(Setup.StudyDoorX, Setup.Corridor.Min.Y, 0.f)) < 90.f && FMath::Abs(At.Z) < 60.f)
+		{
+			StudyDoor = *It;
+		}
+	}
+}
+
+void AHorrorDirectorActor::SetOffForShot(ADetectiveCharacter* Detective)
+{
+	if (ShotStep.IsEmpty() || bShotSetOff || GetWorld()->GetTimeSeconds() < 4.f)
+	{
+		return;
+	}
+	bShotSetOff = true;
+	if (ShotStep == TEXT("library"))
+	{
+		Detective->AddKey(HouseKeys::MusicBox);
+	}
+	else if (ShotStep == TEXT("study") && StudyDoor)
+	{
+		StudyDoor->Unlock();
+		StudyDoor->Interact(Detective);
+		Detective->AddKey(HouseKeys::CaseFile);
+	}
+	else if (ShotStep == TEXT("cellar") && CellarDoor)
+	{
+		Detective->AddKey(HouseKeys::Cellar);
+		CellarDoor->Interact(Detective);
+	}
+}
+
+void AHorrorDirectorActor::TickLibrary(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective)
+{
+	if (Books.Phase == EPhase::Done || !Library || Detective->IsExamining())
+	{
+		return;
+	}
+	// The book from outside, so it is what brings him in; the ladder only once he is there to see it.
+	const bool bInside = Library->Contains(Feet);
+	if (Books.Phase == EPhase::Waiting ? !Library->IsAtArch(Feet) : !bInside)
+	{
+		return;
+	}
+	Books.Time += DeltaTime;
+	if (Books.Phase == EPhase::Waiting)
+	{
+		if (Books.Time > HorrorBookAfter)
+		{
+			Library->DropBook();
+			PlayAt(TEXT("horror_book"), Library->BookLanding(), 1.f, 550.f, 1600.f);
+			Books.Enter(EPhase::Standing);
+			UE_LOG(LogTemp, Log, TEXT("Horror: a book falls in the library"));
+		}
+	}
+	// Once the book has landed and he has looked round, so he sees it go.
+	else if (Books.Time > ALibraryActor::BookSlide + ALibraryActor::BookFall + 0.4f
+		&& (HasBeenSeen(Books, DeltaTime, Eye, Look, Library->LadderMiddle(), Detective) || Books.Time > HorrorLadderLatest))
+	{
+		UE_LOG(LogTemp, Log, TEXT("Horror: the ladder rolls (%.1f s after the book)"), Books.Time);
+		Library->RollLadder();
+		PlayAt(TEXT("horror_ladder"), Library->LadderMiddle(), 0.9f, 250.f, 1400.f);
+		Books.Enter(EPhase::Done);
+	}
+}
+
+UPointLightComponent* AHorrorDirectorActor::ColdLight(const TCHAR* Name, const FVector& Location, float Candelas, float Radius)
+{
+	UPointLightComponent* Light = NewObject<UPointLightComponent>(this, Name);
+	Light->SetMobility(EComponentMobility::Movable);
+	Light->AttachToComponent(HorrorRoot, FAttachmentTransformRules::KeepRelativeTransform);
+	Light->SetRelativeLocation(Location);
+	Light->SetIntensityUnits(ELightUnits::Candelas);
+	Light->SetIntensity(Candelas);
+	Light->SetAttenuationRadius(Radius);
+	Light->SetSourceRadius(12.f);
+	Light->SetSpecularScale(0.2f);
+	Light->SetLightColor(FLinearColor(0.55f, 0.70f, 1.f));
+	Light->SetCastShadows(true);
+	Light->SetVisibility(false);
+	Light->RegisterComponent();
+	AddInstanceComponent(Light);
+	return Light;
+}
+
+void AHorrorDirectorActor::BuildStudyShapes(FRoomBuilder& Build)
+{
+	UMaterialInterface* Shadow = Build.Flat(FLinearColor(0.002f, 0.002f, 0.002f), 1.f);
+	const float MidY = Setup.Corridor.GetCenter().Y;
+
+	// Past the study's door, going west (local +Y is the front, so a quarter turn), black against the
+	// corridor's far wall: the light stands between it and the wall, and throws its shadow into the room.
+	PasserMesh = BuildFigure(Build, false, FVector(Setup.StudyDoorX, MidY - 25.f, 3.f), 90.f, Shadow);
+	if (PasserMesh)
+	{
+		PasserMesh->SetRelativeScale3D(PasserMesh->GetRelativeScale3D() * HorrorWomanScale);
+		PasserMesh->SetVisibility(false);
+	}
+	PasserLight = ColdLight(TEXT("PasserLight"), FVector(Setup.StudyDoorX, Setup.Corridor.Max.Y - 45.f, 235.f), HorrorPassLight, 520.f);
+
+	// The man off the bedroom's hook, all shadow, on a rope from the ceiling just inside the archway.
+	HangedRoot = NewObject<USceneComponent>(this, TEXT("HangedRoot"));
+	HangedRoot->SetMobility(EComponentMobility::Movable);
+	HangedRoot->AttachToComponent(HorrorRoot, FAttachmentTransformRules::KeepRelativeTransform);
+	HangedRoot->SetRelativeLocation(FVector(Setup.Corridor.Min.X + 70.f, MidY, AMasterBedroomActor::HangedManDrop + 34.f));
+	HangedRoot->RegisterComponent();
+	AddInstanceComponent(HangedRoot);
+	FRoomBuilder Hang(this, HangedRoot);
+	for (const TCHAR* Model : { TEXT("bedroom_hanged_man"), TEXT("bedroom_hanged_man_head") })
+	{
+		if (UStaticMeshComponent* Part = Hang.Prop(Model, FVector::ZeroVector, FRotator(0.f, -78.f, 0.f), 0.f, /*bBlockingCollision*/ false))
+		{
+			for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
+			{
+				Part->SetMaterial(Slot, Shadow);
+			}
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->SetReceivesDecals(false);
+		}
+	}
+	const float Up = Setup.CorridorHeight - HangedRoot->GetRelativeLocation().Z;
+	if (UStaticMeshComponent* Rope = Hang.Add(FRoomShapes::Cylinder(), FVector(0.f, 0.f, Up * 0.5f), FRotator::ZeroRotator, FVector(3.f, 3.f, Up + 4.f), Shadow, false))
+	{
+		Rope->SetReceivesDecals(false);
+	}
+	HangedLight = ColdLight(TEXT("HangedLight"), FVector(Setup.Corridor.Min.X - 60.f, MidY, 215.f), HorrorHangedLight, 900.f);
+	HangedLight->AttachToComponent(HangedRoot, FAttachmentTransformRules::KeepWorldTransform);
+	HangedRoot->SetVisibility(false, true);
+}
+
+void AHorrorDirectorActor::TickQuiet(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective)
+{
+	SinceQuiet += DeltaTime;
+	if (Quiet.IsEmpty())
+	{
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			TInlineComponentArray<UHorrorStirComponent*> Found(*It);
+			Quiet.Append(Found);
+		}
+		return;
+	}
+	if (Detective->IsNotebookOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining())
+	{
+		return;
+	}
+	const bool bForced = ShotStep == TEXT("quiet");
+	const FTransform& Frame = GetActorTransform();
+	for (UHorrorStirComponent* Stir : Quiet)
+	{
+		if (!Stir || Stir->IsDone())
+		{
+			continue;
+		}
+		const FHorrorStir& What = Stir->Get();
+		const FTransform& Room = Stir->GetOwner()->GetActorTransform();
+		const FVector InRoom = Room.InverseTransformPosition(Frame.TransformPosition(Feet));
+		if (!What.Room.IsInsideOrOn(InRoom))
+		{
+			// Counted from when he last came in; what he has seen stays seen.
+			Stir->InRoom = 0.f;
+			continue;
+		}
+		Stir->InRoom += DeltaTime;
+		const FVector Point = Frame.InverseTransformPosition(Room.TransformPosition(What.Point));
+		const float Off = AngleOff(Eye, Look, Point);
+		if (What.bAfterSeen && !Stir->bSeen)
+		{
+			const float Full = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct((Point - Eye).GetSafeNormal(), Look.GetSafeNormal())), -1.f, 1.f)));
+			Stir->LookedAt = Full < HorrorInView && FVector::Dist2D(Feet, Point) < HorrorQuietSeen ? Stir->LookedAt + FMath::Min(DeltaTime, 0.1f) : 0.f;
+			Stir->bSeen = Stir->LookedAt > 0.6f;
+		}
+		if (Stir->InRoom < What.Dwell || (!bForced && SinceQuiet < 20.f))
+		{
+			continue;
+		}
+		if (What.bInView)
+		{
+			const float Full = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct((Point - Eye).GetSafeNormal(), Look.GetSafeNormal())), -1.f, 1.f)));
+			Stir->LookedAt = Full < HorrorInView ? Stir->LookedAt + FMath::Min(DeltaTime, 0.1f) : 0.f;
+			if (Stir->LookedAt < HorrorSeenAfter)
+			{
+				continue;
+			}
+		}
+		if (!bForced && ((!What.bAnywhere && !What.bInView && Off < HorrorOutOfView) || (What.bAfterSeen && !Stir->bSeen)
+			|| FVector::Dist2D(Feet, Point) < What.MinDistance))
+		{
+			continue;
+		}
+		if (Stir->Start(InRoom))
+		{
+			SinceQuiet = 0.f;
+			PlayAt(*What.Sound, Point, What.Volume, 220.f, 1000.f);
+			UE_LOG(LogTemp, Log, TEXT("Horror: %s (%.0f cm off, %.0f degrees from where he looks)"), *What.Name, FVector::Dist2D(Feet, Point), Off);
+			return;
+		}
+	}
+}
+
+bool AHorrorDirectorActor::IsStudyDoorOpen()
+{
+	return StudyDoor && StudyDoor->IsOpen();
+}
+
+void AHorrorDirectorActor::TickStudy(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective)
+{
+	if (Chair.Phase == EPhase::Done || !Study || !PasserMesh || !Detective->HasKey(HouseKeys::CaseFile) || Detective->IsExamining())
+	{
+		return;
+	}
+	const bool bInRoom = Study->Contains(Feet);
+	if (Chair.Phase == EPhase::Playing)
+	{
+		// It is on its way past, whatever he does.
+		// A long frame does not eat it.
+		Chair.Time += FMath::Min(DeltaTime, 0.1f);
+		const float A = FMath::Min(Chair.Time / HorrorPassSeconds, 1.f);
+		FVector At = PasserMesh->GetRelativeLocation();
+		At.X = Setup.StudyDoorX + FMath::Lerp(HorrorPassHalf, -HorrorPassHalf, A);
+		PasserMesh->SetRelativeLocation(At);
+		if (A >= 1.f)
+		{
+			PasserMesh->SetVisibility(false);
+			PasserLight->SetVisibility(false);
+			Chair.Enter(EPhase::Done);
+			UE_LOG(LogTemp, Log, TEXT("Horror: it has gone past the study's door"));
+		}
+		return;
+	}
+	if (!bInRoom)
+	{
+		// Out in the corridor with the chair turned: there is nobody there.
+		if (Chair.Phase == EPhase::Standing && Setup.Corridor.IsInside(FVector2D(Feet)))
+		{
+			PasserLight->SetVisibility(false);
+			Chair.Enter(EPhase::Done);
+		}
+		return;
+	}
+	Chair.Time += DeltaTime;
+	if (Chair.Phase == EPhase::Waiting)
+	{
+		// Behind his back if it can be: he hears it, and turns round to the end of it.
+		const bool bUnseen = AngleOff(Eye, Look, Study->ChairMiddle()) > HorrorOutOfView;
+		if (Chair.Time > HorrorChairAfter && (bUnseen || Chair.Time > HorrorChairLatest)
+			&& FVector::Dist2D(Feet, Study->ChairMiddle()) > 170.f)
+		{
+			Study->TurnChairTo(Feet);
+			PlayAt(TEXT("horror_chair"), Study->ChairMiddle(), 0.9f, 250.f, 1400.f);
+			Chair.Enter(EPhase::Standing);
+			UE_LOG(LogTemp, Log, TEXT("Horror: the chair in the study turns to him"));
+		}
+		return;
+	}
+	if (!bChairTurned)
+	{
+		if (Chair.Time < AStudyActor::ChairSeconds + 0.3f)
+		{
+			return;
+		}
+		bChairTurned = true;
+	}
+	// The corridor behind the open door is faintly lit, or there would be nothing to be black against.
+	const bool bOpen = IsStudyDoorOpen();
+	if (PasserLight->IsVisible() != bOpen)
+	{
+		PasserLight->SetVisibility(bOpen);
+	}
+	const FVector Doorway(Setup.StudyDoorX, PasserMesh->GetRelativeLocation().Y, 140.f);
+	// The whole width of it in his sight, past the leaf, or she would go by behind the door.
+	const bool bSquare = FVector::Dist2D(Feet, Doorway) < HorrorPassNear && AngleOff(Eye, Look, Doorway) < HorrorPassView
+		&& HasLineTo(Eye, Doorway + FVector(40.f, 0.f, 0.f)) && HasLineTo(Eye, Doorway - FVector(40.f, 0.f, 0.f));
+	if (!bSquare)
+	{
+		Chair.LookedAt = 0.f;
+	}
+	if (bOpen && bSquare && HasBeenSeen(Chair, DeltaTime, Eye, Look, Doorway, Detective))
+	{
+		PasserMesh->SetRelativeLocation(FVector(Setup.StudyDoorX + HorrorPassHalf, Doorway.Y, 3.f));
+		PasserMesh->SetVisibility(true);
+		Chair.Enter(EPhase::Playing);
+		UE_LOG(LogTemp, Log, TEXT("Horror: something goes past the study's door, he is %.0f cm off"), FVector::Dist2D(Feet, Doorway));
+	}
+}
+
+void AHorrorDirectorActor::TickHanged(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective)
+{
+	AStormWindowActor* Storm = Setup.Storm.Get();
+	if (Hanged.Phase == EPhase::Done || Chair.Phase != EPhase::Done || !Storm || !HangedRoot)
+	{
+		return;
+	}
+	Hanged.Time += DeltaTime;
+	const FVector Spot = HangedRoot->GetRelativeLocation();
+	if (Hanged.Phase == EPhase::Waiting)
+	{
+		const bool bInCorridor = Setup.Corridor.IsInside(FVector2D(Feet)) && FMath::Abs(Feet.Z) < 60.f;
+		if (bInCorridor && FVector::Dist2D(Feet, Spot) > HorrorHangedNear
+			&& HasBeenSeen(Hanged, DeltaTime, Eye, Look, FVector(Spot.X, Spot.Y, 150.f), Detective) && Storm->GetFlashAlpha() < 0.02f)
+		{
+			Storm->StrikeNow();
+			HangedStrike = Storm->GetStrikeCount();
+			PlayAt(TEXT("horror_thunder"), Spot, 1.f, 1500.f, 3000.f);
+			Hanged.Enter(EPhase::Standing);
+			UE_LOG(LogTemp, Log, TEXT("Horror: a strike, and somebody hangs in the archway, %.0f cm off"), FVector::Dist2D(Feet, Spot));
+		}
+		return;
+	}
+	if (Hanged.Phase == EPhase::Standing)
+	{
+		// There while the sky is lit, stroke by stroke, and for this one strike only.
+		const float Flash = Storm->GetFlashAlpha();
+		const bool bShow = Flash > 0.08f;
+		if (HangedRoot->IsVisible() != bShow)
+		{
+			HangedRoot->SetVisibility(bShow, true);
+		}
+		HangedLight->SetIntensity(HorrorHangedLight * Flash);
+		if (Hanged.Time > 0.3f && (!Storm->IsStriking() || Storm->GetStrikeCount() != HangedStrike) && Flash < 0.05f)
+		{
+			HangedRoot->SetVisibility(false, true);
+			PlayAt(TEXT("horror_rope"), Spot, 0.8f, 250.f, 1200.f);
+			UE_LOG(LogTemp, Log, TEXT("Horror: the archway is empty (%.1f s)"), Hanged.Time);
+			Hanged.Enter(EPhase::Done);
+		}
+	}
+}
+
+void AHorrorDirectorActor::TickCellar(const FVector& Feet, ADetectiveCharacter* Detective)
+{
+	if (Slam.Phase == EPhase::Done || !Cellar || !CellarDoor || !CellarDoor->IsOpen() || !Cellar->IsWellDownTheStair(Feet))
+	{
+		return;
+	}
+	const FVector Door = GetActorTransform().InverseTransformPosition(CellarDoor->GetActorLocation()) + FVector(0.f, 40.f, 100.f);
+	CellarDoor->Slam();
+	PlayAt(TEXT("horror_door_slam"), Door, 1.f, 500.f, 2200.f);
+	Detective->PutOutLantern();
+	Slam.Enter(EPhase::Done);
+	UE_LOG(LogTemp, Log, TEXT("Horror: the cellar door slams, the lantern goes out"));
+}
+
+bool AHorrorDirectorActor::PlaceBehind(const FVector& Eye, const FVector& Look, const FVector& Feet, bool bInFront)
+{
+	const FVector Room = GetActorTransform().InverseTransformPosition(Darkroom->GetActorLocation());
+	const float Way = FMath::RadiansToDegrees(FMath::Atan2(Look.Y, Look.X)) + (bInFront ? 0.f : 180.f);
+	const float Side = Feet.Y - Room.Y - ADarkroomActor::LineY;
+	// Close and straight behind both count: a hand further back rather than out to one side.
+	TArray<FVector2f> Tries;
+	for (const float Away : { 64.f, 78.f, 95.f, 120.f })
+	{
+		for (const float Turn : { 0.f, 15.f, -15.f, 30.f, -30.f, 45.f, -45.f, 60.f, -60.f })
+		{
+			Tries.Emplace(Away, Turn);
+		}
+	}
+	Tries.StableSort([](const FVector2f& A, const FVector2f& B) { return A.X + FMath::Abs(A.Y) < B.X + FMath::Abs(B.Y); });
+	{
+		for (const FVector2f& Try : Tries)
+		{
+			const float Away = Try.X;
+			const float Turn = Try.Y;
+			if (bInFront && FMath::Abs(Turn) > 15.f)
+			{
+				continue;
+			}
+			const FVector Spot = FVector(Feet.X, Feet.Y, Room.Z) + FRotator(0.f, Way + Turn, 0.f).Vector() * Away;
+			const FVector In = Spot - Room;
+			// On his side of the line of prints, clear of it; clear of the walls and the furniture.
+			if (FMath::Abs(In.X) > ADarkroomActor::HalfX - 32.f || FMath::Abs(In.Y) > ADarkroomActor::HalfY - 32.f
+				|| (In.Y - ADarkroomActor::LineY) * Side < 0.f || FMath::Abs(In.Y - ADarkroomActor::LineY) < 28.f)
+			{
+				continue;
+			}
+			const FVector Middle = GetActorTransform().TransformPosition(Spot + FVector(0.f, 0.f, 95.f));
+			if (GetWorld()->OverlapAnyTestByChannel(Middle, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(26.f, 84.f))
+				|| !HasLineTo(Eye, Spot + FVector(0.f, 0.f, HorrorScareEye.Z * HorrorScareScale)))
+			{
+				continue;
+			}
+			DarkWomanSpot = Spot;
+			// Local +Y is her front: turned to him.
+			const FVector To = Feet - Spot;
+			DarkWomanMesh->SetRelativeLocationAndRotation(Spot, FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X)) - 90.f, 0.f));
+			DarkWomanMesh->SetVisibility(true, true);
+			UE_LOG(LogTemp, Log, TEXT("Horror: the woman at %s, he at %s looking %.0f"), *Spot.ToCompactString(), *Feet.ToCompactString(), FMath::RadiansToDegrees(FMath::Atan2(Look.Y, Look.X)));
+			return true;
+		}
+	}
+	return false;
+}
+
+void AHorrorDirectorActor::TickDarkroom(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, ADetectiveCharacter* Detective)
+{
+	if (Dark.Phase == EPhase::Done || !Darkroom || !DarkWomanMesh || !Detective->HasKey(HouseKeys::DevelopedPrint))
+	{
+		return;
+	}
+	const FVector In = Darkroom->GetActorTransform().InverseTransformPosition(GetActorTransform().TransformPosition(Feet));
+	const bool bInRoom = FMath::Abs(In.X) < ADarkroomActor::HalfX && FMath::Abs(In.Y) < ADarkroomActor::HalfY && FMath::Abs(In.Z) < 60.f;
+	const bool bBusy = Detective->IsNotebookOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining();
+	if (!bInRoom)
+	{
+		// He is out: she is not standing there for an empty room, and she is over if he saw her.
+		if (Dark.Phase == EPhase::Standing || Dark.Phase == EPhase::Seen)
+		{
+			DarkWomanMesh->SetVisibility(false, true);
+			Dark.Enter(Dark.Phase == EPhase::Seen ? EPhase::Done : EPhase::Waiting);
+		}
+		return;
+	}
+	if (bBusy)
+	{
+		return;
+	}
+	Dark.Time += DeltaTime;
+	const float Turning = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(Look, DarkLook)), -1.f, 1.f))) / FMath::Max(DeltaTime, 0.001f);
+	DarkStill = Turning > 12.f ? 0.f : DarkStill + DeltaTime;
+	DarkLook = Look;
+	const FVector Face = DarkWomanSpot + FVector(0.f, 0.f, HorrorScareEye.Z * HorrorScareScale);
+	const float Off = AngleOff(Eye, Look, Face);
+
+	switch (Dark.Phase)
+	{
+	case EPhase::Waiting:
+		if (Dark.Time > HorrorDarkAfter && PlaceBehind(Eye, Look, Feet, false))
+		{
+			Dark.Enter(EPhase::Standing);
+			UE_LOG(LogTemp, Log, TEXT("Horror: the woman is behind him, %.0f cm"), FVector::Dist2D(Feet, DarkWomanSpot));
+		}
+		break;
+	case EPhase::Standing:
+	{
+		if (HasBeenSeen(Dark, DeltaTime, Eye, Look, Face, Detective))
+		{
+			Dark.Enter(EPhase::Seen);
+			UE_LOG(LogTemp, Log, TEXT("Horror: the woman in the darkroom is seen"));
+			break;
+		}
+		if (ShotStep == TEXT("turn") && Dark.Time > 1.5f)
+		{
+			AController* Controller = Detective->GetController();
+			Controller->SetControlRotation(Controller->GetControlRotation() + FRotator(0.f, 130.f * DeltaTime, 0.f));
+		}
+		const float Distance = FVector::Dist2D(Feet, DarkWomanSpot);
+		if (Dark.Time > HorrorDarkLatest && ShotStep != TEXT("darkroom"))
+		{
+			// He does not turn round: the lights go, and she is where he is looking.
+			if (PlaceBehind(Eye, Look, Feet, true))
+			{
+				Darkroom->BlinkSafelight(0.4f);
+				Detective->BlinkLantern(0.4f);
+				PlayAt(TEXT("horror_lamp_pop"), Face, 0.8f, 200.f, 900.f);
+				Dark.Enter(EPhase::Standing);
+				UE_LOG(LogTemp, Log, TEXT("Horror: the woman is in front of him"));
+			}
+		}
+		else if (Off > HorrorOutOfView && (Distance < 45.f || Distance > 170.f || (Off < 145.f && DarkStill > 0.5f)))
+		{
+			// He has moved off, or turned part of the way and stopped: at his back again, or nowhere
+			// until there is room. Never while he is turning: it took her out from in front of him as
+			// he came round, and he had to turn twice (the user, 12-22).
+			DarkStill = 0.f;
+			const float Waited = Dark.Time;
+			DarkWomanMesh->SetVisibility(false, true);
+			if (!PlaceBehind(Eye, Look, Feet, false))
+			{
+				Dark.Enter(EPhase::Waiting);
+			}
+			Dark.Time = Waited;
+		}
+		break;
+	}
+	case EPhase::Seen:
+		if (Dark.Time > HorrorDarkLook && ShotStep != TEXT("darkroom"))
+		{
+			Darkroom->BlinkSafelight(HorrorDarkOut);
+			Detective->BlinkLantern(HorrorDarkOut);
+			PlayAt(TEXT("horror_lamp_pop"), Face, 0.8f, 200.f, 900.f);
+			DarkWomanMesh->SetVisibility(false, true);
+			Dark.Enter(EPhase::Done);
+			UE_LOG(LogTemp, Log, TEXT("Horror: the woman in the darkroom is gone"));
+		}
+		break;
+	default:
+		break;
+	}
 }
 
 void AHorrorDirectorActor::TickFace(ADetectiveCharacter* Detective)

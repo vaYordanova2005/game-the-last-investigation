@@ -1,4 +1,5 @@
 #include "WineCellarActor.h"
+#include "HorrorStirComponent.h"
 #include "CellarActor.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
@@ -1202,7 +1203,48 @@ void AWineCellarActor::BuildFloor(FRoomBuilder& Build)
 	Place(Build, RoomProps::WineShards, Broke, FRotator(0.f, 20.f, 0.f), { { TEXT("Glass"), MatBottleGlass[0] } });
 	Place(Build, RoomProps::WineShards, Broke + FVector(40.f, -20.f, 0.f), FRotator(0.f, 140.f, 0.f), { { TEXT("Glass"), MatBottleGlass[0] } });
 	// And one that rolled out whole, across the north bay by the arch.
-	Bottle(Build, RoomProps::WineBottles[1], FVector(-230.f, -300.f, BottleRadius), AlongAxis(Heading(60.f), 120.f), 1);
+	const FVector Whole(-230.f, -300.f, BottleRadius);
+	if (UStaticMeshComponent* Rolling = Bottle(Build, RoomProps::WineBottles[1], Whole, AlongAxis(Heading(60.f), 120.f), 1))
+	{
+		// A horror moment (AHorrorDirectorActor): it rolls across the flags and stops in front of his feet, where he sees it, if there is
+		// nothing between them on the floor.
+		FHorrorStir Stir;
+		Stir.Name = TEXT("the bottle");
+		Stir.Room = FBox(FVector(-HalfX, -HalfY, -40.f), FVector(HalfX, HalfY, 60.f));
+		Stir.Dwell = 6.f;
+		Stir.Point = Whole;
+		Stir.MinDistance = 170.f;
+		Stir.Sound = TEXT("horror_bottle");
+		Stir.Seconds = 3.2f;
+		TSharedRef<FVector> Way = MakeShared<FVector>(FVector::ZeroVector);
+		Stir.Prepare = [Way, Whole, this](const FVector& Feet)
+		{
+			const FVector To = FVector(Feet.X - Whole.X, Feet.Y - Whole.Y, 0.f);
+			const float Far = To.Size() - 100.f;
+			if (Far > 560.f)
+			{
+				return false;
+			}
+			*Way = To.GetSafeNormal() * Far;
+			const FTransform& Room = GetActorTransform();
+			const FVector Lift(0.f, 0.f, 12.f);
+			return !GetWorld()->SweepTestByChannel(Room.TransformPosition(Whole + Lift), Room.TransformPosition(Whole + Lift + *Way),
+				FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(14.f));
+		};
+		Stir.Move = [Way, Whole, Rolling](float A)
+		{
+			// Running down as it comes. It lies across its way, and turns once for every girth of floor.
+			const float Gone = 1.f - FMath::Square(1.f - A);
+			const FVector Dir = Way->GetSafeNormal();
+			const FQuat Lying = AlongAxis(FVector(-Dir.Y, Dir.X, 0.f), 0.f).Quaternion();
+			const FVector Axis(-Dir.Y, Dir.X, 0.f);
+			const FQuat Turned(Axis, Way->Size() * Gone / BottleRadius);
+			// From its middle: the model's origin is its foot.
+			const FVector Middle = FVector(Whole.X, Whole.Y, Whole.Z) + *Way * Gone;
+			Rolling->SetRelativeLocationAndRotation(Middle - Axis * (BottleLength * 0.5f), Turned * Lying);
+		};
+		UHorrorStirComponent::Add(this, MoveTemp(Stir));
+	}
 	Place(Build, RoomProps::WineShards, FVector(-380.f, 120.f, 0.f), FRotator(0.f, 60.f, 0.f), { { TEXT("Glass"), MatBottleGlass[1] } });
 }
 

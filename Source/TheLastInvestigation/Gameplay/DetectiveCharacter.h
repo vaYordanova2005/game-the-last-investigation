@@ -71,6 +71,8 @@ public:
 	bool IsLanternLit() const { return bCarryingLantern && bLanternLit; }
 	/** The lantern, if it is burning, goes out by itself and catches again after Seconds. */
 	void BlinkLantern(float Seconds);
+	/** It goes out and stays out until he lights it (L), and the hint says so again. */
+	void PutOutLantern();
 
 	/**
 	 * The notebook: the words of the things he has found, one page each, in the order found

@@ -383,6 +383,10 @@ def books_leaning():
     return [part]
 
 
+# Thickness, depth and height (ALibraryActor::LooseBook).
+LOOSE_BOOK = (5.0, 19.0, 26.0)
+
+
 def books_lying(seed, count):
     """A pile of books laid flat where there was a gap, the biggest at the bottom, each a little
     turned on the one under it. Origin at the middle of the bottom."""
@@ -400,6 +404,16 @@ def books_lying(seed, count):
         m = at(0.0, 0.0, z, yaw=yaw) @ Matrix.Translation((-h * 0.5, 0.0, t)) @ Matrix.Rotation(math.radians(90.0), 4, "Y")
         book(part, 0.0, d * 0.5, t, d, h, cell, matrix=m, rng=rng)
         z += t + 0.05
+    return [part]
+
+
+def book_loose():
+    """The one book that comes off the shelf by itself (ALibraryActor::DropBook). Origin at its
+    middle, standing, spine to +Y."""
+    part = Part("Books")
+    part.uv_fn = no_uvs
+    t, d, h = LOOSE_BOOK
+    book(part, 0.0, d * 0.5, t, d, h, 23, matrix=Matrix.Translation((-t * 0.5, 0.0, -h * 0.5)), rng=random.Random(330))
     return [part]
 
 
@@ -1768,6 +1782,7 @@ MODELS = [
     *[("library_books_{}".format(chr(ord("a") + i)), (lambda i=i: book_row(ROW_LENGTHS[i], 900 + i))) for i in range(len(ROW_LENGTHS))],
     ("library_books_leaning", books_leaning),
     ("library_books_pile_a", lambda: books_lying(51, 4)), ("library_books_pile_b", lambda: books_lying(52, 3)),
+    ("library_book_loose", book_loose),
     ("library_arch", corridor_arch), ("library_window_arch", window_arch), ("library_cornice", cornice),
     ("library_fireplace", fireplace), ("library_fire_tools", fire_tools),
     ("library_desk", desk), ("library_desk_drawer", desk_drawer), ("library_desk_chair", desk_chair),

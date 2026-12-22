@@ -1,4 +1,5 @@
 #include "MusicRoomActor.h"
+#include "HorrorStirComponent.h"
 #include "StoppedClockComponent.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
@@ -993,6 +994,18 @@ void AMusicRoomActor::BuildEnsemble(FRoomBuilder& Build)
 		{ { TEXT("Varnish"), MatVarnish }, { TEXT("Shadow"), F(TEXT("Shadow")) }, { TEXT("Ebony"), F(TEXT("Ebony")) }, { TEXT("Maple"), F(TEXT("Maple")) },
 		  { TEXT("String"), F(TEXT("String")) }, { TEXT("Mahogany"), MatMahogany }, { TEXT("Felt"), F(TEXT("Felt")) } }));
 	Blocker(Build, CelloSeat() + FVector(0.f, 0.f, 68.f), FVector(52.f, 52.f, 136.f), 24.f);
+	{
+		// A horror moment (AHorrorDirectorActor): one long low note, and nobody at it.
+		FHorrorStir Stir;
+		Stir.Name = TEXT("the cello");
+		Stir.Room = FBox(FVector(WestX(), NorthY(), -40.f), FVector(EastX(), SouthY(), 60.f));
+		Stir.Dwell = 5.f;
+		Stir.Point = CelloSeat() + FVector(0.f, 0.f, 70.f);
+		Stir.MinDistance = 0.f;
+		Stir.bAnywhere = true;
+		Stir.Sound = TEXT("horror_cello");
+		UHorrorStirComponent::Add(this, MoveTemp(Stir));
+	}
 
 	// The violinist's iron stand, an orchestral score open on its desk; her chair beside it with the
 	// bow laid across the seat where she put it down.

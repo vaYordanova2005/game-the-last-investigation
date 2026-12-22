@@ -202,9 +202,29 @@ private:
 	 * half a second before the capture still shows the fog as it was seen from outside. The sky
 	 * still flashes and GetFlashAlpha still reports it; only the light stays at its floor.
 	 */
+	/**
+	 * Every window's sky portal casts its own shadows into two thousand centimetres of house, and all of
+	 * them did it every frame: 16 shadow cubes, nearly half the frame on a small card (12-22, ProfileGPU).
+	 * Only the ones whose light can be seen from the room the eye is in are on. The lead decides, a few
+	 * times a second (ChoosePortals); each fades over a quarter of a second.
+	 */
+	void ChoosePortals(float DeltaTime);
+	bool bPortalWanted = true;
+	float PortalFade = 1.f;
+	float PortalChoiceIn = 0.f;
+	/** The rooms' boxes, read off their actors once they are built, by EStormRoom. */
+	TArray<TPair<uint8, FBox>> RoomBoxes;
+	/** Fades the portal and switches it off when it is out. */
+	void SetPortal(float Candelas);
+
 	float LitFlash() const { return bViewSealed ? 0.f : FlashAlpha; }
 
 public:
+
+	/** A strike to ground this instant, a long one: for a moment that needs its lightning (AHorrorDirectorActor). Lead only. */
+	void StrikeNow();
+	/** A discharge is still going, between its strokes too. */
+	bool IsStriking() const { return SubFlashesRemaining > 0; }
 
 	/** Counts strikes since BeginPlay, so a listener can tell one flash from the next. */
 	int32 GetStrikeCount() const { return StrikeCount; }

@@ -28,7 +28,8 @@ namespace DetectiveThoughts
 	inline const FName DarkroomPadlock(TEXT("DarkroomPadlock"));
 	inline const FName StudySafe(TEXT("StudySafe"));
 	inline const FName MusicBoxLocked(TEXT("MusicBoxLocked"));
-	// The darkroom's developing puzzle (12-19): a sheet gone black, the print finished, the print hung.
+	// The darkroom's developing puzzle (12-19): a sheet exposed (12-22), one gone black, the print finished, the print hung.
+	inline const FName DarkroomExposed(TEXT("DarkroomExposed"));
 	inline const FName DarkroomRuined(TEXT("DarkroomRuined"));
 	inline const FName DarkroomDone(TEXT("DarkroomDone"));
 	inline const FName DarkroomHung(TEXT("DarkroomHung"));

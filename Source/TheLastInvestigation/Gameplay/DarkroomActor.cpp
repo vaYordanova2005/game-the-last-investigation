@@ -192,6 +192,10 @@ void ADarkroomActor::Tick(float DeltaSeconds)
 		}
 		if (PrintTimer >= ExposeSeconds)
 		{
+			if (ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				Detective->Think(DetectiveThoughts::DarkroomExposed);
+			}
 			if (EnlargerLamp)
 			{
 				EnlargerLamp->SetIntensity(0.f);
@@ -261,6 +265,11 @@ void ADarkroomActor::Tick(float DeltaSeconds)
 		FlickerTimer = Roll < 0.04f ? 0.06f : FlickerRandom.FRandRange(0.3f, 2.5f);
 	}
 	FlickerValue = FMath::FInterpTo(FlickerValue, FlickerTarget, DeltaSeconds, 18.f);
+	if (SafelightOut > 0.f)
+	{
+		SafelightOut -= DeltaSeconds;
+		FlickerValue = 0.f;
+	}
 	SafeLight->SetIntensity(DarkroomSafeCandelas * FlickerValue);
 	if (MatSafeGlass)
 	{

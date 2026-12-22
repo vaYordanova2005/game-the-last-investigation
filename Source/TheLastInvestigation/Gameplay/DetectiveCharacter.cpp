@@ -1111,6 +1111,17 @@ void ADetectiveCharacter::BlinkLantern(float Seconds)
 	GetWorldTimerManager().SetTimer(LanternBlinkTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { SetLanternLit(true); }), Seconds, false);
 }
 
+void ADetectiveCharacter::PutOutLantern()
+{
+	if (!IsLanternLit())
+	{
+		return;
+	}
+	GetWorldTimerManager().ClearTimer(LanternBlinkTimer);
+	SetLanternLit(false);
+	bLanternEverLit = false;
+}
+
 FText ADetectiveCharacter::GetHintPrompt() const
 {
 	// Until he has lit it once: the one thing the game tells him about the lantern.

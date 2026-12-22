@@ -11,6 +11,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 #include "Algo/Find.h"
 
 namespace
@@ -24,6 +25,8 @@ namespace
 			TEXT("library_books_f"), TEXT("library_books_g"), TEXT("library_books_h"), TEXT("library_books_i"), TEXT("library_books_j") };
 		const TCHAR* BooksLeaning = TEXT("library_books_leaning");
 		const TCHAR* BookPiles[2] = { TEXT("library_books_pile_a"), TEXT("library_books_pile_b") };
+		/** The one that falls (DropBook). */
+		const TCHAR* BookLoose = TEXT("library_book_loose");
 		const TCHAR* Arch = TEXT("library_arch");
 		const TCHAR* WindowArch = TEXT("library_window_arch");
 		const TCHAR* Cornice = TEXT("library_cornice");
@@ -137,7 +140,9 @@ namespace
 
 ALibraryActor::ALibraryActor()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// Ticks only while the book falls or the ladder rolls.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	RoomRoot = CreateDefaultSubobject<USceneComponent>(TEXT("RoomRoot"));
 	SetRootComponent(RoomRoot);
@@ -349,9 +354,10 @@ UStaticMeshComponent* ALibraryActor::Place(FRoomBuilder& Build, const TCHAR* Nam
 	return Mesh;
 }
 
-void ALibraryActor::Blocker(FRoomBuilder& Build, const FVector& Centre, const FVector& Size, float Yaw)
+UStaticMeshComponent* ALibraryActor::Blocker(FRoomBuilder& Build, const FVector& Centre, const FVector& Size, float Yaw)
 {
-	if (UStaticMeshComponent* Part = Build.Box(Centre, FRotator(0.f, Yaw, 0.f), Size, MatVoid))
+	UStaticMeshComponent* Part = Build.Box(Centre, FRotator(0.f, Yaw, 0.f), Size, MatVoid);
+	if (Part)
 	{
 		Part->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		Part->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -359,6 +365,7 @@ void ALibraryActor::Blocker(FRoomBuilder& Build, const FVector& Centre, const FV
 		Part->SetHiddenInGame(true);
 		Part->SetCastShadow(false);
 	}
+	return Part;
 }
 
 USceneComponent* ALibraryActor::Pivot(const FVector& Location, const FRotator& Rotation, const TCHAR* Name)
@@ -1166,9 +1173,116 @@ void ALibraryActor::BuildShelves(FRoomBuilder& Build)
 	{
 		Build.Box(FVector(WestX() + UpperDepth + 3.f, Y, RailZ), FRotator::ZeroRotator, FVector(7.f, 2.f, 3.f), MatBrass, false);
 	}
-	Place(Build, LibraryProps::Ladder, FVector(WestX(), LadderY(), 0.f), FRotator(0.f, FacingYaw(EWall::West), 0.f),
+	LadderNow = LadderY();
+	LadderMesh = Place(Build, LibraryProps::Ladder, FVector(WestX(), LadderY(), 0.f), FRotator(0.f, FacingYaw(EWall::West), 0.f),
 		{ { TEXT("Oak"), MatOak }, { TEXT("Brass"), MatBrass } });
-	Blocker(Build, FVector(WestX() + LadderFoot - 4.f, LadderY(), 60.f), FVector(16.f, 58.f, 120.f));
+	LadderBlocker = Blocker(Build, FVector(WestX() + LadderFoot - 4.f, LadderY(), 60.f), FVector(16.f, 58.f, 120.f));
+
+	// The book that is going to fall: not there until it does (it comes out from among the others).
+	LooseBookMesh = Place(Build, LibraryProps::BookLoose, BookLanding(), FRotator::ZeroRotator, { { TEXT("Books"), MatBooks } });
+	if (LooseBookMesh)
+	{
+		LooseBookMesh->SetVisibility(false);
+		LooseBookMesh->SetReceivesDecals(false);
+	}
+}
+
+void ALibraryActor::DropBook()
+{
+	if (LooseBookMesh && BookTime < 0.f && !LooseBookMesh->IsVisible())
+	{
+		BookTime = 0.f;
+		LooseBookMesh->SetVisibility(true);
+		SetActorTickEnabled(true);
+	}
+}
+
+void ALibraryActor::RollLadder()
+{
+	if (LadderMesh && LadderTime < 0.f && LadderNow == LadderY())
+	{
+		LadderTime = 0.f;
+		// The web from its top to the rail tears.
+		if (LadderWeb)
+		{
+			LadderWeb->SetVisibility(false);
+		}
+		SetActorTickEnabled(true);
+	}
+}
+
+void ALibraryActor::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (BookTime >= 0.f && LooseBookMesh)
+	{
+		BookTime += DeltaTime;
+		const FVector End = BookLanding();
+		// From its place on the fifth shelf up, spine out, pushed to the shelf's edge from behind.
+		const FVector Shelf(WestX() + UpperDepth - 1.4f - LooseBook.Y * 0.5f, End.Y, CounterZ + ShelfPitch * 4.f + LooseBook.Z * 0.5f);
+		const FVector Edge = Shelf + FVector(LooseBook.Y * 0.9f, 0.f, 0.f);
+		const FQuat Standing = FRotator(0.f, FacingYaw(EWall::West), 0.f).Quaternion();
+		// It ends on its cover: a quarter turn about its own spine's way, and a little askew.
+		const FQuat Lying = FRotator(0.f, 24.f, 0.f).Quaternion() * Standing * FQuat(FVector::YAxisVector, HALF_PI);
+		FVector At = Edge;
+		FQuat Turn = Standing;
+		if (BookTime < BookSlide)
+		{
+			const float A = BookTime / BookSlide;
+			At = FMath::Lerp(Shelf, Edge, A * A);
+		}
+		else if (BookTime < BookSlide + BookFall)
+		{
+			const float A = (BookTime - BookSlide) / BookFall;
+			At = FMath::Lerp(Edge, End, A);
+			At.Z = FMath::Lerp(Edge.Z, End.Z, A * A);
+			// Head over heels once on the way down, forward off the shelf.
+			Turn = FQuat(FVector::YAxisVector, A * UE_TWO_PI) * FQuat::Slerp(Standing, Lying, A);
+		}
+		else
+		{
+			// One small bounce, flat.
+			const float A = FMath::Clamp((BookTime - BookSlide - BookFall) / 0.17f, 0.f, 1.f);
+			At = End + FVector(0.f, 0.f, 5.f * 4.f * A * (1.f - A));
+			Turn = Lying;
+			if (A >= 1.f)
+			{
+				BookTime = -1.f;
+			}
+		}
+		LooseBookMesh->SetRelativeLocationAndRotation(At, Turn);
+	}
+
+	if (LadderTime >= 0.f && LadderMesh)
+	{
+		const float Next = FMath::Min(LadderTime + DeltaTime, LadderSeconds);
+		const float Y = LadderY() + LadderRun * FMath::InterpEaseInOut(0.f, 1.f, Next / LadderSeconds, 2.f);
+		// It never runs into him: with him in its way it stops where it is until he is out of it.
+		const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
+		const FVector Feet = Pawn ? GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation()) : FVector(BIG_NUMBER);
+		const bool bInTheWay = Feet.X < WestX() + LadderFoot + 45.f && Feet.Y > LadderNow - 29.f && FMath::Abs(Feet.Y - Y) < 72.f;
+		if (!bInTheWay)
+		{
+			LadderTime = Next;
+			const FVector Step(0.f, Y - LadderNow, 0.f);
+			LadderNow = Y;
+			LadderMesh->AddRelativeLocation(Step);
+			if (LadderBlocker)
+			{
+				LadderBlocker->AddRelativeLocation(Step);
+			}
+			if (Next >= LadderSeconds)
+			{
+				LadderTime = -1.f;
+			}
+		}
+	}
+
+	if (BookTime < 0.f && LadderTime < 0.f)
+	{
+		SetActorTickEnabled(false);
+	}
 }
 
 void ALibraryActor::BuildFireplace(FRoomBuilder& Build)
@@ -1514,7 +1628,7 @@ void ALibraryActor::BuildCeiling(FRoomBuilder& Build)
 		}
 	}
 	// And from the top of the ladder to the rail.
-	Build.Add(FRoomShapes::Plane(), FVector(WestX() + RailProud + 4.f, LadderY() + 24.f, RailZ - 18.f), FRotator(0.f, 0.f, 90.f), FVector(26.f, 30.f, 1.f), MatWeb, false);
+	LadderWeb = Build.Add(FRoomShapes::Plane(), FVector(WestX() + RailProud + 4.f, LadderY() + 24.f, RailZ - 18.f), FRotator(0.f, 0.f, 90.f), FVector(26.f, 30.f, 1.f), MatWeb, false);
 }
 
 void ALibraryActor::BuildDamage(FRoomBuilder& Build)

@@ -11,6 +11,8 @@
 #include "RoomHUD.h"
 #include "InvestigationRoomActor.h"
 #include "GameFramework/PlayerController.h"
+#include "DynamicRHI.h"
+#include "RHIStats.h"
 #include "Engine/Engine.h"
 #include "UnrealClient.h"
 #include "Engine/World.h"
@@ -37,6 +39,20 @@ void ARoomGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
 	EnsureRoomSpawned();
+	// A small graphics card (three gigabytes of its own or less) gets what costs most and shows least
+	// taken down: coarser fog cells, the cheaper antialiasing, and three quarters of the resolution scaled
+	// back up. On the user's MX250 that and the windows' portals (AStormWindowActor::ChoosePortals) take the
+	// kitchen from 8 frames a second to 21. -FullQuality leaves everything up.
+	FTextureMemoryStats Card;
+	RHIGetTextureMemoryStats(Card);
+	if (Card.DedicatedVideoMemory > 0 && Card.DedicatedVideoMemory <= 3ll * 1024 * 1024 * 1024 && !FParse::Param(FCommandLine::Get(), TEXT("FullQuality")))
+	{
+		for (const TCHAR* Command : { TEXT("sg.AntiAliasingQuality 1"), TEXT("r.ScreenPercentage 75"), TEXT("r.VolumetricFog.GridPixelSize 10"), TEXT("r.VolumetricFog.GridSizeZ 96") })
+		{
+			GEngine->Exec(GetWorld(), Command);
+		}
+		UE_LOG(LogTemp, Log, TEXT("Small graphics card (%lld MB): lighter settings"), Card.DedicatedVideoMemory / (1024 * 1024));
+	}
 	// Every room has built its clues by now; the small ones become things he can pick up and look at.
 	GetWorldTimerManager().SetTimerForNextTick([World = GetWorld()]() { AClueActor::MakeSmallCluesExaminable(World); });
 	ScheduleHeadlessScreenshot();
@@ -62,6 +78,30 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 	UE_LOG(LogTemp, Log, TEXT("Room01: headless screenshot in %.1fs"), ShotDelay);
 
 	FTimerHandle ShotTimer;
+	// How fast it runs over the last six seconds before the shot, for comparing graphics settings.
+	const TSharedRef<TPair<uint64, double>> From = MakeShared<TPair<uint64, double>>(0, 0.0);
+	FTimerHandle FromTimer;
+	FTimerHandle ToTimer;
+	// -RoomShotGPU: where the graphics card's time goes in one frame, pass by pass, into the log.
+	if (FParse::Param(FCommandLine::Get(), TEXT("RoomShotGPU")))
+	{
+		FTimerHandle ProfileTimer;
+		GetWorldTimerManager().SetTimer(ProfileTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			GEngine->Exec(GetWorld(), TEXT("r.ProfileGPU.ShowUI 0"));
+			GEngine->Exec(GetWorld(), TEXT("ProfileGPU"));
+		}), FMath::Max(ShotDelay - 8.f, 0.1f), false);
+	}
+	GetWorldTimerManager().SetTimer(FromTimer, FTimerDelegate::CreateWeakLambda(this, [From]()
+	{
+		*From = TPair<uint64, double>(GFrameCounter, FPlatformTime::Seconds());
+	}), FMath::Max(ShotDelay - 6.5f, 0.1f), false);
+	GetWorldTimerManager().SetTimer(ToTimer, FTimerDelegate::CreateWeakLambda(this, [From]()
+	{
+		const double Took = FPlatformTime::Seconds() - From->Value;
+		UE_LOG(LogTemp, Log, TEXT("RoomShot: %.1f frames a second"), (GFrameCounter - From->Key) / FMath::Max(Took, 0.001));
+	}), FMath::Max(ShotDelay - 0.5f, 0.2f), false);
+
 	GetWorldTimerManager().SetTimer(ShotTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
 		// Put the camera back where the detective woke up. The window has been taking mouse input
