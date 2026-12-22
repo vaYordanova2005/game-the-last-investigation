@@ -30,11 +30,13 @@ namespace
 	constexpr float FinaleSnowRate = 24.f;
 	/** Seconds of snow before the set asks for the code. */
 	constexpr float FinaleSnowSeconds = 3.5f;
+	/** Seconds of snow between the right code and the recording. */
+	constexpr float FinaleTuneSeconds = 2.5f;
 	/** How often the set looks at whether the case file has been taken. */
 	constexpr float FinalePollSeconds = 0.25f;
 	/** The screen's emission (M_RoomStainedGlass's Intensity) for the painted pictures and for the recording. */
 	constexpr float FinaleScreenGlow = 1.6f;
-	constexpr float FinaleMovieGlow = 1.6f;
+	constexpr float FinaleMovieGlow = 4.5f;
 	/** The light the screen throws into the room at full white, in candelas, and how far it reaches. */
 	constexpr float FinaleLightCandelas = 60.f;
 	constexpr float FinaleLightReach = 1100.f;
@@ -237,7 +239,8 @@ void AFinaleTVActor::BeginPlay()
 	}
 
 	MediaPlayer = NewObject<UMediaPlayer>(this, TEXT("NewsPlayer"));
-	MediaPlayer->PlayOnOpen = true;
+	// Opened behind the snow (Tune) and started by Play, so the screen never waits on the file.
+	MediaPlayer->PlayOnOpen = false;
 	MediaPlayer->OnEndReached.AddDynamic(this, &AFinaleTVActor::HandleEndReached);
 	MediaPlayer->OnMediaOpenFailed.AddDynamic(this, &AFinaleTVActor::HandleOpenFailed);
 
@@ -250,15 +253,16 @@ void AFinaleTVActor::BeginPlay()
 
 	Sound->SetMediaPlayer(MediaPlayer);
 
-	// -FinaleTV=on | playing: the set in that state from the start, for a -RoomShot.
+	// -FinaleTV=on | playing | once: the set in that state from the start, for a -RoomShot.
 	FString Shot;
 	if (FParse::Value(FCommandLine::Get(), TEXT("FinaleTV="), Shot))
 	{
-		if (Shot.Equals(TEXT("playing"), ESearchCase::IgnoreCase))
+		const bool bOnce = Shot.Equals(TEXT("once"), ESearchCase::IgnoreCase);
+		if (bOnce || Shot.Equals(TEXT("playing"), ESearchCase::IgnoreCase))
 		{
-			bLoopMovie = true;
+			bLoopMovie = !bOnce;
 			TurnOn();
-			Play();
+			Tune();
 		}
 		else if (Shot.Equals(TEXT("on"), ESearchCase::IgnoreCase))
 		{
@@ -307,11 +311,11 @@ bool AFinaleTVActor::SubmitCode(const TArray<int32>& Digits)
 		WrongFlash = 0.8f;
 		return false;
 	}
-	Play();
+	Tune();
 	return true;
 }
 
-void AFinaleTVActor::Play()
+void AFinaleTVActor::Tune()
 {
 	const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / FinaleTV::MoviePath);
 	if (!IFileManager::Get().FileExists(*Path))
@@ -324,13 +328,23 @@ void AFinaleTVActor::Play()
 	}
 	MediaSource = NewObject<UFileMediaSource>(this, TEXT("NewsSource"));
 	MediaSource->SetFilePath(Path);
-	MediaPlayer->SetLooping(bLoopMovie);
+	// Before OpenSource: a file that cannot be opened reports back through HandleOpenFailed, which
+	// goes by the state.
+	State = EFinaleTVState::Tuning;
+	StateTime = 0.f;
+	PaintClock = 0.f;
+	ShowOnScreen(SnowTexture);
+	UE_LOG(LogTemp, Log, TEXT("FinaleTV: snow before the recording"));
 	if (!MediaPlayer->OpenSource(MediaSource))
 	{
 		HandleOpenFailed(Path);
-		return;
 	}
+}
+
+void AFinaleTVActor::Play()
+{
 	MediaPlayer->SetLooping(bLoopMovie);
+	MediaPlayer->Play();
 	State = EFinaleTVState::Playing;
 	StateTime = 0.f;
 	ShowOnScreen(MediaTexture);
@@ -339,7 +353,7 @@ void AFinaleTVActor::Play()
 		ScreenMat->SetScalarParameterValue(TEXT("Intensity"), FinaleMovieGlow);
 	}
 	Sound->Start();
-	UE_LOG(LogTemp, Log, TEXT("FinaleTV: playing %s"), *Path);
+	UE_LOG(LogTemp, Log, TEXT("FinaleTV: playing %s"), FinaleTV::MoviePath);
 }
 
 void AFinaleTVActor::Stop()
@@ -368,7 +382,7 @@ void AFinaleTVActor::HandleEndReached()
 void AFinaleTVActor::HandleOpenFailed(FString FailedUrl)
 {
 	UE_LOG(LogTemp, Warning, TEXT("FinaleTV: could not open %s; the set stays on snow"), *FailedUrl);
-	if (State == EFinaleTVState::Playing || State == EFinaleTVState::AskingCode)
+	if (State == EFinaleTVState::Playing || State == EFinaleTVState::Tuning)
 	{
 		Stop();
 	}
@@ -408,6 +422,10 @@ void AFinaleTVActor::Tick(float DeltaTime)
 	{
 		State = EFinaleTVState::AskingCode;
 		StateTime = 0.f;
+	}
+	else if (State == EFinaleTVState::Tuning && StateTime >= FinaleTuneSeconds && MediaPlayer->IsReady())
+	{
+		Play();
 	}
 
 	if (State != EFinaleTVState::Playing)

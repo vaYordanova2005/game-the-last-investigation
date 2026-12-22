@@ -18,7 +18,7 @@ class UTexture2D;
 class UMaterialInstanceDynamic;
 class ATVRemoteActor;
 
-/** Where the finale's television is (12-20): off, then static, then asking for the code, then the news. */
+/** Where the finale's television is (12-20): off, then static, then asking for the code, then static again, then the news. */
 enum class EFinaleTVState : uint8
 {
 	/** Dark glass, as it has been all game. */
@@ -27,6 +27,8 @@ enum class EFinaleTVState : uint8
 	Static,
 	/** Snow behind a plain screen asking for four digits (the remote on the coffee table). */
 	AskingCode,
+	/** The code was right: snow again while the recording is opened behind it (12-22). */
+	Tuning,
 	/** The news recording (FinaleTV::MoviePath). */
 	Playing,
 	/** The recording is over, or could not be played: back to snow, and the game goes on. */
@@ -58,15 +60,16 @@ namespace FinaleTV
  * the study safe (HouseKeys::CaseFile), wherever he is then; it then comes on by itself to snow, and
  * after a few seconds asks for a code over the snow. The remote on the coffee table (ATVRemoteActor)
  * opens the shared code screen; the right code is the case number on the file's cover
- * (FinaleTV::CaseNumber), and it plays FinaleTV::MoviePath with Unreal's media player, sound and
- * all. When the recording ends it goes back to snow and nothing else happens: what follows the video
+ * (FinaleTV::CaseNumber): a few seconds of snow, then FinaleTV::MoviePath with Unreal's media player,
+ * sound and all. When the recording ends it goes back to snow and nothing else happens: what follows the video
  * is a later step.
  *
  * Frame: the origin is the middle of the screen's face, +X out of the screen into the room, +Z up.
  * Configure before FinishSpawning (deferred spawn).
  *
  * -FinaleTV=on: switched on from the start (snow, then the code). -FinaleTV=playing: the recording
- * plays from the start, looping, for a -RoomShot.
+ * plays from the start, looping, for a -RoomShot. -FinaleTV=once: the same, but once through, so
+ * that what comes after it can be seen too.
  */
 UCLASS()
 class AFinaleTVActor : public AActor
@@ -98,6 +101,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 private:
+	/** Snow, with the recording opening behind it. */
+	void Tune();
+	/** The recording is open and the snow has had its time: onto the screen with it. */
 	void Play();
 	void Stop();
 	void PaintScreen();
