@@ -287,7 +287,7 @@ def export_textures(objects, folder, name, darken=None):
                     write_png(os.path.join(out, "{}_{}_arm.png".format(name, slot)), arm, small.shape[1], small.shape[0])
                 else:
                     shutil.copyfile(source, path)
-                if kind == "diff" and slot == "hair":
+                if kind == "diff" and slot in ("hair", "brows"):
                     image.reload()
                     pixels = np.array(image.pixels[:], dtype=np.float32).reshape(-1, 4)
                     alpha = bpy.data.images.new("hair_alpha", image.size[0], image.size[1], alpha=False)

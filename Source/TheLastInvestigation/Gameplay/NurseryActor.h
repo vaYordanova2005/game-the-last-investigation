@@ -68,6 +68,9 @@ public:
 
 	virtual void BeginPlay() override;
 
+	/** The locked music box on her bookcase, in this room's frame (AHorrorDirectorActor's melody). */
+	FVector GetMusicBoxSpot() const { return BookcaseSeat() + FVector(12.f, 0.f, 131.f); }
+
 	/** A middling Victorian bedroom: about seven metres by five, and a tall ceiling. */
 	static constexpr float RoomWidth = 690.f;
 	static constexpr float RoomDepth = 500.f;

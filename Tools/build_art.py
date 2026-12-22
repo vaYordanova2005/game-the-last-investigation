@@ -1828,7 +1828,37 @@ def build_outline_master():
     ASSET_LIB.save_loaded_asset(material)
 
 
+SOUND_SOURCE = os.path.join(PROJECT_DIR, "Art", "Source", "Audio", "Game")
+SOUND_PACKAGE = "/Game/Sounds"
+LOOPING_SOUNDS = {"horror_music_box"}
+
+
+def rebuild_sounds():
+    """The game's own sounds (Tools/make_horror_sounds.py), every .wav in Art/Source/Audio/Game."""
+    only = only_requested()
+    for file_name in sorted(os.listdir(SOUND_SOURCE)):
+        name, extension = os.path.splitext(file_name)
+        if extension.lower() != ".wav" or (only and name.lower() not in only):
+            continue
+        task = unreal.AssetImportTask()
+        task.filename = os.path.join(SOUND_SOURCE, file_name)
+        task.destination_path = SOUND_PACKAGE
+        task.destination_name = name
+        task.automated = True
+        task.replace_existing = True
+        task.save = True
+        ASSET_TOOLS.import_asset_tasks([task])
+        wave = ASSET_LIB.load_asset("{}/{}".format(SOUND_PACKAGE, name))
+        if not wave:
+            unreal.log_error("Failed to import sound " + name)
+            continue
+        wave.set_editor_property("looping", name in LOOPING_SOUNDS)
+        ASSET_LIB.save_loaded_asset(wave)
+        unreal.log("Built sound {} ({:.1f} s)".format(name, wave.get_editor_property("duration")))
+
+
 STANDALONE_STAGES = {
+    "sounds": rebuild_sounds,
     "glass": build_glass_master,
     "emissive": build_emissive_master,
     "crack": build_crack_master,

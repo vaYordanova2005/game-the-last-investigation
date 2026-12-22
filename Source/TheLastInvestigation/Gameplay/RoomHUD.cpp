@@ -4,7 +4,12 @@
 #include "../UI/SCodeEntry.h"
 #include "../UI/SCodeKeypad.h"
 #include "../UI/MenuStyle.h"
+#include "Engine/Texture2D.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
 #include "DetectiveCharacter.h"
@@ -113,6 +118,44 @@ void ARoomHUD::BeginPlay()
 			]
 		];
 	GEngine->GameViewport->AddViewportWidgetContent(ThoughtWidget.ToSharedRef(), 5);
+
+	// Loaded now, not when it is wanted: a face that comes a tenth of a second after its sound
+	// frightens nobody. Rendered by Tools/make_scare_face.py.
+	FaceTexture = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir() / TEXT("UI") / TEXT("scare_lily.png"));
+	if (FaceTexture)
+	{
+		FaceBrush.DrawAs = ESlateBrushDrawType::Image;
+		FaceBrush.ImageSize = FVector2D(1920.f, 1080.f);
+		FaceBrush.SetResourceObject(FaceTexture);
+		FaceWidget = SNew(SBorder)
+			.Visibility_Lambda([WeakCharacter]()
+			{
+				const ADetectiveCharacter* Character = WeakCharacter.Get();
+				return Character && Character->IsScareFaceShown() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor::Black)
+			.Padding(0.f)
+			.Clipping(EWidgetClipping::ClipToBounds)
+			[
+				SNew(SScaleBox)
+				.Stretch(EStretch::ScaleToFill)
+				.RenderTransformPivot(FVector2D(0.5f, 0.42f))
+				.RenderTransform_Lambda([WeakCharacter]() -> TOptional<FSlateRenderTransform>
+				{
+					// It lunges, and then keeps coming; it shakes, less and less.
+					const ADetectiveCharacter* Character = WeakCharacter.Get();
+					const float Age = Character ? Character->GetScareFaceAge() : 0.f;
+					const float Scale = 1.05f + 0.22f * (1.f - FMath::Exp(-Age * 16.f)) + 0.10f * FMath::Min(Age, 1.f);
+					const float Shake = 16.f * FMath::Exp(-Age * 3.5f);
+					return FSlateRenderTransform(FScale2D(Scale), FVector2D(Shake * FMath::Sin(Age * 97.f), Shake * FMath::Cos(Age * 83.f)));
+				})
+				[
+					SNew(SImage).Image(&FaceBrush)
+				]
+			];
+		GEngine->GameViewport->AddViewportWidgetContent(FaceWidget.ToSharedRef(), 100);
+	}
 }
 
 void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -127,7 +170,7 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		GEngine->GameViewport->RemoveViewportWidgetContent(NotebookWidget.ToSharedRef());
 	}
 	NotebookWidget.Reset();
-	for (TSharedPtr<SWidget> Widget : { StaticCastSharedPtr<SWidget>(CodeEntryWidget), StaticCastSharedPtr<SWidget>(KeypadWidget), ThoughtWidget })
+	for (TSharedPtr<SWidget> Widget : { StaticCastSharedPtr<SWidget>(CodeEntryWidget), StaticCastSharedPtr<SWidget>(KeypadWidget), ThoughtWidget, FaceWidget })
 	{
 		if (Widget.IsValid() && GEngine && GEngine->GameViewport)
 		{
@@ -137,6 +180,7 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	CodeEntryWidget.Reset();
 	KeypadWidget.Reset();
 	ThoughtWidget.Reset();
+	FaceWidget.Reset();
 
 	Super::EndPlay(EndPlayReason);
 }

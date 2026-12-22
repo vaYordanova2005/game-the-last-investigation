@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "Styling/SlateBrush.h"
 #include "RoomHUD.generated.h"
 
 class SInteractionPrompt;
@@ -9,6 +10,7 @@ class SNotebook;
 class SCodeEntry;
 class SCodeKeypad;
 class SWidget;
+class UTexture2D;
 
 /** Hosts the interaction prompt, the notebook, the code screen and the thought line (Slate widgets), following the same viewport-widget pattern as the main menu. */
 UCLASS()
@@ -27,4 +29,8 @@ private:
 	TSharedPtr<SCodeKeypad> KeypadWidget;
 	/** The detective's thought, over the prompt (ADetectiveCharacter::Think). */
 	TSharedPtr<SWidget> ThoughtWidget;
+	/** Lily's face, over everything for a second (ADetectiveCharacter::ShowScareFace). */
+	TSharedPtr<SWidget> FaceWidget;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> FaceTexture;
+	FSlateBrush FaceBrush;
 };
