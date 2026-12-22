@@ -81,6 +81,8 @@ private:
 	static constexpr float MachineDepth = 60.f;
 	static constexpr float MachineTop = 87.f;
 	static constexpr float PortZ = 44.f;
+	/** As far as the washer's door goes to with the sleeve over the lip. */
+	static constexpr float WasherDoorShut = 13.f;
 	static constexpr float DoorHingeX = -21.5f;
 	static constexpr float DoorHingeY = MachineDepth * 0.5f + 1.2f;
 	static constexpr float AirerLength = 110.f;

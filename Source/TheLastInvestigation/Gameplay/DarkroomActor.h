@@ -95,6 +95,9 @@ public:
 	/** What E on a station would do now, or empty if nothing. */
 	FText StationPrompt(EDarkroomStation Station, int32 Slot) const;
 
+	/** The safelight goes out and catches again after Seconds. */
+	void BlinkSafelight(float Seconds) { SafelightOut = Seconds; }
+
 	/** Wall centre to wall centre: the cellar's N2, as it was (static_assert in CellarActor.h). */
 	static constexpr float Width = 600.f;
 	static constexpr float Depth = 500.f;
@@ -107,7 +110,13 @@ public:
 	static constexpr float HalfX = Width * 0.5f - WallThickness * 0.5f;
 	static constexpr float HalfY = Depth * 0.5f - WallThickness * 0.5f;
 
+	/** The drying line across the room, wall to wall. */
+	static constexpr float LineY = 30.f;
+
 private:
+	/** Seconds the safelight is still out (BlinkSafelight). */
+	float SafelightOut = 0.f;
+
 	// Shared with Tools/make_darkroom.py.
 	static constexpr float WetLength = 240.f;
 	static constexpr float WetDepth = 62.f;
@@ -146,8 +155,6 @@ private:
 	static FVector InCabinet(const FVector& P) { return Cabinet() + FVector(-P.X, -P.Y, P.Z); }
 	static FVector DryBench() { return FVector(HalfX - DryDepth * 0.5f - 2.f, -40.f, 0.f); }
 	static FVector Shelving() { return FVector(-HalfX + ShelvesDepth * 0.5f + 1.f, -110.f, 0.f); }
-	/** The drying line across the room, wall to wall. */
-	static constexpr float LineY = 30.f;
 	static constexpr float LineZ = 200.f;
 
 	/** The trays on the sink's floor, west to east. */

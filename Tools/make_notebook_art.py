@@ -108,9 +108,12 @@ def main():
 # drawing is skipped and the page shows only paper.
 # Each drawing is of the very photograph that opens the page (the user's rule, 12-09): the prints
 # in Room01's drawers are make_bedroom_art.py's "kiss" (wedding_kiss) and "family" (family_china).
+# A crop (left, top, right, bottom, 0..1) in place of the centre: a wide photograph that has to stay
+# wide, drawn by pencil_drawing() instead. The darkroom's print is make_darkroom_art.py's family_car.
 ILLUSTRATIONS = [
     ("notebook_eleanor", "wedding_kiss.png", 0.5),
     ("notebook_lily", "family_china.png", 0.46),
+    ("notebook_car", "family_car.png", (0.12, 0.02, 0.99, 0.98)),
 ]
 # The left page's drawing box (shared with SNotebook.cpp: NotebookArtW/H).
 ART_W, ART_H = 640, 800
@@ -163,6 +166,46 @@ def ink_drawing(src, centre):
     return Image.fromarray(out, "RGBA")
 
 
+def blurred(a, radius):
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius))
+    return np.asarray(im, dtype=np.float64) / 255.0
+
+
+def pencil_drawing(src, crop):
+    """A wide photograph as a pencil drawing over a smooth wash, the full width of the box. The faces
+    here are a hand's breadth of the picture: ink_drawing()'s four flat steps of tone turned them to
+    blotches (the user: it looks very bad), so the tone is continuous and the line is a dodge.
+    Baked at twice the box, for the faces."""
+    im = Image.open(src).convert("L")
+    w, h = im.size
+    im = im.crop((int(crop[0] * w), int(crop[1] * h), int(crop[2] * w), int(crop[3] * h)))
+    dw, box_h = ART_W * 2, ART_H * 2
+    dh = int(dw * im.height / im.width)
+    g = np.asarray(im.resize((dw, dh), Image.LANCZOS), dtype=np.float64) / 255.0
+    lo, hi = np.percentile(g, 1), np.percentile(g, 99)
+    g = np.clip((g - lo) / max(hi - lo, 1e-3), 0, 1)
+
+    soft = blurred(g, 1.5)
+    dodge = np.clip(soft / np.maximum(1.0 - blurred(1.0 - soft, 14), 0.03), 0, 1)
+    pencil = np.clip((1.0 - dodge) * 1.8, 0, 1)
+    wash = 0.75 * (1.0 - blurred(g, 2.5)) ** 1.25
+    grain = blurred(0.5 + 0.25 * np.random.default_rng(5).normal(0, 1, (dh, dw)), 0.8)
+    ink = (1.0 - (1.0 - pencil) * (1.0 - wash)) * (0.8 + 0.4 * grain)
+
+    # Frayed at the edges; less at the top, where his hair is close to it and the sky is empty anyway.
+    yy, xx = np.mgrid[0:dh, 0:dw].astype(np.float64)
+    rag = fbm(dh, dw, octaves=5, base=5, seed=12)
+    edge = np.minimum.reduce([xx, dw - 1 - xx, yy * 2.5, dh - 1 - yy])
+    fade = np.clip((edge + 130.0 * (rag - 0.5) - 25.0) / 130.0, 0, 1)
+    fade = fade * fade * (3.0 - 2.0 * fade) * np.clip(edge / 40.0, 0, 1)
+
+    out = np.zeros((box_h, dw, 4), dtype=np.uint8)
+    out[..., :3] = (14, 12, 11)
+    top = (box_h - dh) // 2
+    out[top:top + dh, :, 3] = (np.clip(ink * fade, 0, 1) * 245).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
 def make_illustrations():
     for name, photo, centre in ILLUSTRATIONS:
         src = os.path.join(PHOTOS, photo)
@@ -170,7 +213,8 @@ def make_illustrations():
             print("skipped", name, "(no", photo + ")")
             continue
         path = os.path.join(os.path.dirname(OUT), name + ".png")
-        ink_drawing(src, centre).save(path)
+        draw = pencil_drawing if isinstance(centre, tuple) else ink_drawing
+        draw(src, centre).save(path)
         print("wrote", os.path.normpath(path))
 
 

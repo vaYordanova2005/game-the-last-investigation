@@ -15,6 +15,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "Algo/Find.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -307,7 +309,9 @@ ACodeLockActor* AStudyActor::SpawnDoorKeypad(AHallDoorActor* Door, AActor* Owner
 
 AStudyActor::AStudyActor()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// Only while the chair drags itself round (TurnChairTo).
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	RoomRoot = CreateDefaultSubobject<USceneComponent>(TEXT("RoomRoot"));
 	SetRootComponent(RoomRoot);
@@ -514,7 +518,7 @@ UStaticMeshComponent* AStudyActor::PlaceStudy(FRoomBuilder& Build, const TCHAR* 
 	return Mesh;
 }
 
-void AStudyActor::Blocker(FRoomBuilder& Build, const FVector& Centre, const FVector& Size, float Yaw)
+UStaticMeshComponent* AStudyActor::Blocker(FRoomBuilder& Build, const FVector& Centre, const FVector& Size, float Yaw)
 {
 	if (UStaticMeshComponent* Part = Build.Box(Centre, FRotator(0.f, Yaw, 0.f), Size, MatVoid))
 	{
@@ -523,6 +527,63 @@ void AStudyActor::Blocker(FRoomBuilder& Build, const FVector& Centre, const FVec
 		Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 		Part->SetHiddenInGame(true);
 		Part->SetCastShadow(false);
+		return Part;
+	}
+	return nullptr;
+}
+
+void AStudyActor::TurnChairTo(const FVector& Point)
+{
+	if (!ChairMesh || ChairTime >= 0.f)
+	{
+		return;
+	}
+	// Local +Y is its front. The short way round from where it faces the desk.
+	const FVector To = Point - ChairEnd();
+	ChairTurn = FMath::FindDeltaAngleDegrees(ClubYaw(1), FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X)) - 90.f);
+	ChairTime = 0.f;
+	if (ChairWeb)
+	{
+		ChairWeb->SetVisibility(false);
+	}
+	SetActorTickEnabled(true);
+}
+
+void AStudyActor::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (ChairTime < 0.f || !ChairMesh)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+	const float Next = FMath::Min(ChairTime + DeltaTime, ChairSeconds);
+	const float A = Next / ChairSeconds;
+	// It gets going, drags and stops short, as something heavy pulled by the back does.
+	const float Way = A * A * (3.f - 2.f * A);
+	const FVector At = FMath::Lerp(ClubSeat(1), ChairEnd(), Way);
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (const APawn* Pawn = PC->GetPawn())
+		{
+			// Never into him: it waits until he is out of its way.
+			if (FVector::Dist2D(GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation()), At) < 108.f)
+			{
+				return;
+			}
+		}
+	}
+	ChairTime = Next;
+	ChairNow = At;
+	const FRotator Turn(0.f, ClubYaw(1) + ChairTurn * Way, 0.f);
+	ChairMesh->SetRelativeLocationAndRotation(At, Turn);
+	if (ChairBlocker)
+	{
+		ChairBlocker->SetRelativeLocationAndRotation(At + FVector(0.f, 0.f, ChesterTop * 0.5f), Turn);
+	}
+	if (A >= 1.f)
+	{
+		SetActorTickEnabled(false);
 	}
 }
 
@@ -1119,12 +1180,19 @@ void AStudyActor::BuildSeating(FRoomBuilder& Build)
 	for (const int32 Side : { -1, 1 })
 	{
 		const FVector Seat = ClubSeat(Side);
-		KeepFloorDustOff(PlaceStudy(Build, StudyProps::ClubChair, Seat, FRotator(0.f, ClubYaw(Side), 0.f)));
-		Blocker(Build, Seat + FVector(0.f, 0.f, ChesterTop * 0.5f), FVector(ClubW, ChesterD, ChesterTop), ClubYaw(Side));
+		UStaticMeshComponent* Club = PlaceStudy(Build, StudyProps::ClubChair, Seat, FRotator(0.f, ClubYaw(Side), 0.f));
+		KeepFloorDustOff(Club);
+		UStaticMeshComponent* Block = Blocker(Build, Seat + FVector(0.f, 0.f, ChesterTop * 0.5f), FVector(ClubW, ChesterD, ChesterTop), ClubYaw(Side));
+		if (Side == 1)
+		{
+			ChairMesh = Club;
+			ChairBlocker = Block;
+			ChairNow = Seat;
+		}
 		Dust(Build, Seat + FVector(0.f, 0.f, 46.f), FVector2D(50.f, 54.f), 0.12f);
 	}
 	// A web under the nearer one's seat, from its foot to the carpet.
-	Build.Add(FRoomShapes::Plane(), ClubSeat(1) + FVector(30.f, 30.f, 8.f), FRotator(0.f, 20.f, 90.f), FVector(22.f, 12.f, 1.f), MatWeb, false);
+	ChairWeb = Build.Add(FRoomShapes::Plane(), ClubSeat(1) + FVector(30.f, 30.f, 8.f), FRotator(0.f, 20.f, 90.f), FVector(22.f, 12.f, 1.f), MatWeb, false);
 
 	// The sofa on the east wall, the low table in front of it with a glass and the evening's paper.
 	const FVector Sofa = SofaSeat();

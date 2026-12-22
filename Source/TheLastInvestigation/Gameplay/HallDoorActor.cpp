@@ -317,6 +317,21 @@ void AHallDoorActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	if (SlamTime >= 0.f)
+	{
+		SlamTime += DeltaTime;
+		const float Alpha = FMath::Clamp(SlamTime / 0.2f, 0.f, 1.f);
+		Swing->SetRelativeRotation(FRotator(0.f, SlamFrom * (1.f - Alpha * Alpha), 0.f));
+		if (Alpha >= 1.f)
+		{
+			// Shut, and shivering against its stop as a tried door does.
+			SlamTime = -1.f;
+			bOpened = false;
+			RattleTime = 0.f;
+		}
+		return;
+	}
+
 	if (SwingTime >= 0.f)
 	{
 		// Pushed: a heavy leaf on hinges that have not turned in years, so it starts slow, goes, and
@@ -352,6 +367,18 @@ void AHallDoorActor::Tick(float DeltaTime)
 		RattleTime = -1.f;
 		SetActorTickEnabled(false);
 	}
+}
+
+void AHallDoorActor::Slam()
+{
+	if (!IsOpen())
+	{
+		return;
+	}
+	Setup.AjarYaw = 0.f;
+	SlamFrom = Swing->GetRelativeRotation().Yaw;
+	SlamTime = 0.f;
+	SetActorTickEnabled(true);
 }
 
 void AHallDoorActor::Interact(AActor* Interactor)

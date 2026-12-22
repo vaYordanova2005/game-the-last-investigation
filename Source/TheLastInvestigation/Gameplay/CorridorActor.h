@@ -16,6 +16,7 @@ class AGrandStaircaseActor;
 class ANurseryActor;
 class ABathroomActor;
 class AStudyActor;
+class AHorrorDirectorActor;
 
 /** The bedroom this corridor runs past, handed over by the room that spawns it. */
 struct FCorridorSetup
@@ -136,6 +137,7 @@ private:
 	void SpawnNursery();
 	void SpawnBathroom();
 	void SpawnStudy();
+	void SpawnHorror();
 
 	/** Places a thin panel on a wall's corridor face. */
 	void FacePanel(FRoomBuilder& Build, ESide Side, float U, float V, float SizeU, float SizeV, UMaterialInterface* Mat) const;
@@ -180,6 +182,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AStudyActor> Study;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AHorrorDirectorActor> Horror;
 
 	/** The two shapes at the far end of the corridor that are only there while the sky is lit. */
 	UPROPERTY(Transient)

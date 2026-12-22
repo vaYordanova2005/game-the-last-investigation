@@ -1,4 +1,5 @@
 #include "LaundryActor.h"
+#include "HorrorStirComponent.h"
 #include "CellarActor.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
@@ -653,8 +654,29 @@ void ALaundryActor::BuildMachines(FRoomBuilder& Build)
 	const FVector WasherAt = Washer();
 	MachineSlots(Build.Prop(LaundryProps::Washer, WasherAt, Facing, 0.f, false));
 	Blocker(Build, WasherAt + FVector(0.f, 0.f, 45.f), FVector(62.f, 60.f, 90.f), Yaw);
-	Place(Build, LaundryProps::MachineDoor, Hinge(WasherAt), FRotator(0.f, Yaw + 74.f, 0.f),
+	UStaticMeshComponent* WasherDoor = Place(Build, LaundryProps::MachineDoor, Hinge(WasherAt), FRotator(0.f, Yaw + 74.f, 0.f),
 		{ { TEXT("Chrome"), MatChrome }, { TEXT("Glass"), MatPortGlass }, { TEXT("Knob"), MatKnob } });
+	if (WasherDoor)
+	{
+		// A horror moment (AHorrorDirectorActor): it slams, on the sleeve hanging over the lip, and
+		// springs back a hand's width off it.
+		FHorrorStir Stir;
+		Stir.Name = TEXT("the washer's door");
+		Stir.Room = FBox(FVector(-HalfX, -HalfY, -40.f), FVector(HalfX, HalfY, 60.f));
+		Stir.Dwell = 5.f;
+		Stir.Point = WasherAt + FVector(-MachineDepth * 0.5f, 0.f, PortZ);
+		Stir.MinDistance = 120.f;
+		Stir.Sound = TEXT("horror_washer");
+		Stir.Volume = 0.9f;
+		Stir.Seconds = 0.6f;
+		Stir.Move = [WasherDoor, Yaw](float A)
+		{
+			const float Open = A < 0.22f ? FMath::Lerp(74.f, WasherDoorShut, FMath::Square(A / 0.22f))
+				: WasherDoorShut + 9.f * FMath::Sin(FMath::Min((A - 0.22f) / 0.78f, 1.f) * HALF_PI);
+			WasherDoor->SetRelativeRotation(FRotator(0.f, Yaw + Open, 0.f));
+		};
+		UHorrorStirComponent::Add(this, MoveTemp(Stir));
+	}
 	if (AClueActor* Clue = SpawnClue(WasherAt, Facing))
 	{
 		FRoomBuilder B(Clue, Clue->GetRootScene());

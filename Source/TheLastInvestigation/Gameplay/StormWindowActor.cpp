@@ -9,9 +9,63 @@
 #include "Components/RectLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/CommandLine.h"
 
 namespace
 {
+	/** The rooms with windows, and everything under the house as one. */
+	enum class EStormRoom : uint8 { Bedroom, Corridor, Nursery, Study, Bathroom, Hall, Living, Kitchen, Library, Music, Cellar, Unknown };
+
+	EStormRoom StormRoomOf(const AActor* Actor)
+	{
+		static const TPair<const TCHAR*, EStormRoom> Names[] = {
+			{ TEXT("InvestigationRoomActor"), EStormRoom::Bedroom }, { TEXT("CorridorActor"), EStormRoom::Corridor },
+			{ TEXT("NurseryActor"), EStormRoom::Nursery }, { TEXT("StudyActor"), EStormRoom::Study },
+			{ TEXT("BathroomActor"), EStormRoom::Bathroom }, { TEXT("GrandStaircaseActor"), EStormRoom::Hall },
+			{ TEXT("LivingRoomActor"), EStormRoom::Living }, { TEXT("KitchenActor"), EStormRoom::Kitchen },
+			{ TEXT("LibraryActor"), EStormRoom::Library }, { TEXT("MusicRoomActor"), EStormRoom::Music },
+			{ TEXT("CellarActor"), EStormRoom::Cellar } };
+		const FString Class = Actor ? Actor->GetClass()->GetName() : FString();
+		for (const TPair<const TCHAR*, EStormRoom>& Name : Names)
+		{
+			if (Class == Name.Key)
+			{
+				return Name.Value;
+			}
+		}
+		return EStormRoom::Unknown;
+	}
+
+	/** Whether light from Room's windows can be seen with the eye in From, through the doors and arches between. */
+	bool StormLightReaches(EStormRoom From, EStormRoom Room, float EyeZ)
+	{
+		using E = EStormRoom;
+		if (From == Room || From == E::Unknown || Room == E::Unknown)
+		{
+			return true;
+		}
+		switch (From)
+		{
+		case E::Bedroom: return Room == E::Corridor || Room == E::Nursery;
+		case E::Nursery: return Room == E::Corridor || Room == E::Bedroom;
+		case E::Study:
+		case E::Bathroom: return Room == E::Corridor;
+		case E::Corridor: return Room == E::Bedroom || Room == E::Nursery || Room == E::Study || Room == E::Hall;
+		// Two storeys: the arches upstairs from the gallery and the flights, the rooms below from the
+		// flights and the floor.
+		case E::Hall: return EyeZ > -120.f ? (Room == E::Library || Room == E::Music || Room == E::Corridor) : (Room == E::Living || Room == E::Kitchen);
+		case E::Living: return Room == E::Hall || Room == E::Kitchen;
+		case E::Kitchen: return Room == E::Hall || Room == E::Living;
+		case E::Library: return Room == E::Hall || Room == E::Music;
+		case E::Music: return Room == E::Hall || Room == E::Library;
+		case E::Cellar: return Room == E::Hall;
+		default: return true;
+		}
+	}
+
 	const FLinearColor LightningColor(0.72f, 0.82f, 1.f); // cold blue-white
 
 	/** A drape's cut beyond its size (FStormWindowSetup's Drape* fields): all one for the linen. */
@@ -1050,6 +1104,16 @@ void AStormWindowActor::BeginStrike()
 	// sourced, matching the storm-audio decision already logged for this room.
 }
 
+void AStormWindowActor::StrikeNow()
+{
+	const float Share = GroundStrikeShare;
+	GroundStrikeShare = 1.f;
+	BeginStrike();
+	GroundStrikeShare = Share;
+	SubFlashesRemaining = 6;
+	StrikeIntensity = StrikeLux.Y * 0.8f;
+}
+
 void AStormWindowActor::TickLightning(float DeltaTime)
 {
 	if (Lead)
@@ -1059,7 +1123,7 @@ void AStormWindowActor::TickLightning(float DeltaTime)
 		StrikeIntensity = Lead->GetStrikeIntensity();
 		const float GlowScale = (bViewUnderground || bViewSealed) ? 0.f : (Setup.bOwnView ? 900.f : 260.f) * Setup.GlowScale;
 		LightningGlow->SetIntensity(FlashAlpha * StrikeIntensity * GlowScale);
-		SkyPortal->SetIntensity(bViewOutside ? 0.f : SkyPortalCandelas * Setup.PortalScale * (1.f + LitFlash() * PortalFlood()));
+		SetPortal(bViewOutside ? 0.f : SkyPortalCandelas * Setup.PortalScale * (1.f + LitFlash() * PortalFlood()));
 		if (Setup.bOwnView)
 		{
 			FollowOwnView();
@@ -1139,7 +1203,7 @@ void AStormWindowActor::TickLightning(float DeltaTime)
 	LightningGlow->SetIntensity((bViewUnderground || bViewSealed) ? 0.f : FlashAlpha * StrikeIntensity * 260.f);
 	// The window itself floods when the sky goes off: from inside a room, that — not the bolt — is
 	// what a strike actually looks like.
-	SkyPortal->SetIntensity(bViewOutside ? 0.f : SkyPortalCandelas * (1.f + LitFlash() * PortalFlood()));
+	SetPortal(bViewOutside ? 0.f : SkyPortalCandelas * (1.f + LitFlash() * PortalFlood()));
 
 	// The sky: the cloud round the strike lit from inside for as long as the flash lasts, and the
 	// channel only while it is actually discharging. It snaps off with the sub-flash rather than
@@ -1185,12 +1249,84 @@ void AStormWindowActor::FollowOwnView()
 	}
 }
 
+void AStormWindowActor::SetPortal(float Candelas)
+{
+	const float Lit = Candelas * PortalFade;
+	SkyPortal->SetIntensity(Lit);
+	if (SkyPortal->IsVisible() != (Lit > 0.f))
+	{
+		SkyPortal->SetVisibility(Lit > 0.f);
+	}
+}
+
+void AStormWindowActor::ChoosePortals(float DeltaTime)
+{
+	PortalChoiceIn -= DeltaTime;
+	if (PortalChoiceIn > 0.f)
+	{
+		return;
+	}
+	PortalChoiceIn = 0.1f;
+	// -AllPortals: as it was, for comparing.
+	static const bool bAll = FParse::Param(FCommandLine::Get(), TEXT("AllPortals"));
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (bAll || !PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	if (RoomBoxes.IsEmpty())
+	{
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			// The cellar is known by SetViewUnderground: its box would take in the ground floor's boards.
+			const EStormRoom Room = StormRoomOf(*It);
+			if (Room != EStormRoom::Unknown && Room != EStormRoom::Cellar)
+			{
+				RoomBoxes.Emplace(static_cast<uint8>(Room), It->GetComponentsBoundingBox(/*bNonColliding*/ true));
+				UE_LOG(LogTemp, Log, TEXT("Storm: %s is %s"), *It->GetClass()->GetName(), *RoomBoxes.Last().Value.ToString());
+			}
+		}
+	}
+	const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+	EStormRoom From = bViewUnderground ? EStormRoom::Cellar : EStormRoom::Unknown;
+	if (!bViewUnderground)
+	{
+		// Walls are shared and some boxes reach past their room: the smallest that holds him.
+		double Smallest = TNumericLimits<double>::Max();
+		for (const TPair<uint8, FBox>& Room : RoomBoxes)
+		{
+			if (Room.Value.IsInside(Eye) && Room.Value.GetVolume() < Smallest)
+			{
+				Smallest = Room.Value.GetVolume();
+				From = static_cast<EStormRoom>(Room.Key);
+			}
+		}
+	}
+	int32 On = 0;
+	for (TActorIterator<AStormWindowActor> It(GetWorld()); It; ++It)
+	{
+		It->bPortalWanted = StormLightReaches(From, StormRoomOf(It->GetOwner()), Eye.Z);
+		On += It->bPortalWanted;
+	}
+	static int32 LastFrom = -1;
+	if (LastFrom != static_cast<int32>(From))
+	{
+		LastFrom = static_cast<int32>(From);
+		UE_LOG(LogTemp, Log, TEXT("Storm: the eye is in room %d, %d windows lit"), LastFrom, On);
+	}
+}
+
 void AStormWindowActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
 	ElapsedTime += DeltaTime;
 
+	if (!Lead)
+	{
+		ChoosePortals(DeltaTime);
+	}
+	PortalFade = FMath::FInterpConstantTo(PortalFade, bPortalWanted ? 1.f : 0.f, DeltaTime, 4.f);
 	TickLightning(DeltaTime);
 	TickCurtains(DeltaTime);
 	TickRain(DeltaTime);

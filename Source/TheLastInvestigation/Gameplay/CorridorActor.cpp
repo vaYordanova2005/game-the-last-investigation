@@ -7,6 +7,7 @@
 #include "DustMotesComponent.h"
 #include "GrandStaircaseActor.h"
 #include "NurseryActor.h"
+#include "HorrorDirectorActor.h"
 #include "BathroomActor.h"
 #include "StudyActor.h"
 #include "Components/SceneComponent.h"
@@ -126,6 +127,10 @@ void ACorridorActor::BeginPlay()
 	SpawnBathroom();
 	SpawnStudy();
 	BuildClues();
+	if (!RoomRestore::IsActive())
+	{
+		SpawnHorror();
+	}
 }
 
 void ACorridorActor::CacheMaterials(FRoomBuilder& Build)
@@ -1269,26 +1274,9 @@ void ACorridorActor::BuildFigures(FRoomBuilder& /*Build*/)
 
 	FRoomBuilder Shape(this, Figures);
 
-	// The woman. A long dress is a cone, a coat over it is a cylinder, and in silhouette that is
-	// all a figure is: the outline of the shoulders and the head is what the eye reads as a person.
-	const float WY = 16.f;
-	Shape.Add(FRoomShapes::Cone(), FVector(0.f, WY, 58.f), FRotator::ZeroRotator, FVector(50.f, 42.f, 116.f), MatShadow, false);
-	Shape.Cyl(FVector(0.f, WY, 118.f), FRotator::ZeroRotator, FVector(26.f, 34.f, 52.f), MatShadow, false);
-	Shape.Sph(FVector(0.f, WY, 142.f), 36.f, MatShadow);
-	Shape.Cyl(FVector(0.f, WY, 152.f), FRotator::ZeroRotator, FVector(9.f, 9.f, 14.f), MatShadow, false);
-	Shape.Sph(FVector(0.f, WY, 167.f), 21.f, MatShadow);
-	Shape.Sph(FVector(3.f, WY, 164.f), 22.f, MatShadow); // hair, down her back
-	Shape.Cyl(FVector(0.f, WY + 19.f, 116.f), FRotator(0.f, 0.f, -4.f), FVector(8.f, 8.f, 58.f), MatShadow, false);
-	// Her other arm, down to the child's hand.
-	Shape.Cyl(FVector(0.f, WY - 24.f, 112.f), FRotator(0.f, 0.f, 22.f), FVector(8.f, 8.f, 58.f), MatShadow, false);
-
-	// The girl, at her side.
-	const float GY = -34.f;
-	Shape.Add(FRoomShapes::Cone(), FVector(0.f, GY, 32.f), FRotator::ZeroRotator, FVector(36.f, 32.f, 64.f), MatShadow, false);
-	Shape.Cyl(FVector(0.f, GY, 66.f), FRotator::ZeroRotator, FVector(17.f, 21.f, 26.f), MatShadow, false);
-	Shape.Sph(FVector(0.f, GY, 90.f), 17.f, MatShadow);
-	Shape.Sph(FVector(2.f, GY, 88.f), 18.f, MatShadow);
-	Shape.Cyl(FVector(0.f, GY + 11.f, 70.f), FRotator(0.f, 0.f, -34.f), FVector(6.f, 6.f, 30.f), MatShadow, false);
+	// The horror moments' own two (Tools/make_figures.py), all shadow, facing down the corridor.
+	AHorrorDirectorActor::BuildFigure(Shape, false, FVector(0.f, 22.f, 0.f), -90.f, MatShadow);
+	AHorrorDirectorActor::BuildFigure(Shape, true, FVector(4.f, -40.f, 0.f), -90.f, MatShadow);
 
 	Figures->SetVisibility(false, /*bPropagateToChildren*/ true);
 }
@@ -1315,7 +1303,7 @@ void ACorridorActor::Tick(float DeltaTime)
 			{
 				const FVector Local = GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation());
 				const bool bInCorridor = Local.Y > NorthFace() && Local.Y < SouthFace();
-				bFar = bInCorridor && FVector::Dist2D(Local, Figures->GetRelativeLocation()) > 800.f;
+				bFar = bInCorridor && Horror && Horror->IsWomanGone() && !Horror->IsHangingDue() && FVector::Dist2D(Local, Figures->GetRelativeLocation()) > 800.f;
 			}
 		}
 		bFiguresThisStrike = bFar && (Strike % 3 == 2);
@@ -1461,6 +1449,25 @@ void ACorridorActor::SpawnNursery()
 		NurserySetup.CorridorHeight = Setup.Height;
 		Nursery->Configure(NurserySetup, LeadStorm);
 		Nursery->FinishSpawning(Transform);
+	}
+}
+
+void ACorridorActor::SpawnHorror()
+{
+	const FTransform Transform = GetActorTransform();
+	Horror = GetWorld()->SpawnActorDeferred<AHorrorDirectorActor>(AHorrorDirectorActor::StaticClass(), Transform, this);
+	if (Horror)
+	{
+		FHorrorSetup HorrorSetup;
+		HorrorSetup.Corridor = FBox2D(FVector2D(WestFace, NorthFace()), FVector2D(EastFace(), SouthFace()));
+		const FVector2D Corner(EastFace() - ANurseryActor::RoomWidth, SouthFace() + Setup.WallThickness);
+		HorrorSetup.Nursery = FBox2D(Corner, Corner + FVector2D(ANurseryActor::RoomWidth, ANurseryActor::RoomDepth));
+		HorrorSetup.MusicBox = Nursery ? Nursery->GetMusicBoxSpot() : FVector(Corner, 130.f);
+		HorrorSetup.StudyDoorX = StudyDoorU;
+		HorrorSetup.CorridorHeight = Setup.Height;
+		HorrorSetup.Storm = LeadStorm;
+		Horror->Configure(HorrorSetup);
+		Horror->FinishSpawning(Transform);
 	}
 }
 
@@ -1655,43 +1662,5 @@ void ACorridorActor::BuildClues()
 		B.Cyl(FVector(0.f, 2.2f, 30.f), FRotator(0.f, 0.f, 0.f), FVector(0.4f, 0.4f, 0.4f), MatIron, false);
 		B.Cyl(FVector(-8.f, 2.2f, 34.f), FRotator(-60.f, 0.f, 0.f), FVector(0.3f, 0.3f, 19.f), MatIron, false);
 		B.Cyl(FVector(8.f, 2.2f, 34.f), FRotator(60.f, 0.f, 0.f), FVector(0.3f, 0.3f, 19.f), MatIron, false);
-	}
-
-	// Keys, on a nail beside the door with the scratched keyhole.
-	if (AClueActor* Keys = SpawnClue(FVector(NurseryDoorU + 78.f, SouthFace() - 1.f, 146.f), FRotator::ZeroRotator))
-	{
-		FRoomBuilder B(Keys, Keys->GetRootScene());
-		B.Cyl(FVector(0.f, -1.5f, 0.f), FRotator(0.f, 0.f, 90.f), FVector(0.5f, 0.5f, 4.f), MatIron, false);
-		for (int32 Seg = 0; Seg < 10; ++Seg)
-		{
-			const float A = Seg / 10.f * 2.f * PI;
-			// Along the circle, not out from it: a box stands along +Z and pitch P turns +Z to
-			// (-sin P, 0, cos P), so the tangent (cos A, 0, -sin A) at this point is pitch -(A + 90).
-			B.Box(FVector(FMath::Sin(A) * 3.2f, -3.2f, -3.4f + FMath::Cos(A) * 3.2f), FRotator(-Seg * 36.f - 90.f, 0.f, 0.f), FVector(0.5f, 0.5f, 2.2f), MatIron, false);
-		}
-		for (int32 KeyIndex = 0; KeyIndex < 5; ++KeyIndex)
-		{
-			const float Swing = (KeyIndex - 2) * 8.f;
-			const FRotator Hang(Swing, 0.f, 0.f);
-			const FVector Top(FMath::Sin(FMath::DegreesToRadians(Swing)) * -3.f, -3.2f - KeyIndex * 0.35f, -6.6f);
-			const float Length = 7.f + KeyIndex % 3 * 1.5f;
-			B.Box(Top + Hang.RotateVector(FVector(0.f, 0.f, -Length * 0.5f)), Hang, FVector(0.6f, 0.4f, Length), KeyIndex % 2 ? MatBrass.Get() : MatIron.Get(), false);
-			B.Box(Top + Hang.RotateVector(FVector(0.9f, 0.f, -Length + 1.f)), Hang, FVector(1.6f, 0.4f, 1.2f), MatIron, false);
-		}
-	}
-
-	// Pencil lines up the west casing of the girl's door, on the flat of it: a child measured year after
-	// year, stopping a little over a metre up. They were on the casing of the small door at -880, then
-	// on the library's arch there; both are gone and that wall is blank. The casing is 11 wide and
-	// its face 2.8 proud of the plaster (BuildDoorCasings).
-	if (AClueActor* Chart = SpawnClue(FVector(NurseryDoorU - HallDoorWidth * 0.5f - 5.5f, SouthFace() - 2.8f, 0.f), FRotator::ZeroRotator))
-	{
-		FRoomBuilder B(Chart, Chart->GetRootScene());
-		const float Heights[] = { 74.f, 83.f, 91.f, 98.f, 104.f, 111.f };
-		for (const float Z : Heights)
-		{
-			B.Box(FVector(0.f, -0.3f, Z), FRotator(Random.FRandRange(-4.f, 4.f), 0.f, 0.f), FVector(7.f, 0.4f, 0.45f), MatShadow, false);
-			B.Box(FVector(2.2f, -0.3f, Z + 1.6f), FRotator::ZeroRotator, FVector(1.4f, 0.4f, 1.6f), MatShadow, false);
-		}
 	}
 }

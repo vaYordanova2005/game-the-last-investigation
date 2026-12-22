@@ -85,6 +85,8 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
+	/** Whether a man whose feet are at Point (the room's frame) is on the stair, well down it from the door. */
+	bool IsWellDownTheStair(const FVector& Point) const;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/** Room01's shell, so its furniture stands where it stood against its walls. */

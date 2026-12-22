@@ -1,9 +1,11 @@
 #include "BathroomActor.h"
+#include "HorrorStirComponent.h"
 #include "RoomBuildLibrary.h"
 #include "StormWindowActor.h"
 #include "ClueActor.h"
 #include "DustMotesComponent.h"
 #include "ProceduralMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/DecalComponent.h"
@@ -1277,5 +1279,49 @@ void ABathroomActor::BuildClues()
 		UStaticMeshComponent* Duck = B.Prop(BathProps::Duck, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false);
 		Dress(Duck, {});
 		BathNoDecals(Duck);
+		if (Duck)
+		{
+			// A horror moment (AHorrorDirectorActor): he has seen it looking at the door, looks away, and
+			// it squeaks and is looking at him.
+			FHorrorStir Stir;
+			Stir.Name = TEXT("the duck");
+			Stir.Room = FBox(FVector(WestX(), NorthY(), -40.f), FVector(EastX(), SouthY(), 60.f));
+			Stir.Dwell = 4.f;
+			Stir.Point = FVector(Bath.X + 40.f, Bath.Y - 8.f, BathWaterZ + 4.f);
+			Stir.MinDistance = 60.f;
+			Stir.bAfterSeen = true;
+			Stir.Sound = TEXT("horror_duck");
+			Stir.Seconds = 0.45f;
+			// The mesh turns, not the clue: picked up and put back, the clue goes to where it lay.
+			TSharedRef<FVector2f> Turn = MakeShared<FVector2f>();
+			const FVector At = Stir.Point;
+			Stir.Prepare = [Turn, Duck, At, this](const FVector& Feet)
+			{
+				const FVector To = GetActorTransform().TransformVectorNoScale(Feet - At);
+				Turn->X = Duck->GetComponentRotation().Yaw;
+				Turn->Y = FMath::FindDeltaAngleDegrees(Turn->X, static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X))));
+				return true;
+			};
+			Stir.Move = [Turn, Duck](float A) { Duck->SetWorldRotation(FRotator(0.f, Turn->X + Turn->Y * FMath::InterpEaseInOut(0.f, 1.f, A, 2.f), 0.f)); };
+			UHorrorStirComponent::Add(this, MoveTemp(Stir));
+			// The bath's side keeps the lantern off it, and black in black water it could face anywhere.
+			// A little light of its own, on a channel nothing else in the room is on.
+			Duck->SetLightingChannels(true, false, true);
+			UPointLightComponent* Glint = NewObject<UPointLightComponent>(this, TEXT("DuckGlint"));
+			Glint->SetMobility(EComponentMobility::Movable);
+			Glint->AttachToComponent(RoomRoot, FAttachmentTransformRules::KeepRelativeTransform);
+			Glint->SetRelativeLocation(At + FVector(12.f, -22.f, 34.f));
+			Glint->SetLightingChannels(false, false, true);
+			Glint->SetIntensityUnits(ELightUnits::Candelas);
+			Glint->SetIntensity(10.f);
+			Glint->SetAttenuationRadius(80.f);
+			Glint->SetSourceRadius(4.f);
+			Glint->SetLightColor(FLinearColor(1.f, 0.80f, 0.55f));
+			Glint->SetCastShadows(false);
+			Glint->SetVolumetricScatteringIntensity(0.f);
+			Glint->SetIndirectLightingIntensity(0.f);
+			Glint->RegisterComponent();
+			AddInstanceComponent(Glint);
+		}
 	}
 }

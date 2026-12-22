@@ -10,7 +10,8 @@ const TArray<FDetectiveThought>& DetectiveThoughts::All()
 		// Lily's music box, tried before the small key with the note on its bow (approved wording, 12-09).
 		{ MusicBoxLocked, NSLOCTEXT("Thoughts", "MusicBoxLocked", "Locked. It needs a special key.") },
 		// The darkroom (12-19). No step-by-step lines (the user: the card on the wall says how); only a
-		// black sheet, the finished print, and the code once it hangs.
+		// sheet out from under the lamp (the user, 12-22), a black sheet, the finished print, and the code once it hangs.
+		{ DarkroomExposed, NSLOCTEXT("Thoughts", "DarkroomExposed", "Done. What's next?") },
 		{ DarkroomRuined, NSLOCTEXT("Thoughts", "DarkroomRuined", "Black. Wrong order. I need a fresh sheet.") },
 		{ DarkroomDone, NSLOCTEXT("Thoughts", "DarkroomDone", "Done. I should hang it to dry.") },
 		{ DarkroomHung, NSLOCTEXT("Thoughts", "DarkroomHung", "Numbers burned into the corner. I should remember them."), nullptr, 5.f },

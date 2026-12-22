@@ -68,6 +68,11 @@ public:
 	/** Takes the lantern back into the hand; the arm comes up into the frame with it. */
 	void PickUpLantern();
 	bool IsCarryingLantern() const { return bCarryingLantern; }
+	bool IsLanternLit() const { return bCarryingLantern && bLanternLit; }
+	/** The lantern, if it is burning, goes out by itself and catches again after Seconds. */
+	void BlinkLantern(float Seconds);
+	/** It goes out and stays out until he lights it (L), and the hint says so again. */
+	void PutOutLantern();
 
 	/**
 	 * The notebook: the words of the things he has found, one page each, in the order found
@@ -77,6 +82,13 @@ public:
 	void AddNotebookEntry(FName EntryId);
 	const TArray<FName>& GetNotebookPages() const { return NotebookPages; }
 	bool IsNotebookOpen() const { return bNotebookOpen; }
+	void CloseNotebook() { bNotebookOpen = false; }
+
+	/** Lily's face over the whole screen for Seconds (AHorrorDirectorActor; ARoomHUD draws it). */
+	void ShowScareFace(float Seconds);
+	bool IsScareFaceShown() const;
+	/** Seconds since it came up. */
+	float GetScareFaceAge() const;
 	int32 GetNotebookPage() const { return NotebookPage; }
 	/** Opens the notebook at a page (0-based, clamped): for stills of it (-RoomShotNotebook). */
 	void OpenNotebookAt(int32 Page);
@@ -316,6 +328,10 @@ private:
 	float NotebookToastTime = 0.f;
 
 	bool bLanternLit = true;
+	FTimerHandle LanternBlinkTimer;
+	/** World times the face came up and goes away at. */
+	double ScareFaceStart = -1.0;
+	double ScareFaceEnd = -1.0;
 	/** Lit at least once since he woke: the L hint is shown until then. */
 	bool bLanternEverLit = true;
 

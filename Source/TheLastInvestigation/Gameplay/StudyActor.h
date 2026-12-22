@@ -81,6 +81,16 @@ public:
 	void Configure(const FStudySetup& InSetup, AStormWindowActor* InLeadStorm);
 
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+
+	/** The room's floor, in the corridor's frame. */
+	bool Contains(const FVector& Point) const { return Point.X > WestX() && Point.X < EastX() && Point.Y > NorthY() && Point.Y < SouthY() && FMath::Abs(Point.Z) < 60.f; }
+	/** A horror moment (AHorrorDirectorActor): the club chair by the sofa drags itself round to face Point. */
+	void TurnChairTo(const FVector& Point);
+	/** The middle of that chair, where it stands now. */
+	FVector ChairMiddle() const { return ChairNow + FVector(0.f, 0.f, 55.f); }
+	/** How long it drags (Tools/make_horror_sounds.py: CHAIR_SECONDS). */
+	static constexpr float ChairSeconds = 1.8f;
 
 	/**
 	 * The study door leaf's slots (Tools/make_study.py: door), dressed in this room's lacquer and gilt:
@@ -201,6 +211,8 @@ private:
 	/** The two club chairs in front of the desk, facing it, turned a little to each other. */
 	FVector ClubSeat(int32 Side) const { return DeskSeat() + FVector(Side * 78.f, DeskD * 0.5f + 92.f, 0.f); }
 	static float ClubYaw(int32 Side) { return 180.f - Side * 14.f; }
+	/** Where the east one ends when it has turned: off the desk towards the door, clear of the coffee table at any yaw. */
+	FVector ChairEnd() const { return ClubSeat(1) + FVector(17.f, 116.f, 0.f); }
 	/** The carpet under the desk and the club chairs. */
 	FVector RugSeat() const { return DeskSeat() + FVector(0.f, 40.f, 0.f); }
 	static constexpr float RugW = 400.f;
@@ -258,7 +270,7 @@ private:
 	/** Every slot every study model uses, dressed from the room's materials. */
 	UStaticMeshComponent* PlaceStudy(FRoomBuilder& Build, const TCHAR* Name, const FVector& Location, const FRotator& Rotation);
 	/** Collision only a walking man meets: the interaction trace and the camera pass through. */
-	void Blocker(FRoomBuilder& Build, const FVector& Centre, const FVector& Size, float Yaw = 0.f);
+	UStaticMeshComponent* Blocker(FRoomBuilder& Build, const FVector& Centre, const FVector& Size, float Yaw = 0.f);
 	/** Dust settled on a flat top: a soft projected bloom, aimed down from four over it. */
 	void Dust(FRoomBuilder& Build, const FVector& Centre, const FVector2D& Size, float Opacity = 0.4f) const;
 
@@ -308,6 +320,13 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AClueActor>> Clues;
+
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ChairMesh;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ChairBlocker;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ChairWeb;
+	FVector ChairNow = FVector::ZeroVector;
+	float ChairTime = -1.f;
+	float ChairTurn = 0.f;
 
 	FStudySetup Setup;
 	FRandomStream Random;

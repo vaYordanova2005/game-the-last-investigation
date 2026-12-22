@@ -737,6 +737,7 @@ void ADetectiveCharacter::HandleToggleLantern(const FInputActionValue& Value)
 	{
 		return;
 	}
+	GetWorldTimerManager().ClearTimer(LanternBlinkTimer);
 	SetLanternLit(!bLanternLit);
 }
 
@@ -1082,6 +1083,43 @@ void ADetectiveCharacter::SetLanternLit(bool bLit)
 			Part->SetVisibility(bLit);
 		}
 	}
+}
+
+void ADetectiveCharacter::ShowScareFace(float Seconds)
+{
+	ScareFaceStart = GetWorld()->GetTimeSeconds();
+	ScareFaceEnd = ScareFaceStart + Seconds;
+}
+
+bool ADetectiveCharacter::IsScareFaceShown() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() < ScareFaceEnd;
+}
+
+float ADetectiveCharacter::GetScareFaceAge() const
+{
+	return GetWorld() ? static_cast<float>(GetWorld()->GetTimeSeconds() - ScareFaceStart) : 0.f;
+}
+
+void ADetectiveCharacter::BlinkLantern(float Seconds)
+{
+	if (!bLanternLit)
+	{
+		return;
+	}
+	SetLanternLit(false);
+	GetWorldTimerManager().SetTimer(LanternBlinkTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { SetLanternLit(true); }), Seconds, false);
+}
+
+void ADetectiveCharacter::PutOutLantern()
+{
+	if (!IsLanternLit())
+	{
+		return;
+	}
+	GetWorldTimerManager().ClearTimer(LanternBlinkTimer);
+	SetLanternLit(false);
+	bLanternEverLit = false;
 }
 
 FText ADetectiveCharacter::GetHintPrompt() const

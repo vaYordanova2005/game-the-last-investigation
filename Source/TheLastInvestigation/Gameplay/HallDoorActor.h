@@ -83,6 +83,11 @@ public:
 
 	/** Lets a locked door open: E then swings it to OpenYaw. */
 	void Unlock();
+	/** Swings an open leaf shut in a fifth of a second. It is not locked: E opens it again. */
+	void Slam();
+	/** Pushed all the way open. */
+	bool IsOpen() const { return bOpened && SwingTime < 0.f && SlamTime < 0.f; }
+	FName GetRequiredKey() const { return Setup.RequiredKey; }
 	/** The knock of a locked door tried. */
 	void RattleAgainstLock();
 	/** What turns with the leaf: anything fixed to it (a hasp) is attached here. */
@@ -115,4 +120,7 @@ private:
 	/** Seconds into the swing open, or negative when the leaf is not moving. */
 	float SwingTime = -1.f;
 	bool bOpened = false;
+	/** Seconds into a slam, or negative; and the yaw it began at. */
+	float SlamTime = -1.f;
+	float SlamFrom = 0.f;
 };

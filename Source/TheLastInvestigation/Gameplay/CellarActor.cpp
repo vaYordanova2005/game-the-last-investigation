@@ -166,6 +166,14 @@ bool ACellarActor::IsUnderground(const FVector& LocalPoint) const
 	return LocalPoint.Z < Setup.GroundZ - 30.f && LocalPoint.X < Setup.DoorWallX;
 }
 
+bool ACellarActor::IsWellDownTheStair(const FVector& Point) const
+{
+	// Seven risers down: clear of the leaf's sweep, and too far to be back at it in time.
+	return Point.X < Setup.TopLandingX && Point.X > FootX() - 60.f
+		&& Point.Y > Setup.ShaftNorthY && Point.Y < Setup.ShaftSouthY
+		&& Point.Z < Setup.GroundZ - Rise() * 7.f;
+}
+
 void ACellarActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);

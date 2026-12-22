@@ -68,6 +68,24 @@ public:
 	void Configure(const FLibrarySetup& InSetup, AStormWindowActor* InLeadStorm);
 
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+
+	/** Whether a point in the room's frame is in the library. */
+	bool Contains(const FVector& Point) const { return Point.X > WestX() && Point.X < EastX() && Point.Y > NorthY() && Point.Y < SouthY() && Point.Z > -20.f; }
+
+	// The horror moment here (AHorrorDirectorActor), its two halves, each once: a book comes off the
+	// west shelves by itself, then the ladder rolls down the room on its rail.
+	void DropBook();
+	/** On the gallery just outside the arch, or already in. */
+	bool IsAtArch(const FVector& Point) const { return Contains(Point) || (FMath::Abs(Point.Z) < 60.f && FVector::Dist2D(Point, FVector(ArchX, NorthY(), 0.f)) < 260.f); }
+	void RollLadder();
+	/** Where the book lands and the middle of the ladder: where they are heard and looked at. */
+	FVector BookLanding() const { return FVector(WestX() + 95.f, LadderY() - 112.f, LooseBook.X * 0.5f + 0.1f); }
+	FVector LadderMiddle() const { return FVector(WestX() + 85.f, LadderNow, 160.f); }
+	/** Seconds the book slides on the shelf and falls, and the ladder rolls (make_horror_sounds.py has them too). */
+	static constexpr float BookSlide = 0.40f;
+	static constexpr float BookFall = 0.71f;
+	static constexpr float LadderSeconds = 2.2f;
 
 	/** A tall room: the shelves go to 470 and the ceiling is over them. */
 	static constexpr float RoomHeight = 520.f;
@@ -183,6 +201,10 @@ private:
 	FVector FilingSeat() const { return FVector(EastX() - 34.f, 1665.f, 0.f); }
 	/** The ladder hangs on the west wall's rail, this far along it. */
 	float LadderY() const { return 1300.f; }
+	/** How far it rolls, south: it stops short of the globe, which stands between it and the desk. */
+	static constexpr float LadderRun = 150.f;
+	/** The loose book: thickness, depth, height (make_library.py: LOOSE_BOOK). */
+	static inline const FVector LooseBook = FVector(5.f, 19.f, 26.f);
 	/** A stretch of wall too short for a bookcase bay is left panelled. */
 	static constexpr float MinShelfRun = 60.f;
 
@@ -251,7 +273,7 @@ private:
 		std::initializer_list<TPair<const TCHAR*, UMaterialInterface*>> Slots);
 	static void Dress(UStaticMeshComponent* Mesh, std::initializer_list<TPair<const TCHAR*, UMaterialInterface*>> Slots);
 	/** Collision only a walking man meets: the interaction trace and the camera pass through. */
-	void Blocker(FRoomBuilder& Build, const FVector& Centre, const FVector& Size, float Yaw = 0.f);
+	UStaticMeshComponent* Blocker(FRoomBuilder& Build, const FVector& Centre, const FVector& Size, float Yaw = 0.f);
 	/** A sheet of the paper atlas (Tools/make_library_art.py: PAPER) on a plane facing Normal, its top towards Up. */
 	UStaticMeshComponent* Paper(FRoomBuilder& Build, const TCHAR* Rect, const FVector& Centre, const FVector& Normal, const FVector& Up, float W, float H);
 	/** A picture from one of the baked sheets (maps, paintings), on a plane facing Normal. */
@@ -293,6 +315,15 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> BooksLeaning;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> BookPiles;
+
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LadderMesh;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LadderBlocker;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LadderWeb;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LooseBookMesh;
+	/** Seconds into each, negative while it is not moving. */
+	float BookTime = -1.f;
+	float LadderTime = -1.f;
+	float LadderNow = 0.f;
 
 	TArray<FOpening> Openings;
 	TArray<FShelfRun> ShelfRuns;

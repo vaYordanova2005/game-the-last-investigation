@@ -36,6 +36,20 @@ namespace NotebookEntries
 					"in the front row."),
 				TEXT("notebook_lily")
 			},
+			{
+				// The print he develops in the darkroom (make_darkroom_art.py: family_car). It is the car
+				// the detective drives in the opening, which has to show the same grey one.
+				CarPhoto,
+				LOCTEXT("CarTitle", "Us"),
+				LOCTEXT("CarBody",
+					"We stopped at the first lay-by on the way home, because Lily said a new car has to have its "
+					"photograph taken, like a new baby.\n\n"
+					"She calls it the Whale, because it is big and grey. Before we were home she had hung a little "
+					"yellow duck from the mirror, so that I would not be lonely when I drive without them.\n\n"
+					"Eleanor made me promise never to hurry in it, least of all in the rain. I told her it was the "
+					"safest car on the road."),
+				TEXT("notebook_car")
+			},
 		};
 		return Entries;
 	}
