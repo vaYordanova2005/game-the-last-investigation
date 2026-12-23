@@ -69,6 +69,9 @@ public:
 	/** A wrong code was tried. */
 	FOnCodeLockEvent OnWrongCode;
 
+	/** Holds on to something OnOpened will want (a material to put on), for as long as the lock is there. */
+	void Keep(UObject* Thing) { Kept.Add(Thing); }
+
 	virtual void Tick(float DeltaTime) override;
 
 	// IInteractableInterface
@@ -88,6 +91,9 @@ public:
 private:
 	void Open();
 	void UpdateDrop(float DeltaTime);
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UObject>> Kept;
 
 	UPROPERTY(VisibleAnywhere, Category = "Lock")
 	TObjectPtr<USceneComponent> Root;

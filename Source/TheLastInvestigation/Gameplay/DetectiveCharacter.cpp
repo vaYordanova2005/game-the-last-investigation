@@ -1,5 +1,7 @@
 #include "DetectiveCharacter.h"
 #include "HouseSoundActor.h"
+#include "InvestigationSettings.h"
+#include "RoomHUD.h"
 #include "DetectiveLanternComponent.h"
 #include "InteractionComponent.h"
 #include "ExaminableInterface.h"
@@ -604,6 +606,7 @@ void ADetectiveCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleInteract);
 		EIC->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &ADetectiveCharacter::HandleZoom);
 		EIC->BindAction(CrouchAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCrouch);
+		EIC->BindAction(CrouchAction, ETriggerEvent::Completed, this, &ADetectiveCharacter::HandleCrouchEnd);
 		EIC->BindAction(ToggleLanternAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleToggleLantern);
 		EIC->BindAction(InventoryAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleInventory);
 		EIC->BindAction(PrevAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandlePrev);
@@ -697,8 +700,9 @@ void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 	{
 		return;
 	}
-	AddControllerYawInput(Axis.X);
-	AddControllerPitchInput(Axis.Y);
+	const UInvestigationSettings& Settings = UInvestigationSettings::Get();
+	AddControllerYawInput(Axis.X * Settings.MouseSensitivity);
+	AddControllerPitchInput(Axis.Y * Settings.MouseSensitivity * (Settings.bInvertMouse ? -1.f : 1.f));
 }
 
 void ADetectiveCharacter::HandleInteract(const FInputActionValue& Value)
@@ -747,13 +751,21 @@ void ADetectiveCharacter::HandleCrouch(const FInputActionValue& Value)
 	{
 		return;
 	}
-	if (bIsCrouched)
+	if (bIsCrouched && !UInvestigationSettings::Get().bHoldToCrouch)
 	{
 		UnCrouch();
 	}
 	else
 	{
 		Crouch();
+	}
+}
+
+void ADetectiveCharacter::HandleCrouchEnd(const FInputActionValue& Value)
+{
+	if (UInvestigationSettings::Get().bHoldToCrouch)
+	{
+		UnCrouch();
 	}
 }
 
@@ -828,10 +840,21 @@ void ADetectiveCharacter::HandleCodeDown(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleCancel(const FInputActionValue& Value)
 {
-	CloseInventory();
-	if (IsCodeEntryOpen())
+	// Esc steps back out of what is open; with nothing open, it is the pause.
+	if (bInventoryOpen)
+	{
+		CloseInventory();
+	}
+	else if (IsCodeEntryOpen())
 	{
 		EndCodeEntry();
+	}
+	else if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (ARoomHUD* HUD = PC->GetHUD<ARoomHUD>())
+		{
+			HUD->OpenPauseMenu();
+		}
 	}
 }
 

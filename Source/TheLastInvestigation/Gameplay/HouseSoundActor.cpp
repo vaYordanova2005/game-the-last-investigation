@@ -1,4 +1,5 @@
 #include "HouseSoundActor.h"
+#include "InvestigationSettings.h"
 #include "StormWindowActor.h"
 #include "Components/AudioComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -60,6 +61,8 @@ namespace
 AHouseSoundActor::AHouseSoundActor()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	// The storm goes on being heard, and following its slider, while the game is paused.
+	PrimaryActorTick.bTickEvenWhenPaused = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 
@@ -172,7 +175,7 @@ void AHouseSoundActor::PlayRunning(const ACharacter& Walker, const FVector& At, 
 	if (AHouseSoundActor* House = Find(&Walker))
 	{
 		const bool bStone = FCString::Strcmp(House->FloorUnder(Walker), TEXT("step_stone")) == 0;
-		Play(&Walker, bStone ? TEXT("run_stone") : TEXT("run_wood"), At, Volume, 2400.f);
+		Play(&Walker, bStone ? TEXT("run_stone") : TEXT("run_wood"), At, Volume * UInvestigationSettings::Get().GetHorrorGain(), 2400.f);
 	}
 }
 
@@ -186,6 +189,7 @@ UAudioComponent* AHouseSoundActor::StartLoop(const TCHAR* Name)
 	UAudioComponent* Audio = NewObject<UAudioComponent>(this);
 	Audio->bAutoActivate = false;
 	Audio->bAllowSpatialization = false;
+	Audio->bIsUISound = true;
 	Audio->SetSound(Wave);
 	Audio->SetVolumeMultiplier(0.01f);
 	Audio->SetLowPassFilterEnabled(true);
@@ -240,6 +244,10 @@ void AHouseSoundActor::Tick(float DeltaTime)
 		FindHouse();
 	}
 	TickStorm(DeltaTime);
+	if (GetWorld()->IsPaused())
+	{
+		return;
+	}
 	TickThunder(DeltaTime);
 	TickSteps(DeltaTime);
 }
@@ -285,15 +293,16 @@ void AHouseSoundActor::TickStorm(float DeltaTime)
 	}
 	StormLevel = FMath::FInterpTo(StormLevel, Level, DeltaTime, 1.8f);
 	StormCutoff = FMath::FInterpTo(StormCutoff, Cutoff, DeltaTime, 1.8f);
+	const float Gain = UInvestigationSettings::Get().GetStormGain();
 	const float Gust = Storm.IsValid() ? Storm->GetWindGust() : 0.5f;
 	if (Rain)
 	{
-		Rain->SetVolumeMultiplier(HouseRainVolume * StormLevel * FMath::Lerp(0.85f, 1.15f, Gust));
+		Rain->SetVolumeMultiplier(HouseRainVolume * Gain * StormLevel * FMath::Lerp(0.85f, 1.15f, Gust));
 		Rain->SetLowPassFilterFrequency(StormCutoff);
 	}
 	if (Wind)
 	{
-		Wind->SetVolumeMultiplier(HouseWindVolume * StormLevel * FMath::Lerp(0.35f, 1.35f, Gust));
+		Wind->SetVolumeMultiplier(HouseWindVolume * Gain * StormLevel * FMath::Lerp(0.35f, 1.35f, Gust));
 		Wind->SetLowPassFilterFrequency(StormCutoff);
 	}
 }
@@ -323,7 +332,7 @@ void AHouseSoundActor::TickThunder(float DeltaTime)
 		{
 			// Thunder goes through walls better than rain does.
 			const float Through = FMath::Lerp(0.55f, 1.f, FMath::Clamp(StormLevel, 0.f, 1.f));
-			if (UAudioComponent* Audio = UGameplayStatics::SpawnSound2D(this, Wave, HouseThunderVolume * Coming[i].Volume * Through, FMath::FRandRange(0.92f, 1.06f)))
+			if (UAudioComponent* Audio = UGameplayStatics::SpawnSound2D(this, Wave, HouseThunderVolume * Coming[i].Volume * Through * UInvestigationSettings::Get().GetStormGain(), FMath::FRandRange(0.92f, 1.06f)))
 			{
 				Audio->SetLowPassFilterEnabled(true);
 				Audio->SetLowPassFilterFrequency(FMath::Max(StormCutoff, 600.f));

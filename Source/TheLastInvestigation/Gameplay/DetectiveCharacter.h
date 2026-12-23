@@ -172,6 +172,8 @@ private:
 	void HandleInteract(const FInputActionValue& Value);
 	void HandleZoom(const FInputActionValue& Value);
 	void HandleCrouch(const FInputActionValue& Value);
+	/** The key let go: up again, if Options has him crouch only while it is held. */
+	void HandleCrouchEnd(const FInputActionValue& Value);
 	/** L: puts the lantern out or lights it again (the flame and both of its lights). */
 	void HandleToggleLantern(const FInputActionValue& Value);
 	void SetLanternLit(bool bLit);

@@ -15,7 +15,9 @@ namespace MenuStyle
 	FLinearColor TextDisabled();
 
 	// ── fonts ──
-	FSlateFontInfo TitleFont();
+	/** The two lines of the title: thin capitals set wide apart. */
+	FSlateFontInfo TitleSmall();
+	FSlateFontInfo TitleLarge();
 	FSlateFontInfo ButtonFont();
 	/** Cinzel at any size, Regular or Bold. */
 	FSlateFontInfo Cinzel(float Size, bool bBold = false);

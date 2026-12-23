@@ -226,6 +226,10 @@ public:
 
 	/** A strike to ground this instant, a long one: for a moment that needs its lightning (AHorrorDirectorActor). Lead only. */
 	void StrikeNow();
+	/** A strike to ground at a place in the sky (as seen from the house) and of a strength, for the menu's film (-RoomFilm). Lead only. */
+	void StageStrike(float Yaw, float Elevation, float Lux);
+	/** Until this is called again, no strike of the storm's own. */
+	void PutOffStrikes(float Seconds) { TimeUntilNextStrike = Seconds; }
 	/** A discharge is still going, between its strokes too. */
 	bool IsStriking() const { return SubFlashesRemaining > 0; }
 

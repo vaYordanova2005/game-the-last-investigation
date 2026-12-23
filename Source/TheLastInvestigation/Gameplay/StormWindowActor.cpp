@@ -1114,6 +1114,18 @@ void AStormWindowActor::StrikeNow()
 	StrikeIntensity = StrikeLux.Y * 0.8f;
 }
 
+void AStormWindowActor::StageStrike(float Yaw, float Elevation, float Lux)
+{
+	StrikeNow();
+	StrikeIntensity = Lux;
+	// Across the east front and the south sides, which the film looks at.
+	LightningLight->SetWorldRotation(FRotator(-30.f, 203.f, 0.f));
+	if (Forest)
+	{
+		Forest->PlaceStrike(Random, /*bGroundStrike*/ true, Yaw, Elevation);
+	}
+}
+
 void AStormWindowActor::TickLightning(float DeltaTime)
 {
 	if (Lead)
@@ -1121,7 +1133,7 @@ void AStormWindowActor::TickLightning(float DeltaTime)
 		// Same sky, same instant: the flash is read from the lead, not rolled.
 		FlashAlpha = Lead->GetFlashAlpha();
 		StrikeIntensity = Lead->GetStrikeIntensity();
-		const float GlowScale = (bViewUnderground || bViewSealed) ? 0.f : (Setup.bOwnView ? 900.f : 260.f) * Setup.GlowScale;
+		const float GlowScale = (bViewUnderground || bViewSealed || bViewOutside) ? 0.f : (Setup.bOwnView ? 900.f : 260.f) * Setup.GlowScale;
 		LightningGlow->SetIntensity(FlashAlpha * StrikeIntensity * GlowScale);
 		SetPortal(bViewOutside ? 0.f : SkyPortalCandelas * Setup.PortalScale * (1.f + LitFlash() * PortalFlood()));
 		if (Setup.bOwnView)
@@ -1200,7 +1212,8 @@ void AStormWindowActor::TickLightning(float DeltaTime)
 	// Never drops to zero: the floor value is the overcast sky the storm sits under, and it is what
 	// keeps the window a faint blue rectangle between strikes.
 	LightningLight->SetIntensity(StormAmbientLux + LitFlash() * StrikeIntensity);
-	LightningGlow->SetIntensity((bViewUnderground || bViewSealed) ? 0.f : FlashAlpha * StrikeIntensity * 260.f);
+	// From outside it is a lamp a metre in front of the wall, and burns a white hole in it.
+	LightningGlow->SetIntensity((bViewUnderground || bViewSealed || bViewOutside) ? 0.f : FlashAlpha * StrikeIntensity * 260.f);
 	// The window itself floods when the sky goes off: from inside a room, that — not the bolt — is
 	// what a strike actually looks like.
 	SetPortal(bViewOutside ? 0.f : SkyPortalCandelas * (1.f + LitFlash() * PortalFlood()));

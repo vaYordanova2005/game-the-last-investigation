@@ -422,7 +422,7 @@ namespace
 	constexpr float ExtCurtainNear = 900.f;
 	constexpr int32 ExtCurtainCount = 72;
 	constexpr float ExtCurtainWidth = 700.f;
-	constexpr float ExtCurtainHeight = 1100.f;
+	constexpr float ExtCurtainHeight = 2800.f; // lower, and their tops draw a line across the sky in a flash
 	/** rain_sheet.png covers this much of a curtain, each way. */
 	constexpr float ExtSheetTexel = 260.f;
 	constexpr int32 ExtSplashCount = 900;

@@ -16,9 +16,34 @@ public:
 	ARoomGameModeBase();
 
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
 
 	/** Honours -RoomShot=<seconds>: waits, screenshots, quits. Art iteration without the Editor. */
 	void ScheduleHeadlessScreenshot();
+	/**
+	 * -RoomFilm=<frames> with -RoomShot: from the shot's camera, every frame of so many into
+	 * Saved/RoomFilm/, for the main menu's film (Tools/make_menu_film.py has the whole command). Run
+	 * it with -UseFixedTimeStep -FPS=24, so that the film's time does not depend on how fast it draws.
+	 */
+	void FilmFrame(int32 Frame, int32 Frames);
+	void ClearFilmView();
+
+	/**
+	 * -MenuCamera: a free camera outside, for choosing where the main menu's film is taken from, with the
+	 * menu's words over the picture. WASD and Q/E fly, Shift is faster, the wheel is the lens, T takes
+	 * away the trees in front, F is a strike; Enter keeps it in Saved/MenuCamera.txt, which -RoomFilm
+	 * then films from.
+	 */
+	void StartMenuCamera();
+	void TickMenuCamera(float DeltaTime);
+	/** Puts the camera where the file says; false if there is none. */
+	bool GoToMenuCamera();
+	static void HideDetective(APawn& Pawn);
+	bool bMenuCamera = false;
+	bool bTreesCleared = false;
+	float MenuCameraFov = 90.f;
+	double MenuCameraKeptAt = -100.0;
+	TSharedPtr<class SWidget> MenuCameraWidget;
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
 
 private:
