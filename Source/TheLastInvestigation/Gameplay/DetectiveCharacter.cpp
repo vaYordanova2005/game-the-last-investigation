@@ -1,4 +1,5 @@
 #include "DetectiveCharacter.h"
+#include "HouseSoundActor.h"
 #include "DetectiveLanternComponent.h"
 #include "InteractionComponent.h"
 #include "ExaminableInterface.h"
@@ -21,11 +22,11 @@
 #include "InputModifiers.h"
 #include "Components/PostProcessComponent.h"
 #include "ClueActor.h"
+#include "KeyPickupActor.h"
 #include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
 #include "LanternPickupActor.h"
 #include "MasterBedroomActor.h"
-#include "NotebookEntries.h"
 #include "CodeEntryInterface.h"
 #include "InteractableInterface.h"
 #include "CodeLockActor.h"
@@ -265,20 +266,20 @@ void ADetectiveCharacter::BuildInputActions()
 	ToggleLanternAction->ValueType = EInputActionValueType::Boolean;
 	MappingContext->MapKey(ToggleLanternAction, EKeys::L);
 
-	// The notebook. A and D move him as well, but he does not move while it is open.
-	NotebookAction = NewObject<UInputAction>(this, TEXT("IA_Notebook"));
-	NotebookAction->ValueType = EInputActionValueType::Boolean;
-	MappingContext->MapKey(NotebookAction, EKeys::Tab);
-	NotebookPrevAction = NewObject<UInputAction>(this, TEXT("IA_NotebookPrev"));
-	NotebookPrevAction->ValueType = EInputActionValueType::Boolean;
-	MappingContext->MapKey(NotebookPrevAction, EKeys::A);
-	MappingContext->MapKey(NotebookPrevAction, EKeys::Left);
-	NotebookNextAction = NewObject<UInputAction>(this, TEXT("IA_NotebookNext"));
-	NotebookNextAction->ValueType = EInputActionValueType::Boolean;
-	MappingContext->MapKey(NotebookNextAction, EKeys::D);
-	MappingContext->MapKey(NotebookNextAction, EKeys::Right);
+	// The inventory. A and D move him as well, but he does not move while it is open.
+	InventoryAction = NewObject<UInputAction>(this, TEXT("IA_Inventory"));
+	InventoryAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(InventoryAction, EKeys::Tab);
+	PrevAction = NewObject<UInputAction>(this, TEXT("IA_Prev"));
+	PrevAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(PrevAction, EKeys::A);
+	MappingContext->MapKey(PrevAction, EKeys::Left);
+	NextAction = NewObject<UInputAction>(this, TEXT("IA_Next"));
+	NextAction->ValueType = EInputActionValueType::Boolean;
+	MappingContext->MapKey(NextAction, EKeys::D);
+	MappingContext->MapKey(NextAction, EKeys::Right);
 
-	// The code screen: W/S and the arrows turn a dial (A/D pick one, through the notebook's actions),
+	// The code screen: W/S and the arrows turn a dial (A/D pick one, through the inventory's actions),
 	// Esc steps back as Tab does. W and S move him as well, but he does not move while it is open.
 	CodeUpAction = NewObject<UInputAction>(this, TEXT("IA_CodeUp"));
 	CodeUpAction->ValueType = EInputActionValueType::Boolean;
@@ -433,7 +434,11 @@ void ADetectiveCharacter::Tick(float DeltaTime)
 	UpdateLanternSwing(DeltaTime);
 	UpdateExamine(DeltaTime);
 	UpdateWakeUp(DeltaTime);
-	NotebookToastTime = FMath::Max(NotebookToastTime - DeltaTime, 0.f);
+	if (!bInventoryOpen)
+	{
+		// Waits while the inventory is open, or opening it at once would swallow the line.
+		TakenTime = FMath::Max(TakenTime - DeltaTime, 0.f);
+	}
 	CodeShake = FMath::Max(CodeShake - DeltaTime * 2.5f, 0.f);
 	KeypadPressGlow = FMath::Max(KeypadPressGlow - DeltaTime * 6.f, 0.f);
 	if (CodeAccept > 0.f)
@@ -600,9 +605,9 @@ void ADetectiveCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		EIC->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &ADetectiveCharacter::HandleZoom);
 		EIC->BindAction(CrouchAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCrouch);
 		EIC->BindAction(ToggleLanternAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleToggleLantern);
-		EIC->BindAction(NotebookAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNotebook);
-		EIC->BindAction(NotebookPrevAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNotebookPrev);
-		EIC->BindAction(NotebookNextAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNotebookNext);
+		EIC->BindAction(InventoryAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleInventory);
+		EIC->BindAction(PrevAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandlePrev);
+		EIC->BindAction(NextAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleNext);
 		EIC->BindAction(CodeUpAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCodeUp);
 		EIC->BindAction(CodeDownAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCodeDown);
 		EIC->BindAction(CancelAction, ETriggerEvent::Started, this, &ADetectiveCharacter::HandleCancel);
@@ -671,7 +676,7 @@ void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 		}
 		return;
 	}
-	if (IsInputHeld())
+	if (IsInputHeld() && !bInventoryOpen)
 	{
 		return;
 	}
@@ -686,6 +691,10 @@ void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 			const FQuat Tip(FVector::RightVector, Axis.Y * Rate);
 			ExamineSpin = (Across * Tip * ExamineSpin).GetNormalized();
 		}
+		return;
+	}
+	if (bInventoryOpen)
+	{
 		return;
 	}
 	AddControllerYawInput(Axis.X);
@@ -759,51 +768,46 @@ void ADetectiveCharacter::HandleToggleLantern(const FInputActionValue& Value)
 	}
 	GetWorldTimerManager().ClearTimer(LanternBlinkTimer);
 	SetLanternLit(!bLanternLit);
+	AHouseSoundActor::PlayHeld(this, bLanternLit ? TEXT("lantern_light") : TEXT("lantern_out"), 0.7f);
 }
 
-void ADetectiveCharacter::HandleNotebook(const FInputActionValue& Value)
+void ADetectiveCharacter::HandleInventory(const FInputActionValue& Value)
 {
 	if (IsCodeEntryOpen())
 	{
 		EndCodeEntry();
 		return;
 	}
+	if (bInventoryOpen)
+	{
+		CloseInventory();
+		return;
+	}
 	if (bWaking || IsExamining())
 	{
 		return;
 	}
-	bNotebookOpen = !bNotebookOpen;
-	if (bNotebookOpen)
-	{
-		NotebookToastTime = 0.f;
-		GetCharacterMovement()->StopMovementImmediately();
-	}
+	OpenInventory();
 }
 
-void ADetectiveCharacter::HandleNotebookPrev(const FInputActionValue& Value)
+void ADetectiveCharacter::HandlePrev(const FInputActionValue& Value)
 {
 	if (IsCodeEntryOpen())
 	{
 		PickCodeDial(-1);
 		return;
 	}
-	if (bNotebookOpen)
-	{
-		NotebookPage = FMath::Max(NotebookPage - 1, 0);
-	}
+	StepInventory(-1);
 }
 
-void ADetectiveCharacter::HandleNotebookNext(const FInputActionValue& Value)
+void ADetectiveCharacter::HandleNext(const FInputActionValue& Value)
 {
 	if (IsCodeEntryOpen())
 	{
 		PickCodeDial(1);
 		return;
 	}
-	if (bNotebookOpen)
-	{
-		NotebookPage = FMath::Clamp(NotebookPage + 1, 0, FMath::Max(NotebookPages.Num() - 1, 0));
-	}
+	StepInventory(1);
 }
 
 void ADetectiveCharacter::HandleCodeUp(const FInputActionValue& Value)
@@ -824,6 +828,7 @@ void ADetectiveCharacter::HandleCodeDown(const FInputActionValue& Value)
 
 void ADetectiveCharacter::HandleCancel(const FInputActionValue& Value)
 {
+	CloseInventory();
 	if (IsCodeEntryOpen())
 	{
 		EndCodeEntry();
@@ -887,7 +892,7 @@ void ADetectiveCharacter::PressKeypadKey(int32 Key)
 void ADetectiveCharacter::BeginCodeEntry(AActor* Target)
 {
 	ICodeEntryInterface* Entry = Cast<ICodeEntryInterface>(Target);
-	if (!Entry || IsCodeEntryOpen() || IsExamining() || bWaking || bNotebookOpen)
+	if (!Entry || IsCodeEntryOpen() || IsExamining() || bWaking || bInventoryOpen)
 	{
 		return;
 	}
@@ -910,7 +915,6 @@ void ADetectiveCharacter::BeginCodeEntry(AActor* Target)
 	CodeSlot = 0;
 	CodeShake = 0.f;
 	CodeMouse = FVector2D::ZeroVector;
-	NotebookToastTime = 0.f;
 	GetCharacterMovement()->StopMovementImmediately();
 }
 
@@ -939,6 +943,7 @@ void ADetectiveCharacter::TurnCodeDial(int32 Steps)
 	if (CodeDigits.IsValidIndex(CodeSlot))
 	{
 		CodeDigits[CodeSlot] = ((CodeDigits[CodeSlot] + Steps) % 10 + 10) % 10;
+		AHouseSoundActor::PlayHeld(this, TEXT("lock_dial"), 1.f);
 	}
 }
 
@@ -1065,30 +1070,13 @@ float ADetectiveCharacter::GetThoughtOpacity() const
 	return FMath::Min(In, Out);
 }
 
-void ADetectiveCharacter::AddNotebookEntry(FName EntryId)
+FText ADetectiveCharacter::GetTakenLine() const
 {
-	if (EntryId.IsNone() || NotebookPages.Contains(EntryId) || !NotebookEntries::Find(EntryId))
+	if (TakenTime > 0.f && !TakenName.IsEmpty())
 	{
-		return;
+		return FText::Format(NSLOCTEXT("Detective", "Taken", "{0}      [Tab] Inventory"), TakenName);
 	}
-	NotebookPages.Add(EntryId);
-	// Opened next time on the page just found.
-	NotebookPage = NotebookPages.Num() - 1;
-	NotebookToastTime = 4.5f;
-}
-
-void ADetectiveCharacter::OpenNotebookAt(int32 Page)
-{
-	NotebookPage = FMath::Clamp(Page, 0, FMath::Max(NotebookPages.Num() - 1, 0));
-	bNotebookOpen = true;
-	NotebookToastTime = 0.f;
-}
-
-FText ADetectiveCharacter::GetNotebookToast() const
-{
-	return NotebookToastTime > 0.f && !bNotebookOpen
-		? NSLOCTEXT("Detective", "NotebookAdded", "Added to the notebook   [Tab]")
-		: FText::GetEmpty();
+	return FText::GetEmpty();
 }
 
 void ADetectiveCharacter::SetLanternLit(bool bLit)
@@ -1303,6 +1291,7 @@ void ADetectiveCharacter::PickUpLantern()
 		HandMesh->SetVisibility(true);
 	}
 	bCarryingLantern = true;
+	AHouseSoundActor::PlayHeld(this, TEXT("lantern_lift"), 0.7f);
 	LanternMesh->SetRenderCustomDepth(false);
 	bSwingPrimed = false;
 	// The arm comes up into the frame from below.
@@ -1405,6 +1394,8 @@ void ADetectiveCharacter::BeginExamine(AActor* Item)
 		return;
 	}
 
+	AHouseSoundActor::PlayHeld(this, Cast<IExaminableInterface>(Item)->GetItemKey() != NAME_None ? TEXT("item_key") : TEXT("item_lift"), 1.5f);
+
 	// Where it lies, so it goes back exactly there: on a drawer's leaf it is attached to the leaf.
 	USceneComponent* Root = Item->GetRootComponent();
 	ExamineHomeParent = Root->GetAttachParent();
@@ -1480,12 +1471,133 @@ void ADetectiveCharacter::BeginExamine(AActor* Item)
 	bExamineTaking = false;
 }
 
+void ADetectiveCharacter::Carry(AActor* Item)
+{
+	const IExaminableInterface* Examinable = Cast<IExaminableInterface>(Item);
+	if (!Examinable)
+	{
+		return;
+	}
+	Item->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	Item->SetActorHiddenInGame(true);
+	Item->SetActorEnableCollision(false);
+	FCarriedItem& Added = Carried.AddDefaulted_GetRef();
+	Added.Item = Item;
+	Added.Name = Examinable->GetItemName();
+	Added.Line = Examinable->GetItemLine();
+	Added.KeyId = Examinable->GetItemKey();
+	++CarriedRevision;
+	// Opened next time on the thing just found.
+	InventoryIndex = Carried.Num() - 1;
+	TakenName = Added.Name;
+	TakenTime = 5.f;
+}
+
+void ADetectiveCharacter::UseUpKey(FName KeyId)
+{
+	const int32 At = Carried.IndexOfByPredicate([KeyId](const FCarriedItem& One) { return KeyId != NAME_None && One.KeyId == KeyId; });
+	if (At == INDEX_NONE)
+	{
+		return;
+	}
+	if (AActor* Key = Carried[At].Item)
+	{
+		Key->Destroy();
+	}
+	Carried.RemoveAt(At);
+	++CarriedRevision;
+	InventoryIndex = FMath::Clamp(InventoryIndex, 0, FMath::Max(Carried.Num() - 1, 0));
+	TakenTime = 0.f;
+}
+
+void ADetectiveCharacter::OpenInventory()
+{
+	if (bInventoryOpen || bWaking || IsExamining() || IsCodeEntryOpen())
+	{
+		return;
+	}
+	bInventoryOpen = true;
+	GetCharacterMovement()->StopMovementImmediately();
+	HoldCarried();
+}
+
+void ADetectiveCharacter::CloseInventory()
+{
+	if (bInventoryOpen)
+	{
+		PutAwayCarried();
+		bInventoryOpen = false;
+	}
+}
+
+void ADetectiveCharacter::StepInventory(int32 Steps)
+{
+	if (bInventoryOpen && Carried.Num() > 1)
+	{
+		PutAwayCarried();
+		InventoryIndex = ((InventoryIndex + Steps) % Carried.Num() + Carried.Num()) % Carried.Num();
+		HoldCarried();
+	}
+}
+
+void ADetectiveCharacter::HoldCarried()
+{
+	AActor* Item = Carried.IsValidIndex(InventoryIndex) ? Carried[InventoryIndex].Item.Get() : nullptr;
+	if (!Item)
+	{
+		return;
+	}
+	Item->SetActorHiddenInGame(false);
+	BeginExamine(Item);
+	// Face on, whatever way it was lying: its top (+Z) to the eye, its +Y up, tipped a little so the
+	// light runs over it. Already in the hand: it does not come from anywhere.
+	FQuat FaceOn = FRotationMatrix::MakeFromZY(-FVector::ForwardVector, FVector::UpVector).ToQuat();
+	if (Carried[InventoryIndex].KeyId == HouseKeys::MusicBox)
+	{
+		// Hung by its bow, so that the note engraved on it stands upright.
+		FaceOn = FQuat(FVector::ForwardVector, HALF_PI) * FaceOn;
+	}
+	ExamineSpin = FRotator(-8.f, 10.f, 0.f).Quaternion() * FaceOn;
+	ExamineLift = 1.f;
+}
+
+void ADetectiveCharacter::PutAwayCarried()
+{
+	if (AActor* Item = ExamineItem.Get())
+	{
+		FinishPutBack();
+		Item->SetActorHiddenInGame(true);
+	}
+}
+
+void ADetectiveCharacter::ShowInventoryForShot(int32 Index, bool bBack)
+{
+	TArray<AActor*> Found;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		const IExaminableInterface* Examinable = Cast<IExaminableInterface>(*It);
+		if (Examinable && Examinable->IsTakeable() && !It->IsHidden())
+		{
+			Found.Add(*It);
+		}
+	}
+	for (AActor* Item : Found)
+	{
+		Carry(Item);
+	}
+	InventoryIndex = FMath::Clamp(Index, 0, FMath::Max(Carried.Num() - 1, 0));
+	OpenInventory();
+	if (bBack)
+	{
+		ExamineSpin = FRotator(0.f, 180.f, 0.f).Quaternion() * ExamineSpin;
+	}
+}
+
 void ADetectiveCharacter::EndExamine(bool bTake)
 {
-	// Looked at: its words go into the notebook, taken or put back.
+	// Looked at, taken or put back: what looking at it gives (the case file).
 	if (const IExaminableInterface* Examinable = Cast<IExaminableInterface>(ExamineItem.Get()))
 	{
-		AddNotebookEntry(Examinable->GetNotebookEntry());
 		if (Examinable->GetKeyOnExamine() != NAME_None)
 		{
 			AddKey(Examinable->GetKeyOnExamine());
@@ -1493,6 +1605,13 @@ void ADetectiveCharacter::EndExamine(bool bTake)
 	}
 	bExamineReturning = true;
 	bExamineTaking = bTake;
+	AHouseSoundActor::PlayHeld(this, bTake ? TEXT("item_lift") : TEXT("item_put"), bTake ? 1.5f : 0.9f);
+	if (const IExaminableInterface* Taken = bTake ? Cast<IExaminableInterface>(ExamineItem.Get()) : nullptr)
+	{
+		// The line about the inventory comes the moment E is pressed, not once it is out of sight.
+		TakenName = Taken->GetItemName();
+		TakenTime = 5.f;
+	}
 	// Taken: from where it is held, not from where it lay. Put back: from where it lay.
 	if (!bTake)
 	{
@@ -1505,7 +1624,7 @@ void ADetectiveCharacter::EndExamine(bool bTake)
 
 void ADetectiveCharacter::UpdateClockGlance(float DeltaTime)
 {
-	if (bWaking || bNotebookOpen || IsCodeEntryOpen() || !FirstPersonCamera)
+	if (bWaking || bInventoryOpen || IsCodeEntryOpen() || !FirstPersonCamera)
 	{
 		ClockInView.Reset();
 		ClockGaze = 0.f;
@@ -1728,11 +1847,19 @@ void ADetectiveCharacter::UpdateExamine(float DeltaTime)
 		{
 			Examinable->OnTaken(this);
 		}
+		// Its own lighting back, for the next time it is held up; then out of sight.
+		for (const TPair<TWeakObjectPtr<UPrimitiveComponent>, FLightingChannels>& Saved : ExamineSavedChannels)
+		{
+			if (UPrimitiveComponent* Part = Saved.Key.Get())
+			{
+				Part->SetLightingChannels(Saved.Value.bChannel0, Saved.Value.bChannel1, Saved.Value.bChannel2);
+			}
+		}
 		ExamineSavedChannels.Reset();
 		RemoveExamineBacks();
 		ExamineHomeParent = nullptr;
 		ExamineItem = nullptr;
-		Item->Destroy();
+		Carry(Item);
 		if (LanternNearLight)
 		{
 			LanternNearLight->SetAttenuationRadius(LanternNearRadius);
@@ -1785,7 +1912,18 @@ FText ADetectiveCharacter::GetExaminePrompt() const
 	const IExaminableInterface* Examinable = Cast<const IExaminableInterface>(ExamineItem.Get());
 	if (!Examinable || bExamineReturning)
 	{
-		return FText::GetEmpty();
+		return bExamineTaking ? GetTakenLine() : FText::GetEmpty();
+	}
+	if (bInventoryOpen)
+	{
+		return FText::FromString(FString(Carried.Num() > 1 ? TEXT("[A] [D] Change item      ") : TEXT(""))
+			+ (Examinable->HasWritingOnBack() ? TEXT("[Mouse] Turn over") : TEXT("[Mouse] Turn")) + TEXT("      [Wheel] Closer      [Tab] Close"));
+	}
+	if (Examinable->HasWritingOnBack())
+	{
+		return FText::FromString(Examinable->IsTakeable()
+			? TEXT("[E] Take      [Mouse] Turn over      [Wheel] Closer")
+			: TEXT("[E] Put back      [Mouse] Turn over      [Wheel] Closer"));
 	}
 	return FText::FromString(Examinable->IsTakeable()
 		? TEXT("[E] Take      [Mouse] Turn      [Wheel] Closer")

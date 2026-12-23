@@ -14,6 +14,21 @@ class UInputMappingContext;
 class UInputAction;
 struct FInputActionValue;
 
+/** One thing he carries: the very actor that was picked up, hidden until the inventory shows it. */
+USTRUCT()
+struct FCarriedItem
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> Item;
+
+	FText Name;
+	FText Line;
+	/** The key it is, or none. */
+	FName KeyId;
+};
+
 /** First-person player character: the detective, lantern in hand, waking up in the locked room. */
 UCLASS()
 class ADetectiveCharacter : public ACharacter
@@ -75,25 +90,34 @@ public:
 	void PutOutLantern();
 
 	/**
-	 * The notebook: the words of the things he has found, one page each, in the order found
-	 * (NotebookEntries). Tab opens and closes it; A/D or the arrows turn the pages. He does not move
-	 * while it is open.
+	 * The inventory (Tab, 12-23): the keys and photographs he has taken. The
+	 * chosen one is held up in front of the eye as when it was found (the mouse turns it, the wheel
+	 * brings it closer); A/D or the arrows choose another; Tab or Esc closes it. He does not move or
+	 * look while it is open. SInventory draws the names.
 	 */
-	void AddNotebookEntry(FName EntryId);
-	const TArray<FName>& GetNotebookPages() const { return NotebookPages; }
-	bool IsNotebookOpen() const { return bNotebookOpen; }
-	void CloseNotebook() { bNotebookOpen = false; }
+	const TArray<FCarriedItem>& GetCarried() const { return Carried; }
+	/** Goes up whenever what he carries changes. */
+	int32 GetCarriedRevision() const { return CarriedRevision; }
+	int32 GetInventoryIndex() const { return InventoryIndex; }
+	bool IsInventoryOpen() const { return bInventoryOpen; }
+	void OpenInventory();
+	void CloseInventory();
+	/** The next one (or the one before), round and round. */
+	void StepInventory(int32 Steps);
+	/** Puts Item, just taken, among what he carries: hidden, and shown by the inventory. */
+	void Carry(AActor* Item);
+	/** Its lock is open: the key stays in it and leaves the inventory. HasKey stays true. */
+	void UseUpKey(FName KeyId);
+	/** For stills (-RoomShotInventory=<n>): takes everything that can be taken and opens on the nth, turned over if bBack. */
+	void ShowInventoryForShot(int32 Index, bool bBack);
 
 	/** Lily's face over the whole screen for Seconds (AHorrorDirectorActor; ARoomHUD draws it). */
 	void ShowScareFace(float Seconds);
 	bool IsScareFaceShown() const;
 	/** Seconds since it came up. */
 	float GetScareFaceAge() const;
-	int32 GetNotebookPage() const { return NotebookPage; }
-	/** Opens the notebook at a page (0-based, clamped): for stills of it (-RoomShotNotebook). */
-	void OpenNotebookAt(int32 Page);
-	/** The line that says a page has just been added, while it shows; empty otherwise. */
-	FText GetNotebookToast() const;
+	/** The name of the thing just taken and the key that shows it, for a few seconds; empty otherwise. */
+	FText GetTakenLine() const;
 
 	/**
 	 * The code screen (SCodeEntry): Target is an ICodeEntryInterface actor (a code lock, later the
@@ -151,9 +175,9 @@ private:
 	/** L: puts the lantern out or lights it again (the flame and both of its lights). */
 	void HandleToggleLantern(const FInputActionValue& Value);
 	void SetLanternLit(bool bLit);
-	void HandleNotebook(const FInputActionValue& Value);
-	void HandleNotebookPrev(const FInputActionValue& Value);
-	void HandleNotebookNext(const FInputActionValue& Value);
+	void HandleInventory(const FInputActionValue& Value);
+	void HandlePrev(const FInputActionValue& Value);
+	void HandleNext(const FInputActionValue& Value);
 	void HandleCodeUp(const FInputActionValue& Value);
 	void HandleCodeDown(const FInputActionValue& Value);
 	void HandleCancel(const FInputActionValue& Value);
@@ -167,8 +191,8 @@ private:
 	void PickCodeDial(int32 Slots);
 	void TryCode();
 	void EndCodeEntry();
-	/** Whatever stops him moving and looking: waking, the notebook, the code screen. */
-	bool IsInputHeld() const { return bWaking || bNotebookOpen || IsCodeEntryOpen(); }
+	/** Whatever stops him moving and looking: waking, the inventory, the code screen. */
+	bool IsInputHeld() const { return bWaking || bInventoryOpen || IsCodeEntryOpen(); }
 	void UpdateCrouchCamera(float DeltaTime);
 	void UpdateWakeUp(float DeltaTime);
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
@@ -281,13 +305,13 @@ private:
 	TObjectPtr<UInputAction> ToggleLanternAction;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> NotebookAction;
+	TObjectPtr<UInputAction> InventoryAction;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> NotebookPrevAction;
+	TObjectPtr<UInputAction> PrevAction;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> NotebookNextAction;
+	TObjectPtr<UInputAction> NextAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> CodeUpAction;
@@ -330,11 +354,17 @@ private:
 	float ThoughtTime = 0.f;
 	float ThoughtLength = 0.f;
 
-	TArray<FName> NotebookPages;
-	bool bNotebookOpen = false;
-	int32 NotebookPage = 0;
-	/** Seconds left of the "added to the notebook" line. */
-	float NotebookToastTime = 0.f;
+	UPROPERTY(Transient)
+	TArray<FCarriedItem> Carried;
+	int32 CarriedRevision = 0;
+	bool bInventoryOpen = false;
+	int32 InventoryIndex = 0;
+	/** The name of the thing just taken, shown with [Tab] for a few seconds. */
+	FText TakenName;
+	float TakenTime = 0.f;
+	/** Holds the chosen thing up; puts the one held away. */
+	void HoldCarried();
+	void PutAwayCarried();
 
 	bool bLanternLit = true;
 	FTimerHandle LanternBlinkTimer;

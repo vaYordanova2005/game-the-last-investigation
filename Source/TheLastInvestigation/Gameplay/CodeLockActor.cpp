@@ -1,4 +1,5 @@
 #include "CodeLockActor.h"
+#include "HouseSoundActor.h"
 #include "DetectiveCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
@@ -131,6 +132,10 @@ bool ACodeLockActor::SubmitCode(const TArray<int32>& InDigits, ADetectiveCharact
 	// A padlock jerks on its shackle; a keypad on a door does not move (the door rattles instead).
 	Rattle = Setup.bKeypad ? 0.f : 0.45f;
 	SetActorTickEnabled(true);
+	if (!Setup.bKeypad)
+	{
+		AHouseSoundActor::Play(this, TEXT("lock_wrong"), GetActorLocation(), 0.6f);
+	}
 	OnWrongCode.Broadcast();
 	return false;
 }
@@ -173,6 +178,10 @@ void ACodeLockActor::Open()
 		{
 			DropFloorZ = Hit.ImpactPoint.Z;
 		}
+	}
+	if (!FParse::Param(FCommandLine::Get(), TEXT("OpenDoors")))
+	{
+		AHouseSoundActor::Play(this, TEXT("lock_open"), GetActorLocation(), 0.8f);
 	}
 	OnOpened.Broadcast();
 }
@@ -231,6 +240,11 @@ void ACodeLockActor::UpdateDrop(float DeltaTime)
 	const float Ground = DropFloorZ + CodeLockLyingHalf;
 	const float Height = FMath::Max(DropStart.Z - Ground, 1.f);
 	const float Along = FMath::Clamp(Fall / Height, 0.f, 1.f);
+	if (Along >= 1.f && !bLanded)
+	{
+		bLanded = true;
+		AHouseSoundActor::Play(this, TEXT("lock_drop"), FVector(DropStart.X, DropStart.Y, Ground), OpenTime < 50.f ? 0.8f : 0.f);
+	}
 	const FVector Out = GetActorForwardVector() * DropDrift * Along;
 	FVector At = DropStart + Out;
 	At.Z = FMath::Max(DropStart.Z - Fall, Ground);

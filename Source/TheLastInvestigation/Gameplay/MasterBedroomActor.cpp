@@ -1,6 +1,5 @@
 #include "MasterBedroomActor.h"
 #include "StoppedClockComponent.h"
-#include "NotebookEntries.h"
 #include "RoomBuildLibrary.h"
 #include "StormWindowActor.h"
 #include "ClueActor.h"
@@ -1697,8 +1696,8 @@ void AMasterBedroomActor::BuildClues()
 
 	// In the drawers (the pilot of examining, 12-03). Her top drawer: a loose print of the three of
 	// them on a trip (family_china), to be kept. The dresser's top right drawer (no longer locked, 12-05): their
-	// wedding photograph, out of its frame. What she wrote on the backs opens a notebook page each.
-	auto Print = [this](AOpenableActor* Drawer, const TCHAR* Model, const FVector& At, float Yaw, FName Entry)
+	// wedding photograph, out of its frame. What he wrote is on their backs (12-23).
+	auto Print = [this](AOpenableActor* Drawer, const TCHAR* Model, const FVector& At, float Yaw, const FText& Name, const FVector4f& Back, const FVector2D& Size)
 	{
 		if (AClueActor* Clue = SpawnClueOn(Drawer, At, FRotator(0.f, Yaw, 0.f)))
 		{
@@ -1710,13 +1709,17 @@ void AMasterBedroomActor::BuildClues()
 				Card->SetTextureForceResidentFlag(true);
 				BedroomNoDecals(Card);
 			}
+			// What he wrote on it, a hair under the card (its underside is at 0.01).
+			Clue->WriteOnBack(Back, FVector(0.f, 0.f, 0.f), -FVector::UpVector, FVector(0.f, 1.f, 0.f), Size.X, Size.Y);
 			Clue->MakeExaminable(true);
-			Clue->SetNotebookEntry(Entry);
+			Clue->SetItem(Name, NSLOCTEXT("Items", "PhotoLine", "There is writing on the back."));
 		}
 	};
 	// The drawer's floor is 2.4 over its origin (make_bedroom.py: drawer).
-	Print(HerTopDrawer, BedroomProps::PrintFamily, FVector(4.f, -17.f, 2.45f), 9.f, NotebookEntries::TripPhoto);
-	Print(DresserLockedDrawer, BedroomProps::PrintWedding, FVector(-10.f, -18.f, 2.45f), -6.f, NotebookEntries::WeddingPhoto);
+	Print(HerTopDrawer, BedroomProps::PrintFamily, FVector(4.f, -17.f, 2.45f), 9.f, NSLOCTEXT("Items", "FamilyPhoto", "Family photograph"),
+		FVector4f(0.f, 0.f, 1280.f, 1024.f), FVector2D(15.f, 12.f));
+	Print(DresserLockedDrawer, BedroomProps::PrintWedding, FVector(-10.f, -18.f, 2.45f), -6.f, NSLOCTEXT("Items", "WeddingPhoto", "Wedding photograph"),
+		FVector4f(1280.f, 0.f, 768.f, 960.f), FVector2D(10.f, 12.5f));
 	// The suitcase, in front of the wardrobes, its lid back.
 	const FVector CaseAt(-262.f, 32.f, 0.f);
 	const FRotator CaseTurn(0.f, 78.f, 0.f);

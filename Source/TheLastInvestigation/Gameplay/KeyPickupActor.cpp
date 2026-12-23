@@ -126,3 +126,23 @@ FText AKeyPickupActor::GetInteractPrompt(const AActor* /*Interactor*/) const
 {
 	return FText::FromString(TEXT("[E] Pick up key"));
 }
+
+FText AKeyPickupActor::GetItemName() const
+{
+	if (KeyId == HouseKeys::MusicBox)
+	{
+		return NSLOCTEXT("Items", "MusicBoxKeyName", "Small brass key");
+	}
+	return KeyId == HouseKeys::Cellar ? NSLOCTEXT("Items", "CellarKeyName", "Old iron key") : NSLOCTEXT("Items", "RoomKeyName", "Brass key");
+}
+
+FText AKeyPickupActor::GetItemLine() const
+{
+	// Where it was or what is on it, never what it opens.
+	if (KeyId == HouseKeys::MusicBox)
+	{
+		return NSLOCTEXT("Items", "MusicBoxKeyLine", "A music note is engraved on it.");
+	}
+	return KeyId == HouseKeys::Cellar ? NSLOCTEXT("Items", "CellarKeyLine", "A heavy door key. It was hidden in the music box.")
+		: NSLOCTEXT("Items", "RoomKeyLine", "It was on the window sill.");
+}

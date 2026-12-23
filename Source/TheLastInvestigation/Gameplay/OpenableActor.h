@@ -97,6 +97,10 @@ public:
 private:
 	void ApplyAlpha();
 	void UpdateContents();
+	/** The slide or the creak as it sets off; the knock when it is shut comes from Tick. */
+	void SoundMove();
+	FVector SoundSpot() const;
+	bool bMoving = false;
 
 	TArray<TWeakObjectPtr<AActor>> Contents;
 

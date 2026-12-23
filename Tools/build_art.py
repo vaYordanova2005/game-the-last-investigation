@@ -1840,11 +1840,11 @@ def build_outline_master():
 
 SOUND_SOURCE = os.path.join(PROJECT_DIR, "Art", "Source", "Audio", "Game")
 SOUND_PACKAGE = "/Game/Sounds"
-LOOPING_SOUNDS = {"horror_music_box"}
+LOOPING_SOUNDS = {"horror_music_box", "house_rain", "house_wind"}
 
 
 def rebuild_sounds():
-    """The game's own sounds (Tools/make_horror_sounds.py), every .wav in Art/Source/Audio/Game."""
+    """The game's own sounds (Tools/make_horror_sounds.py, make_house_sounds.py), every .wav in Art/Source/Audio/Game."""
     only = only_requested()
     for file_name in sorted(os.listdir(SOUND_SOURCE)):
         name, extension = os.path.splitext(file_name)

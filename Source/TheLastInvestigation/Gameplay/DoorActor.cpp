@@ -1,4 +1,5 @@
 #include "DoorActor.h"
+#include "HouseSoundActor.h"
 #include "DetectiveCharacter.h"
 #include "RoomBuildLibrary.h"
 #include "Components/StaticMeshComponent.h"
@@ -183,26 +184,43 @@ void ADoorActor::Tick(float DeltaTime)
 	{
 		const float NewYaw = FMath::FInterpTo(CurrentYaw, TargetYaw, DeltaTime, 2.5f);
 		Swing->SetRelativeRotation(FRotator(0.f, NewYaw, 0.f));
+		if (!bIsOpen && CurrentYaw > 2.f && NewYaw <= 2.f)
+		{
+			AHouseSoundActor::Play(this, TEXT("door_shut"), HandleSpot(), 0.7f);
+		}
 	}
+}
+
+FVector ADoorActor::HandleSpot() const
+{
+	return DoorLeaf->Bounds.Origin;
 }
 
 void ADoorActor::Interact(AActor* Interactor)
 {
 	if (bIsLocked)
 	{
-		const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor);
+		ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor);
 		if (Detective && Detective->bHasRoomKey)
 		{
 			bIsLocked = false;
+			Detective->UseUpKey(TEXT("RoomKey"));
+			AHouseSoundActor::Play(this, TEXT("lock_key"), HandleSpot(), 0.8f);
 		}
 		else
 		{
-			return; // still locked, no key yet — prompt stays "It's locked."
+			AHouseSoundActor::Play(this, TEXT("door_locked"), HandleSpot(), 0.7f);
+			return; // still locked, no key yet
 		}
 	}
 
 	bIsOpen = !bIsOpen;
 	TargetYaw = bIsOpen ? OpenYaw : 0.f;
+	if (bIsOpen)
+	{
+		AHouseSoundActor::Play(this, TEXT("door_latch"), HandleSpot(), 0.7f);
+	}
+	AHouseSoundActor::Play(this, TEXT("door_creak"), GetActorLocation() + FVector(0.f, 0.f, 110.f), 0.45f);
 }
 
 FText ADoorActor::GetInteractPrompt(const AActor* Interactor) const

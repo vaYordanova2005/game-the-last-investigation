@@ -10,7 +10,7 @@ class UStaticMeshComponent;
 class UStaticMesh;
 class UBoxComponent;
 
-/** The keys of the puzzle chain (12-09). Carried unseen: ADetectiveCharacter::HasKey. */
+/** The keys of the puzzle chain (12-09): ADetectiveCharacter::HasKey. He carries them in the inventory. */
 namespace HouseKeys
 {
 	/** Room01's door, on the window sill. */
@@ -45,6 +45,9 @@ public:
 	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
 	virtual bool IsTakeable() const override { return true; }
 	virtual void OnTaken(ADetectiveCharacter* Detective) override;
+	virtual FText GetItemName() const override;
+	virtual FText GetItemLine() const override;
+	virtual FName GetItemKey() const override { return KeyId; }
 
 	/** Which key this is (ADetectiveCharacter::HasKey). Set before BeginPlay. */
 	UPROPERTY(EditAnywhere, Category = "Key")

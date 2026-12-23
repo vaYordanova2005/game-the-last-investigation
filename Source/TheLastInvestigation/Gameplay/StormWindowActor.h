@@ -192,6 +192,8 @@ public:
 	 */
 	static void SetViewOutside(bool bOutside) { bViewOutside = bOutside; }
 	static bool IsViewOutside() { return bViewOutside; }
+	static bool IsViewUnderground() { return bViewUnderground; }
+	static bool IsViewSealed() { return bViewSealed; }
 
 private:
 	/**
@@ -226,6 +228,13 @@ public:
 	void StrikeNow();
 	/** A discharge is still going, between its strokes too. */
 	bool IsStriking() const { return SubFlashesRemaining > 0; }
+
+	/** The window the storm is rolled in, not one that follows it. */
+	bool IsLead() const { return Lead == nullptr; }
+	/** The last strike went to ground; the others stay in the cloud. */
+	bool IsGroundStrike() const { return bGroundStrike; }
+	/** The last strike was StrikeNow's, whose caller plays its thunder. */
+	bool HasOwnThunder() const { return bOwnThunder; }
 
 	/** Counts strikes since BeginPlay, so a listener can tell one flash from the next. */
 	int32 GetStrikeCount() const { return StrikeCount; }
@@ -316,6 +325,7 @@ private:
 	TObjectPtr<AStormForestActor> Forest;
 
 	int32 StrikeCount = 0;
+	bool bOwnThunder = false;
 
 	/** An own-view follower's copy of the lead's strike count, so each strike is placed once. */
 	int32 FollowedStrike = 0;

@@ -19,6 +19,6 @@ namespace MenuStyle
 	FSlateFontInfo ButtonFont();
 	/** Cinzel at any size, Regular or Bold. */
 	FSlateFontInfo Cinzel(float Size, bool bBold = false);
-	/** Caveat (SIL OFL), a hand: the words in the notebook. */
+	/** Caveat (SIL OFL), a hand: his thoughts, and the lines in the inventory. */
 	FSlateFontInfo HandFont(float Size);
 }

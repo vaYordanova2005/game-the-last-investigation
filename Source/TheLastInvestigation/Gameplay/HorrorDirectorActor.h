@@ -59,17 +59,23 @@ struct FHorrorSetup
  *     him, a kitchen chair pulls out, the cello sounds a note, a bottle rolls to his feet, the washer's
  *     door slams.
  *
- * 13. The face. The first time he closes the notebook after that, Lily's face, gone black, fills the
+ * 14. The steps. Up from the cellar after the darkroom, walking: somebody comes running up behind him, hard,
+ *     and stops right at his back. If he turns round they stop there and then.
+ * 15. The laughs. A child, twice in the whole game: far off upstairs, when he is down in the hall with the
+ *     cellar's key; and right behind him down there again, after the hanged one. Nobody is ever there.
+ *
+ * 13. The face. The first time he closes the inventory after that, Lily's face, gone black, fills the
  *     screen for a second.
  *
  * Not there in the finale's restored house. -HorrorShot=<woman|girl> holds one of them in place for a
- * -RoomShot; -HorrorShot=face plays the third by itself (the notebook opened and shut) and leaves it up;
+ * -RoomShot; -HorrorShot=face plays the third by itself (the inventory opened and shut) and leaves it up;
  * -HorrorShot=<passing|hanged> holds the sixth's or the seventh's shape in place;
  * -HorrorShot=<library|cellar|study> sets the third, fourth or sixth off by itself (started there with -StartX/Y/Z),
  * -HorrorShot=darkroom (with -DarkroomPrint=done) keeps the fifth's figure once she is there;
  * -HorrorShot=quiet sets off the quiet one of the room he starts in, wherever he looks;
  * -HorrorShot=turn (the same start) turns him round by itself once she is behind him;
- * -HorrorShot=notebook starts with the other two over, for trying the third by hand.
+ * -HorrorShot=<laugh|steps|giggle> sets off the first laugh, the steps (he walks by himself) or the second;
+ * -HorrorShot=inventory starts with the other two over, for trying the third by hand.
  */
 UCLASS()
 class AHorrorDirectorActor : public AActor
@@ -87,7 +93,7 @@ public:
 
 	/** The woman's moment is over: the shapes the lightning shows down there may be seen again. */
 	bool IsWomanGone() const { return Woman.Phase == EPhase::Done; }
-	/** The girl's moment is over: the notebook may show her face from here on. */
+	/** The girl's moment is over: the inventory may show her face from here on. */
 	bool IsGirlGone() const { return Girl.Phase == EPhase::Done; }
 	/** The hanged one is next or up: the lightning shows nothing else down there. */
 	bool IsHangingDue() const { return Chair.Phase != EPhase::Waiting && Hanged.Phase != EPhase::Done; }
@@ -126,6 +132,10 @@ private:
 	void TickStudy(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective);
 	void TickHanged(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective);
 	void TickQuiet(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective);
+	void TickSteps(float DeltaTime, const FVector& Look, const FVector& Feet, ADetectiveCharacter* Detective);
+	void TickLaughs(float DeltaTime, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective);
+	/** Down in the stair hall, on its floor or the foot of its stairs; not in the cellar under it. */
+	bool IsDownInHall(const FVector& Feet) const;
 	void BuildStudyShapes(FRoomBuilder& Build);
 	UPointLightComponent* ColdLight(const TCHAR* Name, const FVector& Location, float Candelas, float Radius);
 	bool IsStudyDoorOpen();
@@ -180,6 +190,14 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UHorrorStirComponent>> Quiet;
 	/** Seconds since the last quiet one: never two on top of each other. */
 	float SinceQuiet = 1000.f;
+	/** Seconds since the last sound any of the moments made: the steps and the laughs keep clear of them. */
+	float SinceSound = 0.f;
+	FMoment Steps;
+	/** The one who runs: which way he was going when it began, and seconds to the next foot. */
+	FVector StepsWay = FVector::ForwardVector;
+	float StepsNext = 0.f;
+	FMoment LaughFar;
+	FMoment LaughNear;
 	FMoment Chair;
 	FMoment Hanged;
 	int32 HangedStrike = 0;
@@ -189,7 +207,7 @@ private:
 
 	/** Loaded before it is needed: it has to start on the frame the face does. */
 	UPROPERTY(Transient) TObjectPtr<USoundBase> FaceSound;
-	bool bNotebookWasOpen = false;
+	bool bInventoryWasOpen = false;
 	bool bFaceShown = false;
 	bool bFaceForShot = false;
 };

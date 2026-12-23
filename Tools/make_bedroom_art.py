@@ -108,7 +108,7 @@ WEDDING_KISS_CROP = (90, 0, 485, 606)
 
 def make_wedding_kiss():
     """The user's photograph of the kiss at the altar, the loose print in the dresser drawer: the
-    notebook's page about Eleanor is about this photograph and is drawn from it (12-09)."""
+    writing on its back about Eleanor is about this very photograph (12-09)."""
     if not os.path.exists(WEDDING_KISS_SOURCE):
         return make_wedding()
     x, y, w, h = WEDDING_KISS_CROP

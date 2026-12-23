@@ -15,7 +15,7 @@ Bakes the horror moments' own sounds, from nothing but arithmetic: no samples, n
     horror_rope        the corridor: after it, in the dark, a rope with a weight on it.
     horror_duck, horror_kitchen_chair, horror_cello, horror_bottle, horror_washer
                        the quiet ones, one for each of UHorrorStirComponent's.
-    horror_face        the notebook closed on her face: everything at once, for a second, and cut off.
+    horror_face        the inventory closed on her face: everything at once, for a second, and cut off.
 
 Written to Art/Source/Audio/Game/.
 """
