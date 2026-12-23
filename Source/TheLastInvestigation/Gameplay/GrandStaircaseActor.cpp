@@ -1,4 +1,7 @@
 ﻿#include "GrandStaircaseActor.h"
+#include "Engine/Texture.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "MansionExteriorActor.h"
 #include "RoomBuildLibrary.h"
 #include "HallDoorActor.h"
@@ -84,20 +87,35 @@ namespace
 			UVs.Add(CornerUV[i]);
 			Tangents.Add(FProcMeshTangent(FVector(0.f, -1.f, 0.f), false));
 		}
+		// Wound to face +X, into the hall: a two-sided lit material flips its normal by the winding,
+		// and wound the other way (until 12-23) the lead was lit, seen from the hall, by the sky behind
+		// it: a bright drawing on black glass.
 		// ONE sheet, ONE winding, and a two-sided material to show it from both sides. Not the Pane
 		// rule (both windings, normals forced), which is right for an opaque single-sided surface
 		// and wrong here: a two-sided lit material flips the normal of whichever of a coplanar pair
 		// faces away from the eye, the pair then z-fight, and the lead — whose far side is lit by
 		// the sky outside — came out as pale blue blobs over the whole window, and printed the same
 		// blobs onto the landing as its shadow.
-		const TArray<int32> Tris = { 0, 2, 1, 0, 3, 2 };
+		const TArray<int32> Tris = { 0, 1, 2, 0, 2, 3 };
 		Mesh->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, TArray<FLinearColor>(), Tangents, /*bCreateCollision*/ false);
 		Mesh->SetMaterial(0, Mat);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		// The streamer cannot tell how large a generated sheet's texture is on screen and kept the
+		// lowest mips: the lead came out as soft blobs, on the window and in its shadow.
+		Mesh->SetTextureForceResidentFlag(true);
 		Mesh->RegisterComponent();
 		Owner->AddInstanceComponent(Mesh);
 		return Mesh;
 	}
+
+	/** The stained glass's emission: under the overcast sky between strikes, and what a full flash adds.
+	 *  The sky itself is at 4 (AStormForestActor), and most of the glass is deep colour. */
+	constexpr float StainedGlassIdle = 3.f;
+	/** The finale's house, with the hall's lamps lit against it: at 3 the glass went dull beside the walls. */
+	constexpr float StainedGlassIdleRestored = 8.f;
+	constexpr float StainedGlassFlash = 25.f;
+	/** Seen from the garden the house is dark, and so is its glass. */
+	constexpr float StainedGlassOutside = 0.3f;
 }
 
 namespace
@@ -1416,11 +1434,28 @@ void AGrandStaircaseActor::BuildStainedGlass(FRoomBuilder& Build)
 	if (GlassBase && LeadBase)
 	{
 		StainedGlass = UMaterialInstanceDynamic::Create(GlassBase, this);
+		UMaterialInstanceDynamic* Lead = UMaterialInstanceDynamic::Create(LeadBase, this);
+		// Old lead is black against the light. At the master's metal it caught the lantern and the
+		// lamps and stood out paler than the glass it holds.
+		Lead->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.012f, 0.012f, 0.011f));
+		Lead->SetScalarParameterValue(TEXT("Metallic"), 0.f);
+		Lead->SetScalarParameterValue(TEXT("Roughness"), 0.75f);
+		// The finale's house (RoomRestore): the same window with nothing gone from it.
+		if (RoomRestore::IsActive())
+		{
+			UTexture* WholeGlass = LoadObject<UTexture>(nullptr, TEXT("/Game/Textures/T_stained_glass_whole_color.T_stained_glass_whole_color"));
+			UTexture* WholeLead = LoadObject<UTexture>(nullptr, TEXT("/Game/Textures/T_stained_glass_whole_lead.T_stained_glass_whole_lead"));
+			if (WholeGlass && WholeLead)
+			{
+				StainedGlass->SetTextureParameterValue(TEXT("GlassMap"), WholeGlass);
+				Lead->SetTextureParameterValue(TEXT("LeadMap"), WholeLead);
+			}
+		}
 		if (UProceduralMeshComponent* Glass = Sheet(this, HallRoot, FVector(GlassX, Setup.CenterY, MidZ), WindowWidth, WindowHeight, StainedGlass))
 		{
 			Glass->SetCastShadow(false);
 		}
-		Sheet(this, HallRoot, FVector(GlassX + 0.4f, Setup.CenterY, MidZ), WindowWidth, WindowHeight, UMaterialInstanceDynamic::Create(LeadBase, this));
+		Sheet(this, HallRoot, FVector(GlassX + 0.4f, Setup.CenterY, MidZ), WindowWidth, WindowHeight, Lead);
 	}
 	else
 	{
@@ -1923,7 +1958,9 @@ void AGrandStaircaseActor::Tick(float DeltaTime)
 	// The glass: dim between strikes — the overcast sky behind it is a faint grey, and coloured
 	// glass lets through a fraction of that — and blazing for the instant the sky is lit.
 	// Only when it changes: between strikes the flash sits at nothing for seconds at a time.
-	const float Glass = 0.30f + Flash * 5.5f;
+	// -GlassGlow=<value> tries another level between strikes without a build.
+	static const float Idle = []() { float V = RoomRestore::IsActive() ? StainedGlassIdleRestored : StainedGlassIdle; FParse::Value(FCommandLine::Get(), TEXT("-GlassGlow="), V); return V; }();
+	const float Glass = AStormWindowActor::IsViewOutside() ? StainedGlassOutside : Idle + Flash * StainedGlassFlash;
 	if (StainedGlass && Glass != GlassIntensity)
 	{
 		StainedGlass->SetScalarParameterValue(TEXT("Intensity"), Glass);

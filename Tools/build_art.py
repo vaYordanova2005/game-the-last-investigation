@@ -1299,6 +1299,15 @@ def import_generated_color(file_name, asset_name, srgb, compression):
     return texture
 
 
+def import_whole_stained_glass():
+    """The stair window with nothing gone from it, for the finale's house; C++ puts it on the same two masters."""
+    import_generated_color("stained_glass_whole_color.png", "T_stained_glass_whole_color", True,
+                           unreal.TextureCompressionSettings.TC_BC7)
+    import_generated_color("stained_glass_whole_lead.png", "T_stained_glass_whole_lead", False,
+                           unreal.TextureCompressionSettings.TC_MASKS)
+    unreal.log("Built the whole stained glass")
+
+
 def build_stained_glass_masters():
     """
     The stair window, as two sheets laid one in front of the other.
@@ -1380,6 +1389,7 @@ def build_stained_glass_masters():
     MAT_LIB.recompile_material(lead)
     ASSET_LIB.save_loaded_asset(lead)
     unreal.log("Built " + LEAD_CAME_PATH)
+    import_whole_stained_glass()
 
 
 SKY_PATH = MATERIAL_PACKAGE + "/M_RoomSky"
@@ -1867,6 +1877,7 @@ STANDALONE_STAGES = {
     "models": rebuild_models,
     "surfaces": rebuild_surfaces,
     "stainedglass": build_stained_glass_masters,
+    "stainedwhole": import_whole_stained_glass,
     "usage": rebuild_usage,
     "storm": build_storm_masters,
     "rain": build_rain_master,
