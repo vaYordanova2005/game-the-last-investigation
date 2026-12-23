@@ -290,7 +290,7 @@ void AHorrorDirectorActor::BeginPlay()
 
 	FString Held;
 	FParse::Value(FCommandLine::Get(), TEXT("-HorrorShot="), Held);
-	if (Held == TEXT("face") || Held == TEXT("notebook"))
+	if (Held == TEXT("face") || Held == TEXT("inventory"))
 	{
 		bFaceForShot = Held == TEXT("face");
 		Woman.Enter(EPhase::Done);
@@ -575,7 +575,7 @@ void AHorrorDirectorActor::TickQuiet(float DeltaTime, const FVector& Eye, const 
 		}
 		return;
 	}
-	if (Detective->IsNotebookOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining())
+	if (Detective->IsInventoryOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining())
 	{
 		return;
 	}
@@ -834,7 +834,7 @@ void AHorrorDirectorActor::TickDarkroom(float DeltaTime, const FVector& Eye, con
 	}
 	const FVector In = Darkroom->GetActorTransform().InverseTransformPosition(GetActorTransform().TransformPosition(Feet));
 	const bool bInRoom = FMath::Abs(In.X) < ADarkroomActor::HalfX && FMath::Abs(In.Y) < ADarkroomActor::HalfY && FMath::Abs(In.Z) < 60.f;
-	const bool bBusy = Detective->IsNotebookOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining();
+	const bool bBusy = Detective->IsInventoryOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining();
 	if (!bInRoom)
 	{
 		// He is out: she is not standing there for an empty room, and she is over if he saw her.
@@ -933,18 +933,18 @@ void AHorrorDirectorActor::TickFace(ADetectiveCharacter* Detective)
 	{
 		// By itself, for a still: open at four seconds, shut at six.
 		const float Now = GetWorld()->GetTimeSeconds();
-		if (Now > 4.f && Now < 6.f && !Detective->IsNotebookOpen())
+		if (Now > 4.f && Now < 6.f && !Detective->IsInventoryOpen())
 		{
-			Detective->OpenNotebookAt(0);
+			Detective->OpenInventory();
 		}
 		else if (Now >= 6.f)
 		{
-			Detective->CloseNotebook();
+			Detective->CloseInventory();
 		}
 	}
-	const bool bOpen = Detective->IsNotebookOpen();
+	const bool bOpen = Detective->IsInventoryOpen();
 	// Only once the girl has been and gone (12-22, the user's order), and only once.
-	if (bNotebookWasOpen && !bOpen && IsGirlGone())
+	if (bInventoryWasOpen && !bOpen && IsGirlGone())
 	{
 		bFaceShown = true;
 		Detective->ShowScareFace(bFaceForShot ? 1000.f : HorrorFaceSeconds);
@@ -954,7 +954,7 @@ void AHorrorDirectorActor::TickFace(ADetectiveCharacter* Detective)
 		}
 		UE_LOG(LogTemp, Log, TEXT("Horror: the face"));
 	}
-	bNotebookWasOpen = bOpen;
+	bInventoryWasOpen = bOpen;
 }
 
 void AHorrorDirectorActor::TickWoman(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective)
@@ -1014,7 +1014,7 @@ bool AHorrorDirectorActor::HasBeenSeen(FMoment& Moment, float DeltaTime, const F
 	const ADetectiveCharacter* Detective) const
 {
 	const float Off = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct((Face - Eye).GetSafeNormal(), Look.GetSafeNormal())), -1.f, 1.f)));
-	const bool bBusy = Detective->IsNotebookOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining();
+	const bool bBusy = Detective->IsInventoryOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining();
 	if (bBusy || Off > HorrorInView || !HasLineTo(Eye, Face))
 	{
 		Moment.LookedAt = 0.f;
@@ -1035,7 +1035,7 @@ void AHorrorDirectorActor::TickGirl(float DeltaTime, const FVector& Eye, const F
 	const FVector Head = GirlSpot + FVector(0.f, 0.f, HorrorGirlEye);
 	const float Off = AngleOff(Eye, Look, Head);
 	const float Distance = FVector::Dist2D(Feet, GirlSpot);
-	const bool bBusy = Detective->IsNotebookOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining();
+	const bool bBusy = Detective->IsInventoryOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining();
 
 	if (Girl.Phase == EPhase::Waiting)
 	{

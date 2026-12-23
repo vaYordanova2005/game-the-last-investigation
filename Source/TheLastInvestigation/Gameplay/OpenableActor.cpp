@@ -127,6 +127,10 @@ void AOpenableActor::Interact(AActor* Interactor)
 			return;
 		}
 		bLocked = false;
+		if (ADetectiveCharacter* Holder = Cast<ADetectiveCharacter>(Interactor))
+		{
+			Holder->UseUpKey(Setup.RequiredKey);
+		}
 	}
 	bOpen = !bOpen;
 	SetActorTickEnabled(true);
@@ -152,7 +156,8 @@ void AOpenableActor::UpdateContents()
 	// Found only once it is open; shut again, it is out of reach again.
 	for (const TWeakObjectPtr<AActor>& Inside : Contents)
 	{
-		if (AActor* Actor = Inside.Get())
+		// A hidden one is in his pocket (ADetectiveCharacter::Carry), not in here any more.
+		if (AActor* Actor = Inside.Get(); Actor && !Actor->IsHidden())
 		{
 			Actor->SetActorEnableCollision(bOpen);
 		}

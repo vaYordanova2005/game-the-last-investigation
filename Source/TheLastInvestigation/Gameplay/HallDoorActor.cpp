@@ -390,6 +390,10 @@ void AHallDoorActor::Interact(AActor* Interactor)
 	if (Setup.bLocked && HoldsKey(Interactor))
 	{
 		Setup.bLocked = false;
+		if (ADetectiveCharacter* Holder = Cast<ADetectiveCharacter>(Interactor))
+		{
+			Holder->UseUpKey(Setup.RequiredKey);
+		}
 	}
 	if (!Setup.bLocked && Setup.OpenYaw > Setup.AjarYaw)
 	{

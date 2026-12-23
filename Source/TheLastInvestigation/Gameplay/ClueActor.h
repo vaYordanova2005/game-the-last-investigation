@@ -41,8 +41,15 @@ public:
 	/** MakeSmallCluesExaminable leaves this one as set dressing, however small it is. */
 	void SetNeverExamine() { bNeverExamine = true; }
 
-	/** The notebook page that looking at it opens (NotebookEntries). */
-	void SetNotebookEntry(FName InEntry) { NotebookEntry = InEntry; }
+	/** What the inventory calls it and says about it, once taken. */
+	void SetItem(const FText& Name, const FText& Line) { ItemName = Name; ItemLine = Line; }
+
+	/**
+	 * Writing on its back: a cell of the photo_backs atlas (Tools/make_photo_backs.py, X Y W H in its
+	 * 2048 pixels) on a sheet Width x Height at Centre, facing Normal, its top towards Up. Before
+	 * MakeExaminable.
+	 */
+	void WriteOnBack(const FVector4f& Cell, const FVector& Centre, const FVector& Normal, const FVector& Up, float Width, float Height);
 
 	/**
 	 * Every clue in the house that is small enough to hold in one hand (its visible bounds under
@@ -55,7 +62,9 @@ public:
 	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
 	virtual bool IsTakeable() const override { return bTakeable; }
 	virtual void OnTaken(ADetectiveCharacter* Detective) override;
-	virtual FName GetNotebookEntry() const override { return NotebookEntry; }
+	virtual FText GetItemName() const override { return ItemName; }
+	virtual FText GetItemLine() const override { return ItemLine; }
+	virtual bool HasWritingOnBack() const override { return bWritingOnBack; }
 	virtual FName GetKeyOnExamine() const override { return bTakeable ? NAME_None : KeyId; }
 
 private:
@@ -69,5 +78,7 @@ private:
 	bool bTakeable = false;
 	bool bNeverExamine = false;
 	FName KeyId = NAME_None;
-	FName NotebookEntry = NAME_None;
+	FText ItemName;
+	FText ItemLine;
+	bool bWritingOnBack = false;
 };

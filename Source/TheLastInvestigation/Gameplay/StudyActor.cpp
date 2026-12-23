@@ -1339,8 +1339,8 @@ void AStudyActor::BuildEastWall(FRoomBuilder& Build)
 		}
 
 		// What the safe was kept for: the case file, alone on the shelf, tied up (12-20). Taking it
-		// is what turns the living room's television on (AFinaleTVActor). No page, no words: the
-		// notebook is written last. Out of reach until the door is open (AddContents).
+		// is what turns the living room's television on (AFinaleTVActor). No words on it but the
+		// cover's. Out of reach until the door is open (AddContents).
 		const FVector OnShelf = Safe + SafeTurn.RotateVector(FVector(0.f, 2.f, SafeShelfTop + 0.05f));
 		if (AClueActor* CaseFile = SpawnClue(OnShelf, FRotator(0.f, SafeTurn.Yaw + 186.f, 0.f)))
 		{

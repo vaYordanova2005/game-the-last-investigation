@@ -2,7 +2,6 @@
 #include "ClueActor.h"
 #include "ExaminableInterface.h"
 #include "DetectiveCharacter.h"
-#include "NotebookEntries.h"
 #include "EngineUtils.h"
 #include "Components/LightComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -188,18 +187,14 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 			PC->SetIgnoreLookInput(true);
 			PC->SetIgnoreMoveInput(true);
 
-			// -RoomShotNotebook=<page>: every page found and the notebook open at that one (1-based),
-			// for checking its look (with -RoomShotUI).
-			int32 NotebookShotPage = 0;
-			if (FParse::Value(FCommandLine::Get(), TEXT("-RoomShotNotebook="), NotebookShotPage))
+			// -RoomShotInventory=<n>: everything that can be taken, taken, and the inventory open on the
+			// nth (1-based); -RoomShotBack turns it over (with -RoomShotUI).
+			int32 InventoryShot = 0;
+			if (FParse::Value(FCommandLine::Get(), TEXT("-RoomShotInventory="), InventoryShot))
 			{
 				if (ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(PC->GetPawn()))
 				{
-					for (const FNotebookEntry& Entry : NotebookEntries::All())
-					{
-						Detective->AddNotebookEntry(Entry.Id);
-					}
-					Detective->OpenNotebookAt(NotebookShotPage - 1);
+					Detective->ShowInventoryForShot(InventoryShot - 1, FParse::Param(FCommandLine::Get(), TEXT("RoomShotBack")));
 				}
 			}
 			// -RoomShotExamine: lift the examinable thing nearest the eye up to it, for checking

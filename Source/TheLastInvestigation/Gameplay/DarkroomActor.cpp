@@ -7,7 +7,6 @@
 #include "KeyPickupActor.h"
 #include "DetectiveCharacter.h"
 #include "DetectiveThoughts.h"
-#include "NotebookEntries.h"
 #include "InteractionComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Camera/PlayerCameraManager.h"
@@ -1247,8 +1246,9 @@ void ADarkroomActor::HangPrint()
 			Back->SetCastShadow(false);
 			Back->SetReceivesDecals(false);
 		}
+		// What he wrote on it (12-23).
+		Print->WriteOnBack(FVector4f(0.f, 1024.f, 1280.f, 1024.f), -Normal * 0.18f, -Normal, FVector::UpVector, DarkroomPrintW, DarkroomPrintH);
 		Print->MakeExaminable(/*bTakeable*/ false);
-		Print->SetNotebookEntry(NotebookEntries::CarPhoto);
 	}
 	// The detective has it from now on (the TV asks for its code later), whether or not he looks again.
 	ADetectiveCharacter* Detective = Worker.Get();

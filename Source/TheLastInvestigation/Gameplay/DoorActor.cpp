@@ -190,10 +190,11 @@ void ADoorActor::Interact(AActor* Interactor)
 {
 	if (bIsLocked)
 	{
-		const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor);
+		ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(Interactor);
 		if (Detective && Detective->bHasRoomKey)
 		{
 			bIsLocked = false;
+			Detective->UseUpKey(TEXT("RoomKey"));
 		}
 		else
 		{

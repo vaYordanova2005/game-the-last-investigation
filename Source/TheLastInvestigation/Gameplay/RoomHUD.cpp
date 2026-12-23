@@ -1,6 +1,6 @@
 #include "RoomHUD.h"
 #include "../UI/SInteractionPrompt.h"
-#include "../UI/SNotebook.h"
+#include "../UI/SInventory.h"
 #include "../UI/SCodeEntry.h"
 #include "../UI/SCodeKeypad.h"
 #include "../UI/MenuStyle.h"
@@ -33,10 +33,6 @@ void ARoomHUD::BeginPlay()
 		{
 			if (const ADetectiveCharacter* Character = WeakCharacter.Get())
 			{
-				if (Character->IsNotebookOpen())
-				{
-					return FText::GetEmpty();
-				}
 				if (Character->IsCodeEntryOpen())
 				{
 					return Character->GetCodeEntryPrompt();
@@ -45,7 +41,11 @@ void ARoomHUD::BeginPlay()
 				{
 					return Character->GetExaminePrompt();
 				}
-				const FText Toast = Character->GetNotebookToast();
+				if (Character->IsInventoryOpen())
+				{
+					return NSLOCTEXT("Detective", "InventoryClose", "[Tab] Close");
+				}
+				const FText Toast = Character->GetTakenLine();
 				if (!Toast.IsEmpty())
 				{
 					return Toast;
@@ -65,8 +65,8 @@ void ARoomHUD::BeginPlay()
 
 	GEngine->GameViewport->AddViewportWidgetContent(PromptWidget.ToSharedRef());
 
-	SAssignNew(NotebookWidget, SNotebook).Character(WeakCharacter);
-	GEngine->GameViewport->AddViewportWidgetContent(NotebookWidget.ToSharedRef(), 10);
+	SAssignNew(InventoryWidget, SInventory).Character(WeakCharacter);
+	GEngine->GameViewport->AddViewportWidgetContent(InventoryWidget.ToSharedRef(), 1);
 
 	// Under the prompt in z, so the controls line stays readable over the dimmed room.
 	SAssignNew(CodeEntryWidget, SCodeEntry).Character(WeakCharacter);
@@ -74,7 +74,7 @@ void ARoomHUD::BeginPlay()
 	SAssignNew(KeypadWidget, SCodeKeypad).Character(WeakCharacter);
 	GEngine->GameViewport->AddViewportWidgetContent(KeypadWidget.ToSharedRef(), -1);
 
-	// His thought, in the notebook's hand, a line over where the prompt sits, on a dark plate like
+	// His thought, in a hand, a line over where the prompt sits, on a dark plate like
 	// the prompt's (12-19, the user: the bare line was lost against a lit wall). The plate fades with
 	// the line and is not there at all between thoughts.
 	ThoughtWidget = SNew(SBox)
@@ -87,7 +87,7 @@ void ARoomHUD::BeginPlay()
 			.Visibility_Lambda([WeakCharacter]()
 			{
 				const ADetectiveCharacter* Character = WeakCharacter.Get();
-				const bool bShown = Character && !Character->IsNotebookOpen() && !Character->GetThoughtLine().IsEmpty()
+				const bool bShown = Character && !Character->GetThoughtLine().IsEmpty()
 					&& Character->GetThoughtOpacity() > 0.01f;
 				return bShown ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 			})
@@ -104,7 +104,7 @@ void ARoomHUD::BeginPlay()
 			.Text_Lambda([WeakCharacter]()
 			{
 				const ADetectiveCharacter* Character = WeakCharacter.Get();
-				return Character && !Character->IsNotebookOpen() ? Character->GetThoughtLine() : FText::GetEmpty();
+				return Character ? Character->GetThoughtLine() : FText::GetEmpty();
 			})
 			.Font(MenuStyle::HandFont(40.f))
 			.ShadowOffset(FVector2D(1.5f, 1.5f))
@@ -165,12 +165,7 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		GEngine->GameViewport->RemoveViewportWidgetContent(PromptWidget.ToSharedRef());
 	}
 	PromptWidget.Reset();
-	if (NotebookWidget.IsValid() && GEngine && GEngine->GameViewport)
-	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(NotebookWidget.ToSharedRef());
-	}
-	NotebookWidget.Reset();
-	for (TSharedPtr<SWidget> Widget : { StaticCastSharedPtr<SWidget>(CodeEntryWidget), StaticCastSharedPtr<SWidget>(KeypadWidget), ThoughtWidget, FaceWidget })
+	for (TSharedPtr<SWidget> Widget : { StaticCastSharedPtr<SWidget>(CodeEntryWidget), StaticCastSharedPtr<SWidget>(KeypadWidget), StaticCastSharedPtr<SWidget>(InventoryWidget), ThoughtWidget, FaceWidget })
 	{
 		if (Widget.IsValid() && GEngine && GEngine->GameViewport)
 		{
@@ -179,6 +174,7 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	CodeEntryWidget.Reset();
 	KeypadWidget.Reset();
+	InventoryWidget.Reset();
 	ThoughtWidget.Reset();
 	FaceWidget.Reset();
 

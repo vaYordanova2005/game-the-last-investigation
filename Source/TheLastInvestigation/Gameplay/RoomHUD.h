@@ -6,13 +6,13 @@
 #include "RoomHUD.generated.h"
 
 class SInteractionPrompt;
-class SNotebook;
+class SInventory;
 class SCodeEntry;
 class SCodeKeypad;
 class SWidget;
 class UTexture2D;
 
-/** Hosts the interaction prompt, the notebook, the code screen and the thought line (Slate widgets), following the same viewport-widget pattern as the main menu. */
+/** Hosts the interaction prompt, the inventory, the code screen and the thought line (Slate widgets), following the same viewport-widget pattern as the main menu. */
 UCLASS()
 class ARoomHUD : public AHUD
 {
@@ -24,7 +24,7 @@ public:
 
 private:
 	TSharedPtr<SInteractionPrompt> PromptWidget;
-	TSharedPtr<SNotebook> NotebookWidget;
+	TSharedPtr<SInventory> InventoryWidget;
 	TSharedPtr<SCodeEntry> CodeEntryWidget;
 	TSharedPtr<SCodeKeypad> KeypadWidget;
 	/** The detective's thought, over the prompt (ADetectiveCharacter::Think). */

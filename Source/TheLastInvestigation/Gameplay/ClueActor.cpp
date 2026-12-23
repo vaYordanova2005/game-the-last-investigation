@@ -1,5 +1,7 @@
 #include "ClueActor.h"
 #include "DetectiveCharacter.h"
+#include "RoomBuildLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/BoxComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
@@ -55,6 +57,29 @@ void AClueActor::MakeExaminable(bool bInTakeable, FName InKeyId)
 	HitVolume->SetHiddenInGame(true);
 	HitVolume->RegisterComponent();
 	AddInstanceComponent(HitVolume);
+}
+
+void AClueActor::WriteOnBack(const FVector4f& Cell, const FVector& Centre, const FVector& Normal, const FVector& Up, float Width, float Height)
+{
+	UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MI_photo_backs.MI_photo_backs"));
+	if (!Parent)
+	{
+		return;
+	}
+	UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(Parent, this);
+	Mat->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.30f, 0.29f, 0.27f));
+	Mat->SetScalarParameterValue(TEXT("RoughnessScale"), 1.f);
+	Mat->SetVectorParameterValue(TEXT("TilingXY"), FLinearColor(Cell.Z / 2048.f, Cell.W / 2048.f, 0.f, 1.f));
+	Mat->SetVectorParameterValue(TEXT("UVOffset"), FLinearColor(Cell.X / 2048.f, Cell.Y / 2048.f, 0.f, 1.f));
+	FRoomBuilder Build(this, RootScene);
+	// The engine Plane reads upright with its local -Y at the top (the 10-02 note).
+	if (UStaticMeshComponent* Sheet = Build.Add(FRoomShapes::Plane(), Centre, FRotationMatrix::MakeFromZY(Normal, -Up).Rotator(), FVector(Width, Height, 1.f), Mat, false))
+	{
+		Sheet->SetCastShadow(false);
+		Sheet->SetReceivesDecals(false);
+		Sheet->SetTextureForceResidentFlag(true);
+		bWritingOnBack = true;
+	}
 }
 
 void AClueActor::Interact(AActor* Interactor)

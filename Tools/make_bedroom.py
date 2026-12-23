@@ -394,12 +394,11 @@ def dresser_drawer():
 
 def print_card(name, w, h):
     """A loose print lying face up, picture side up, the top of the picture at +Y. Origin under its
-    middle. The corners are laid so the face is on top; that winding reads the picture mirrored,
-    so its U is flipped back (checked in a -RoomShotExamine still, 12-03)."""
+    middle. (Its U was flipped until 12-23, which was wrong: both prints were mirrored in the hand.)"""
     pictures = Part("Pictures")
     pictures.uv_fn = no_uvs
     z = 0.06
-    picture_quad(pictures, [(w * 0.5, -h * 0.5, z), (-w * 0.5, -h * 0.5, z), (-w * 0.5, h * 0.5, z), (w * 0.5, h * 0.5, z)], name, 0.05, flip_s=True)
+    picture_quad(pictures, [(w * 0.5, -h * 0.5, z), (-w * 0.5, -h * 0.5, z), (-w * 0.5, h * 0.5, z), (w * 0.5, h * 0.5, z)], name, 0.05)
     return [pictures]
 
 
@@ -408,7 +407,7 @@ def print_family():
 
 
 def print_wedding():
-    # The kiss at the altar, not the framed cake on her nightstand: the notebook's page about
+    # The kiss at the altar, not the framed cake on her nightstand: the writing on its back about
     # Eleanor is about this photograph (12-09).
     return print_card("kiss", 10.0, 12.5)
 
