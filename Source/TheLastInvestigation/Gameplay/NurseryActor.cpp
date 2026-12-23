@@ -1699,8 +1699,10 @@ void ANurseryActor::BuildClues()
 			// Lying flat, its top towards the wall, as she sat at it.
 			const FVector Up = Turn.RotateVector(FVector(0.f, -1.f, 0.f)).RotateAngleAxis(-14.f, FVector::UpVector);
 			Drawing(B, 6, FVector(0.f, 0.f, 0.08f), FVector::UpVector, Up);
-			Pencil(B, FVector(4.f, 3.f, 0.12f), Turn.Yaw + 70.f, 16.f, 0.75f, F(TEXT("Yellow")));
-			B.Box(FVector(-9.f, 13.f, 0.6f), FRotator(0.f, 20.f, 0.f), FVector(4.f, 2.f, 1.1f), F(TEXT("Pink")), false);
+			// The pencil and the eraser are the room's, so they stay on the desk when the sheet is picked up.
+			FRoomBuilder D(this, RoomRoot);
+			Pencil(D, At + FVector(4.f, 3.f, 0.12f), Turn.Yaw + 70.f, 16.f, 0.75f, F(TEXT("Yellow")));
+			D.Box(At + FVector(-9.f, 13.f, 0.6f), FRotator(0.f, 20.f, 0.f), FVector(4.f, 2.f, 1.1f), F(TEXT("Pink")), false);
 		}
 	}
 
@@ -1724,30 +1726,6 @@ void ANurseryActor::BuildClues()
 			}
 			// Her pen, lying across the unfinished page where she put it down.
 			Pencil(B, FVector(9.f, 3.f, 1.3f), 28.f, 14.f, 0.9f, F(TEXT("Purple")));
-		}
-	}
-
-	// The birthday card, standing open on top of the toy shelf, between the doll's house and the
-	// doll: a pink card with a balloon on it.
-	{
-		const FVector Seat = ToyShelfSeat();
-		const FRotator Turn(0.f, FacingYaw(EWall::South), 0.f);
-		const FVector At = Seat + Turn.RotateVector(FVector(10.f, -2.f, 80.f));
-		// Yaw 0 keeps the front leaf (local -Y) to the room, a little turned.
-		if (AClueActor* Clue = SpawnClue(At, FRotator(0.f, 14.f, 0.f)))
-		{
-			FRoomBuilder B(Clue, Clue->GetRootScene());
-			// A tent of two leaves, each standing 70 degrees, the fold at the top.
-			for (const float S : { -1.f, 1.f })
-			{
-				const FRotator Leaf(0.f, 0.f, S * 22.f);
-				B.Box(FVector(0.f, S * 3.6f, 7.2f), Leaf, FVector(10.5f, 0.2f, 15.f), S < 0.f ? F(TEXT("Card")) : MatPaper.Get(), false);
-			}
-			// The balloon on the front, its string.
-			// The front leaf leans in at 22 degrees, so its face at height Z is at Y = -3.7 + (Z - 7.2) * tan 22.
-			const float Lean = FMath::Tan(FMath::DegreesToRadians(22.f));
-			B.Add(FRoomShapes::Sphere(), FVector(1.5f, -3.9f + (10.f - 7.2f) * Lean, 10.f), FRotator(0.f, 0.f, -22.f), FVector(3.4f, 0.6f, 4.0f), F(TEXT("Red")), false);
-			B.Box(FVector(1.5f, -3.85f + (5.5f - 7.2f) * Lean, 5.5f), FRotator(0.f, 0.f, -22.f), FVector(0.15f, 0.1f, 4.6f), MatPencil, false);
 		}
 	}
 

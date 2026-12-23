@@ -142,6 +142,11 @@ void AOpenableActor::AddContents(AActor* Inside)
 	}
 }
 
+bool AOpenableActor::Holds(const AActor* Thing) const
+{
+	return Thing && (Thing->IsAttachedTo(this) || Contents.ContainsByPredicate([Thing](const TWeakObjectPtr<AActor>& Inside) { return Inside.Get() == Thing; }));
+}
+
 void AOpenableActor::UpdateContents()
 {
 	// Found only once it is open; shut again, it is out of reach again.

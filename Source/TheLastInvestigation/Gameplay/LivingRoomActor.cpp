@@ -1694,6 +1694,8 @@ void ALivingRoomActor::BuildClues()
 	const FVector LampTable = LampTableSeat();
 	if (AClueActor* Keys = SpawnClue(LampTable + FVector(14.f, 14.f, LampTableHeight), FRotator(0.f, 30.f, 0.f)))
 	{
+		// Not one to pick up (the user's call, 12-23): it does not look right in the hand.
+		Keys->SetNeverExamine();
 		FRoomBuilder B(Keys, Keys->GetRootScene());
 		for (int32 i = 0; i < 12; ++i)
 		{
@@ -1717,6 +1719,8 @@ void ALivingRoomActor::BuildClues()
 	// The newspapers, stacked on the floor at the end of the small sofa.
 	if (AClueActor* Papers = SpawnClue(FVector(LoungeX() + 165.f, H + 160.f, F), FRotator(0.f, 8.f, 0.f)))
 	{
+		// Not one to pick up (the user's call, 12-23): it does not look right in the hand.
+		Papers->SetNeverExamine();
 		FRoomBuilder B(Papers, Papers->GetRootScene());
 		FRandomStream Stack(1955);
 		const int32 Count = 14;
