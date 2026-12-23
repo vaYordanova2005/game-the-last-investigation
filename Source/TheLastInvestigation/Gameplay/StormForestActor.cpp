@@ -493,13 +493,14 @@ void AStormForestActor::BuildSky()
 	AddInstanceComponent(Sky);
 }
 
-void AStormForestActor::PlaceStrike(FRandomStream& Random, bool bGroundStrike, float ForcedYaw)
+void AStormForestActor::PlaceStrike(FRandomStream& Random, bool bGroundStrike, float ForcedYaw, float ForcedElevation)
 {
 	// Drawn whether or not there is a sky to show it on: the storm's stream must not depend on the art.
 	const bool bNearLead = Random.FRand() < 0.55f;
 	const float Side = Random.FRandRange(-55.f, 55.f);
 	const float Anywhere = Random.FRandRange(-180.f, 180.f);
-	const float Elevation = Random.FRandRange(14.f, 30.f);
+	const float Rolled = Random.FRandRange(14.f, 30.f);
+	const float Elevation = FMath::IsNaN(ForcedElevation) ? Rolled : ForcedElevation;
 	const int32 Cell = bGroundStrike ? Random.RandRange(0, 2) : 3;
 	const float Flip = Random.FRand() < 0.5f ? -1.f : 1.f;
 	const float Crawl = Random.FRandRange(0.24f, 0.38f);

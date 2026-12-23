@@ -1,5 +1,6 @@
 #include "RoomGameModeBase.h"
 #include "HouseSoundActor.h"
+#include "InvestigationSettings.h"
 #include "ClueActor.h"
 #include "ExaminableInterface.h"
 #include "DetectiveCharacter.h"
@@ -9,10 +10,24 @@
 #include "GameFramework/Character.h"
 #include "DetectiveCharacter.h"
 #include "RoomHUD.h"
+#include "../UI/MenuStyle.h"
+#include "../UI/SMainMenu.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "Misc/FileHelper.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
 #include "InvestigationRoomActor.h"
+#include "StormWindowActor.h"
+#include "StormForestActor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Misc/Paths.h"
 #include "GameFramework/PlayerController.h"
-#include "DynamicRHI.h"
-#include "RHIStats.h"
 #include "Engine/Engine.h"
 #include "UnrealClient.h"
 #include "Engine/World.h"
@@ -25,6 +40,7 @@ ARoomGameModeBase::ARoomGameModeBase()
 {
 	DefaultPawnClass = ADetectiveCharacter::StaticClass();
 	HUDClass = ARoomHUD::StaticClass();
+	PrimaryActorTick.bCanEverTick = true;
 }
 
 void ARoomGameModeBase::EnsureRoomSpawned()
@@ -39,24 +55,16 @@ void ARoomGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
 	EnsureRoomSpawned();
-	// A small graphics card (three gigabytes of its own or less) gets what costs most and shows least
-	// taken down: coarser fog cells, the cheaper antialiasing, and three quarters of the resolution scaled
-	// back up. On the user's MX250 that and the windows' portals (AStormWindowActor::ChoosePortals) take the
-	// kitchen from 8 frames a second to 21. -FullQuality leaves everything up.
-	FTextureMemoryStats Card;
-	RHIGetTextureMemoryStats(Card);
-	if (Card.DedicatedVideoMemory > 0 && Card.DedicatedVideoMemory <= 3ll * 1024 * 1024 * 1024 && !FParse::Param(FCommandLine::Get(), TEXT("FullQuality")))
-	{
-		for (const TCHAR* Command : { TEXT("sg.AntiAliasingQuality 1"), TEXT("r.ScreenPercentage 75"), TEXT("r.VolumetricFog.GridPixelSize 10"), TEXT("r.VolumetricFog.GridSizeZ 96") })
-		{
-			GEngine->Exec(GetWorld(), Command);
-		}
-		UE_LOG(LogTemp, Log, TEXT("Small graphics card (%lld MB): lighter settings"), Card.DedicatedVideoMemory / (1024 * 1024));
-	}
+	UInvestigationSettings::Get().ApplyGraphics();
+	UInvestigationSettings::Get().ApplyGame();
 	GetWorld()->SpawnActor<AHouseSoundActor>();
 	// Every room has built its clues by now; the small ones become things he can pick up and look at.
 	GetWorldTimerManager().SetTimerForNextTick([World = GetWorld()]() { AClueActor::MakeSmallCluesExaminable(World); });
 	ScheduleHeadlessScreenshot();
+	if (FParse::Param(FCommandLine::Get(), TEXT("MenuCamera")))
+	{
+		StartMenuCamera();
+	}
 }
 
 void ARoomGameModeBase::ScheduleHeadlessScreenshot()
@@ -156,15 +164,7 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 				// from outside by the light out there, not by a flame at the lens.
 				if (FParse::Param(FCommandLine::Get(), TEXT("RoomShotNoLantern")))
 				{
-					TArray<USceneComponent*> Parts;
-					Pawn->GetComponents<USceneComponent>(Parts);
-					for (USceneComponent* Part : Parts)
-					{
-						if (Part->IsA<ULightComponent>() || Part->IsA<UPrimitiveComponent>())
-						{
-							Part->SetVisibility(false);
-						}
-					}
+					HideDetective(*Pawn);
 				}
 			}
 
@@ -184,6 +184,12 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 				Pose.Pitch += PitchOffset;
 			}
 			PC->SetControlRotation(Pose);
+			// The film is taken from where the menu's camera was left, if it has been anywhere.
+			int32 FilmOfMenu = 0;
+			if (FParse::Value(FCommandLine::Get(), TEXT("-RoomFilm="), FilmOfMenu))
+			{
+				GoToMenuCamera();
+			}
 			// And keep it there. The capture is half a second later, and a mouse nudged on the
 			// desk in between turned one stair-hall shot a full quarter turn off its mark.
 			PC->SetIgnoreLookInput(true);
@@ -223,6 +229,16 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 					Detective->BeginExamine(Nearest);
 				}
 			}
+			// -RoomShotPause=<menu|options|leave>: the pause menu over the frame (with -RoomShotUI). The
+			// world runs on behind it, or the capture's own timer would stop with it.
+			FString PauseShot;
+			if (FParse::Value(FCommandLine::Get(), TEXT("-RoomShotPause="), PauseShot))
+			{
+				if (ARoomHUD* HUD = PC->GetHUD<ARoomHUD>())
+				{
+					HUD->OpenPauseMenu(PauseShot == TEXT("options") ? 1 : PauseShot == TEXT("leave") ? 2 : 0, /*bPauseWorld*/ false);
+				}
+			}
 			// -RoomShotCode: open the code screen on the code lock nearest the eye (with -RoomShotUI),
 			// the thought line with it.
 			if (FParse::Param(FCommandLine::Get(), TEXT("RoomShotCode")))
@@ -242,6 +258,16 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 		FTimerHandle CaptureTimer;
 		GetWorldTimerManager().SetTimer(CaptureTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
+			int32 FilmFrames = 0;
+			if (FParse::Value(FCommandLine::Get(), TEXT("-RoomFilm="), FilmFrames) && FilmFrames > 0)
+			{
+				if (bTreesCleared)
+				{
+					ClearFilmView();
+				}
+				FilmFrame(0, FilmFrames);
+				return;
+			}
 			// FScreenshotRequest, not GEngine->Exec("HighResShot"): that console command is handled
 			// by the game viewport client, and an Exec routed through GEngine never reaches it — it
 			// is swallowed silently, which looks exactly like a screenshot that was taken and lost.
@@ -256,6 +282,228 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 			}), 3.f, false);
 		}), 0.5f, false);
 	}), ShotDelay, false);
+}
+
+namespace
+{
+	FString MenuCameraFile()
+	{
+		return FPaths::ProjectSavedDir() / TEXT("MenuCamera.txt");
+	}
+}
+
+void ARoomGameModeBase::HideDetective(APawn& Pawn)
+{
+	TInlineComponentArray<USceneComponent*> Parts(&Pawn);
+	for (USceneComponent* Part : Parts)
+	{
+		if (Part->IsA<ULightComponent>() || Part->IsA<UPrimitiveComponent>())
+		{
+			Part->SetVisibility(false);
+		}
+	}
+}
+
+bool ARoomGameModeBase::GoToMenuCamera()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	FString Text;
+	TArray<FString> Parts;
+	if (!Pawn || !FFileHelper::LoadFileToString(Text, *MenuCameraFile()) || Text.ParseIntoArrayWS(Parts) < 7)
+	{
+		return false;
+	}
+	Pawn->SetActorLocationAndRotation(FVector(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2])), FRotator::ZeroRotator);
+	PC->SetControlRotation(FRotator(FCString::Atof(*Parts[4]), FCString::Atof(*Parts[3]), 0.f));
+	MenuCameraFov = FCString::Atof(*Parts[5]);
+	bTreesCleared = FCString::Atoi(*Parts[6]) != 0;
+	if (UCameraComponent* Camera = Pawn->FindComponentByClass<UCameraComponent>())
+	{
+		Camera->SetFieldOfView(MenuCameraFov);
+	}
+	return true;
+}
+
+void ARoomGameModeBase::StartMenuCamera()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	ACharacter* Character = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+	if (!Character || !GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	bMenuCamera = true;
+	HideDetective(*Character);
+	Character->GetCharacterMovement()->DisableMovement();
+	Character->SetActorEnableCollision(false);
+	Character->SetActorLocation(FVector(3700.f, 3100.f, -200.f));
+	PC->SetControlRotation(FRotator(8.f, 192.f, 0.f));
+	const bool bBack = GoToMenuCamera();
+	bTreesCleared = false;
+	UE_LOG(LogTemp, Log, TEXT("MenuCamera: on, %s"), bBack ? TEXT("where it was left") : TEXT("at the start"));
+
+	const auto Word = [](const TCHAR* Text, const FSlateFontInfo& Font)
+	{
+		return SNew(STextBlock).Text(FText::FromString(Text)).Font(Font).ColorAndOpacity(MenuStyle::TextColor());
+	};
+	MenuCameraWidget = SNew(SOverlay)
+		.Visibility(EVisibility::HitTestInvisible)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(SMainMenu::FromLeft, 0.f, 0.f, 0.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[Word(TEXT("THE LAST"), MenuStyle::TitleSmall())]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 2.f, 0.f, 0.f)[Word(TEXT("INVESTIGATION"), MenuStyle::TitleLarge())]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, SMainMenu::UnderTitle + 4.f, 0.f, 4.f)[Word(TEXT("New Game"), MenuStyle::Cinzel(24.f))]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 10.f, 0.f, 4.f)[Word(TEXT("Options"), MenuStyle::Cinzel(24.f))]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 10.f, 0.f, 4.f)[Word(TEXT("Quit"), MenuStyle::Cinzel(24.f))]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 24.f, 0.f, 0.f)
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.6f))
+			.Padding(FMargin(16.f, 8.f))
+			[
+				SNew(STextBlock)
+				.Font(MenuStyle::Cinzel(14.f))
+				.ColorAndOpacity(MenuStyle::TextColor())
+				.Text_Lambda([this]()
+				{
+					return FText::FromString(FPlatformTime::Seconds() - MenuCameraKeptAt < 3.0 ? TEXT("SAVED")
+						: TEXT("[WASD] Fly   [Q] Down   [E] Up   [Shift] Faster   [Wheel] Zoom   [T] Remove trees in front   [F] Lightning   [Enter] SAVE"));
+				})
+			]
+		];
+	GEngine->GameViewport->AddViewportWidgetContent(MenuCameraWidget.ToSharedRef(), 200);
+}
+
+void ARoomGameModeBase::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (bMenuCamera)
+	{
+		TickMenuCamera(DeltaTime);
+	}
+}
+
+void ARoomGameModeBase::TickMenuCamera(float DeltaTime)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return;
+	}
+	const auto Held = [PC](const FKey& Key) { return PC->IsInputKeyDown(Key) ? 1.f : 0.f; };
+	const FRotator Look = PC->GetControlRotation();
+	const FVector Way = Look.Vector() * (Held(EKeys::W) - Held(EKeys::S))
+		+ FRotationMatrix(Look).GetUnitAxis(EAxis::Y) * (Held(EKeys::D) - Held(EKeys::A))
+		+ FVector::UpVector * (Held(EKeys::E) - Held(EKeys::Q));
+	const float Speed = PC->IsInputKeyDown(EKeys::LeftShift) ? 1800.f : 500.f;
+	Pawn->SetActorLocation(Pawn->GetActorLocation() + Way.GetClampedToMaxSize(1.f) * Speed * DeltaTime);
+
+	const float Wheel = (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? -1.f : 0.f) + (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1.f : 0.f);
+	if (Wheel != 0.f)
+	{
+		MenuCameraFov = FMath::Clamp(MenuCameraFov + Wheel * 3.f, 30.f, 110.f);
+		if (UCameraComponent* Camera = Pawn->FindComponentByClass<UCameraComponent>())
+		{
+			Camera->SetFieldOfView(MenuCameraFov);
+		}
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::T))
+	{
+		ClearFilmView();
+		bTreesCleared = true;
+	}
+	const bool bStrike = PC->WasInputKeyJustPressed(EKeys::F);
+	for (TActorIterator<AStormWindowActor> It(GetWorld()); It; ++It)
+	{
+		if (It->IsLead())
+		{
+			It->PutOffStrikes(1000.f);
+			if (bStrike)
+			{
+				It->StageStrike(Look.Yaw + 12.f, 36.f, 60.f);
+			}
+		}
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::Enter))
+	{
+		const FVector At = Pawn->GetActorLocation();
+		const FString Line = FString::Printf(TEXT("%.1f %.1f %.1f %.2f %.2f %.1f %d"), At.X, At.Y, At.Z, Look.Yaw, FRotator::NormalizeAxis(Look.Pitch), MenuCameraFov, bTreesCleared ? 1 : 0);
+		if (FFileHelper::SaveStringToFile(Line, *MenuCameraFile()))
+		{
+			MenuCameraKeptAt = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Log, TEXT("MenuCamera: kept %s"), *Line);
+		}
+	}
+}
+
+void ARoomGameModeBase::ClearFilmView()
+{
+	// The camera stands back in the wood to have the whole house in: no tree between the two.
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+	const FVector2D Ahead(PC ? PC->GetControlRotation().Vector() : FVector::ForwardVector);
+	for (TActorIterator<AStormForestActor> It(GetWorld()); It; ++It)
+	{
+		TInlineComponentArray<UInstancedStaticMeshComponent*> Trees(*It);
+		for (UInstancedStaticMeshComponent* Kind : Trees)
+		{
+			if (!Kind->GetStaticMesh() || !Kind->GetStaticMesh()->GetName().StartsWith(TEXT("forest_")))
+			{
+				continue;
+			}
+			TArray<int32> InTheWay;
+			for (int32 i = 0; i < Kind->GetInstanceCount(); ++i)
+			{
+				FTransform At;
+				Kind->GetInstanceTransform(i, At, /*bWorldSpace*/ true);
+				const FVector2D To(At.GetLocation() - Eye);
+				if (To.Size() < 4200.f && FVector2D::DotProduct(To, Ahead) > -600.f)
+				{
+					InTheWay.Add(i);
+				}
+			}
+			Kind->RemoveInstances(InTheWay);
+		}
+	}
+}
+
+void ARoomGameModeBase::FilmFrame(int32 Frame, int32 Frames)
+{
+	if (Frame >= Frames)
+	{
+		FPlatformMisc::RequestExit(/*Force*/ false);
+		return;
+	}
+	for (TActorIterator<AStormWindowActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsLead())
+		{
+			continue;
+		}
+		It->PutOffStrikes(1000.f);
+		// Where the lightning is in the film: -RoomFilmStrikes=<frame>:<yaw>:<elevation>:<lux>+<frame>:... The first
+		// two seconds are for the rain to fill the air; make_menu_film.py cuts them off.
+		FString List;
+		FParse::Value(FCommandLine::Get(), TEXT("-RoomFilmStrikes="), List);
+		TArray<FString> Strikes;
+		List.ParseIntoArray(Strikes, TEXT("+"));
+		for (const FString& Strike : Strikes)
+		{
+			TArray<FString> Parts;
+			Strike.ParseIntoArray(Parts, TEXT(":"));
+			if (Parts.Num() == 4 && FCString::Atoi(*Parts[0]) == Frame)
+			{
+				It->StageStrike(FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]), FCString::Atof(*Parts[3]));
+			}
+		}
+	}
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("RoomFilm/frame_%05d.png"), Frame), /*bShowUI*/ false, /*bAddFilenameSuffix*/ false);
+	GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Frame, Frames]() { FilmFrame(Frame + 1, Frames); }));
 }
 
 void ARoomGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)

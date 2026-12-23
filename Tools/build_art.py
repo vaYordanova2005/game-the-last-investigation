@@ -1840,7 +1840,7 @@ def build_outline_master():
 
 SOUND_SOURCE = os.path.join(PROJECT_DIR, "Art", "Source", "Audio", "Game")
 SOUND_PACKAGE = "/Game/Sounds"
-LOOPING_SOUNDS = {"horror_music_box", "house_rain", "house_wind"}
+LOOPING_SOUNDS = {"horror_music_box", "house_rain", "house_wind", "menu_music"}
 
 
 def rebuild_sounds():

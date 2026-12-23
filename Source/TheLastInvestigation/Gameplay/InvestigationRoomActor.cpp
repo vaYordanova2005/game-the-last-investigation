@@ -1,4 +1,5 @@
 #include "InvestigationRoomActor.h"
+#include "InvestigationSettings.h"
 #include "DoorActor.h"
 #include "KeyPickupActor.h"
 #include "StormWindowActor.h"
@@ -317,6 +318,12 @@ void AInvestigationRoomActor::BeginPlay()
 		PP.AutoExposureBias -= 0.5f;
 		PP.FilmGrainIntensity = 0.2f;
 	}
+
+	// Options' brightness, over whichever grade this is; at its middle it adds nothing.
+	const float MadeAt = PostProcess->Settings.AutoExposureBias;
+	const auto Brighten = [this, MadeAt]() { PostProcess->Settings.AutoExposureBias = MadeAt + UInvestigationSettings::Get().GetExposureOffset(); };
+	UInvestigationSettings::Get().OnChanged.AddWeakLambda(this, Brighten);
+	Brighten();
 
 	ApplySurfaceMaterial();
 	SpawnOccupants();

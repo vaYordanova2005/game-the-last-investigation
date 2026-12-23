@@ -31,9 +31,18 @@ namespace MenuStyle
 		return FSlateFontInfo(Font, Size);
 	}
 
-	FSlateFontInfo TitleFont()
+	FSlateFontInfo TitleSmall()
 	{
-		return LoadFont(TEXT("Cinzel-Bold.ttf"), 54);
+		FSlateFontInfo Font = Cinzel(24.f);
+		Font.LetterSpacing = 560;
+		return Font;
+	}
+
+	FSlateFontInfo TitleLarge()
+	{
+		FSlateFontInfo Font = Cinzel(54.f);
+		Font.LetterSpacing = 150;
+		return Font;
 	}
 
 	FSlateFontInfo ButtonFont()

@@ -96,6 +96,8 @@ public:
 	/** Comes on by itself (the case file has been taken). */
 	void TurnOn();
 
+	/** The game is paused, or goes on: the recording waits with it. */
+	void HoldRecording(bool bHold);
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaTime) override;

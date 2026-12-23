@@ -1,5 +1,6 @@
 #include "HorrorDirectorActor.h"
 #include "HouseSoundActor.h"
+#include "InvestigationSettings.h"
 #include "CellarActor.h"
 #include "DarkroomActor.h"
 #include "DetectiveCharacter.h"
@@ -52,6 +53,7 @@ namespace
 	/** The melody alone, before she can be there; and when she comes even if he has not turned his back.
 	 *  The melody itself plays on until he sees her: it waits for him (the user, 12-22). */
 	constexpr float HorrorGirlWait = 5.f;
+	constexpr float HorrorMelodyVolume = 0.55f;
 	constexpr float HorrorGirlLatest = 10.f;
 	/** How long he may look at her. */
 	constexpr float HorrorGirlLook = 2.f;
@@ -372,7 +374,7 @@ UAudioComponent* AHorrorDirectorActor::PlayAt(const TCHAR* Sound, const FVector&
 	UAudioComponent* Audio = NewObject<UAudioComponent>(this);
 	Audio->bAutoActivate = false;
 	Audio->SetSound(Wave);
-	Audio->SetVolumeMultiplier(Volume);
+	Audio->SetVolumeMultiplier(Volume * UInvestigationSettings::Get().GetHorrorGain());
 	Audio->bOverrideAttenuation = true;
 	Audio->AttenuationOverrides.bAttenuate = true;
 	Audio->AttenuationOverrides.bSpatialize = true;
@@ -1063,7 +1065,7 @@ void AHorrorDirectorActor::TickFace(ADetectiveCharacter* Detective)
 		Detective->ShowScareFace(bFaceForShot ? 1000.f : HorrorFaceSeconds);
 		if (FaceSound)
 		{
-			UGameplayStatics::PlaySound2D(this, FaceSound, 0.9f);
+			UGameplayStatics::PlaySound2D(this, FaceSound, 0.9f * UInvestigationSettings::Get().GetHorrorGain());
 		}
 		UE_LOG(LogTemp, Log, TEXT("Horror: the face"));
 	}
@@ -1154,7 +1156,7 @@ void AHorrorDirectorActor::TickGirl(float DeltaTime, const FVector& Eye, const F
 	{
 		if (bInRoom)
 		{
-			Melody = PlayAt(TEXT("horror_music_box"), Setup.MusicBox, 0.55f, 250.f, 900.f);
+			Melody = PlayAt(TEXT("horror_music_box"), Setup.MusicBox, HorrorMelodyVolume, 250.f, 900.f);
 			Girl.Enter(EPhase::Playing);
 			UE_LOG(LogTemp, Log, TEXT("Horror: the music box plays"));
 		}
@@ -1164,6 +1166,8 @@ void AHorrorDirectorActor::TickGirl(float DeltaTime, const FVector& Eye, const F
 	if (Melody)
 	{
 		Melody->SetPaused(!bInRoom);
+		// The one long enough for its slider to be moved while it plays.
+		Melody->SetVolumeMultiplier(HorrorMelodyVolume * UInvestigationSettings::Get().GetHorrorGain());
 	}
 	if (!bInRoom || bBusy)
 	{

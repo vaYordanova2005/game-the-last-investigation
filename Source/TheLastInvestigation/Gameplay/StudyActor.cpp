@@ -18,7 +18,6 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Algo/Find.h"
-#include "UObject/StrongObjectPtr.h"
 
 namespace
 {
@@ -287,14 +286,18 @@ ACodeLockActor* AStudyActor::SpawnDoorKeypad(AHallDoorActor* Door, AActor* Owner
 
 	TWeakObjectPtr<AHallDoorActor> WeakDoor = Door;
 	TWeakObjectPtr<UStaticMeshComponent> WeakPad = Pad;
-	TStrongObjectPtr<UMaterialInterface> KeepDisplay(OpenDisplay);
-	TStrongObjectPtr<UMaterialInterface> KeepLed(OpenLed);
-	Lock->OnOpened.AddLambda([WeakDoor, WeakPad, KeepDisplay, KeepLed]()
+	// The lock keeps them until then. Strong pointers in the lambda kept the whole house instead: the
+	// lock's delegate held the material and the material its lock, and leaving the level crashed.
+	Lock->Keep(OpenDisplay);
+	Lock->Keep(OpenLed);
+	TWeakObjectPtr<UMaterialInterface> WeakDisplay = OpenDisplay;
+	TWeakObjectPtr<UMaterialInterface> WeakLed = OpenLed;
+	Lock->OnOpened.AddLambda([WeakDoor, WeakPad, WeakDisplay, WeakLed]()
 	{
 		if (WeakPad.IsValid())
 		{
-			WeakPad->SetMaterialByName(TEXT("Display"), KeepDisplay.Get());
-			WeakPad->SetMaterialByName(TEXT("Led"), KeepLed.Get());
+			WeakPad->SetMaterialByName(TEXT("Display"), WeakDisplay.Get());
+			WeakPad->SetMaterialByName(TEXT("Led"), WeakLed.Get());
 		}
 		if (WeakDoor.IsValid())
 		{

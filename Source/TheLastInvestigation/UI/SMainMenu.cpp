@@ -1,86 +1,171 @@
 #include "SMainMenu.h"
 #include "MenuStyle.h"
+#include "MenuWidgets.h"
+#include "SOptionsMenu.h"
 #include "Styling/CoreStyle.h"
-#include "Widgets/Input/SButton.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
-#include "Widgets/Text/STextBlock.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
 
 void SMainMenu::Construct(const FArguments& InArgs)
 {
+	FilmReady = InArgs._FilmReady;
+	Leaving = InArgs._OnLeaving;
+	NewGame = InArgs._OnNewGameClicked;
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+	const FMargin Between(0.f, 6.f, 0.f, 0.f);
+
 	ChildSlot
 	[
-		SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(MenuStyle::Background())
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
+		SNew(SOverlay)
+
+		+ SOverlay::Slot()
 		[
-			SNew(SVerticalBox)
+			SNew(SImage).Image(White).ColorAndOpacity(MenuStyle::Background())
+		]
 
-			+ SVerticalBox::Slot()
-			.AutoHeight()
-			.HAlign(HAlign_Center)
-			.Padding(0.f, 0.f, 0.f, 64.f)
+		+ SOverlay::Slot()
+		[
+			SNew(SScaleBox).Stretch(EStretch::ScaleToFill)
 			[
-				SNew(STextBlock)
-				.Text(NSLOCTEXT("MainMenu", "Title", "THE LAST INVESTIGATION"))
-				.Font(MenuStyle::TitleFont())
-				.ColorAndOpacity(MenuStyle::TextColor())
+				SNew(SImage)
+				.Image(InArgs._Film)
+				.Visibility_Lambda([this] { return FilmShown > 0.f ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
+				.ColorAndOpacity_Lambda([this] { return FSlateColor(FLinearColor(1.f, 1.f, 1.f, FMath::SmoothStep(0.f, 2.5f, FilmShown))); })
+			]
+		]
+
+		+ SOverlay::Slot()
+		[
+			SAssignNew(Pages, SWidgetSwitcher)
+
+			// The title and the entries down the left, on the dark of the wood: the house stands clear of them.
+			+ SWidgetSwitcher::Slot()
+			.HAlign(HAlign_Left)
+			.VAlign(VAlign_Center)
+			[
+				Rising(0.6f, MenuWidgets::SoftPanel(
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+					[
+						Rising(1.2f, SNew(STextBlock)
+							.Text(NSLOCTEXT("MainMenu", "TitleTop", "THE LAST"))
+							.Font(MenuStyle::TitleSmall())
+							.ColorAndOpacity(MenuStyle::TextColor()))
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 2.f, 0.f, 0.f)
+					[
+						Rising(1.8f, SNew(STextBlock)
+							.Text(NSLOCTEXT("MainMenu", "TitleBottom", "INVESTIGATION"))
+							.Font(MenuStyle::TitleLarge())
+							.ColorAndOpacity(MenuStyle::TextColor()))
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, UnderTitle, 0.f, 0.f)
+					[
+						Rising(3.0f, MenuWidgets::Entry(NSLOCTEXT("MainMenu", "NewGame", "New Game"), FSimpleDelegate::CreateSP(this, &SMainMenu::StartNewGame), 24.f, true, FMargin(4.f, 4.f)))
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)
+					[
+						Rising(3.3f, MenuWidgets::Entry(NSLOCTEXT("MainMenu", "Options", "Options"), FSimpleDelegate::CreateSP(this, &SMainMenu::ShowOptions, true), 24.f, true, FMargin(4.f, 4.f)))
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)
+					[
+						Rising(3.6f, MenuWidgets::Entry(NSLOCTEXT("MainMenu", "Quit", "Quit"), InArgs._OnQuitClicked, 24.f, true, FMargin(4.f, 4.f)))
+					],
+					FMargin(FromLeft, 150.f, 200.f, 150.f), 0.4f))
 			]
 
-			+ SVerticalBox::Slot()
-			.AutoHeight()
-			.HAlign(HAlign_Center)
+			+ SWidgetSwitcher::Slot()
+			.HAlign(HAlign_Left)
+			.VAlign(VAlign_Center)
 			[
-				MakeEntry(NSLOCTEXT("MainMenu", "NewGame", "New Game"), InArgs._OnNewGameClicked)
+				MenuWidgets::SoftPanel(
+					SNew(SBox).WidthOverride(680.f)
+					[
+						SNew(SOptionsMenu).OnBack(FSimpleDelegate::CreateSP(this, &SMainMenu::ShowOptions, false))
+					],
+					FMargin(FromLeft, 120.f, 200.f, 120.f), 0.6f)
 			]
+		]
 
-			+ SVerticalBox::Slot()
-			.AutoHeight()
-			.HAlign(HAlign_Center)
-			.Padding(0.f, 12.f, 0.f, 0.f)
-			[
-				MakeEntry(NSLOCTEXT("MainMenu", "Options", "Options"), FSimpleDelegate())
-			]
-
-			+ SVerticalBox::Slot()
-			.AutoHeight()
-			.HAlign(HAlign_Center)
-			.Padding(0.f, 12.f, 0.f, 0.f)
-			[
-				MakeEntry(NSLOCTEXT("MainMenu", "Quit", "Quit"), InArgs._OnQuitClicked)
-			]
+		+ SOverlay::Slot()
+		[
+			SNew(SImage)
+			.Image(White)
+			// In the way of the mouse only while it is going dark: nothing more can be pressed.
+			.Visibility_Lambda([this] { return Left >= 0.f ? EVisibility::Visible : EVisibility::Collapsed; })
+			.ColorAndOpacity_Lambda([this] { return FSlateColor(FLinearColor(0.f, 0.f, 0.f, FMath::SmoothStep(0.f, LeaveSeconds, Left))); })
 		]
 	];
 }
 
-TSharedRef<SWidget> SMainMenu::MakeEntry(const FText& Label, FSimpleDelegate OnClicked)
+float SMainMenu::Appeared(float After, float Long) const
 {
-	const bool bEnabled = OnClicked.IsBound();
-	TSharedRef<SButton> Button = SNew(SButton)
-		.ButtonStyle(FCoreStyle::Get(), "NoBorder")
-		.IsEnabled(bEnabled)
-		.OnClicked_Lambda([OnClicked]()
-		{
-			OnClicked.ExecuteIfBound();
-			return FReply::Handled();
-		});
+	return FMath::SmoothStep(0.f, 1.f, FMath::Clamp((Shown - After) / Long, 0.f, 1.f));
+}
 
-	TWeakPtr<SButton> WeakButton = Button;
-	Button->SetContent(
-		SNew(STextBlock)
-		.Text(Label)
-		.Font(MenuStyle::ButtonFont())
-		.ColorAndOpacity_Lambda([WeakButton, bEnabled]()
-		{
-			if (!bEnabled)
-			{
-				return FSlateColor(MenuStyle::TextDisabled());
-			}
-			const TSharedPtr<SButton> Pinned = WeakButton.Pin();
-			return FSlateColor(Pinned.IsValid() && Pinned->IsHovered() ? MenuStyle::TextHover() : MenuStyle::TextColor());
-		}));
+TSharedRef<SWidget> SMainMenu::Rising(float After, TSharedRef<SWidget> Content)
+{
+	return SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush("NoBrush"))
+		.Padding(0.f)
+		.ColorAndOpacity_Lambda([this, After] { return FLinearColor(1.f, 1.f, 1.f, Appeared(After, 1.8f)); })
+		.RenderTransform_Lambda([this, After] { return TOptional<FSlateRenderTransform>(FSlateRenderTransform(FVector2f(0.f, 10.f * (1.f - Appeared(After, 1.8f))))); })
+		[
+			Content
+		];
+}
 
-	return Button;
+void SMainMenu::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+	const float Step = FMath::Min(InDeltaTime, 0.05f);
+	Shown += Step;
+	if (FilmReady.Get(false))
+	{
+		FilmShown += Step;
+	}
+	if (Left >= 0.f && Left < LeaveSeconds)
+	{
+		Left += Step;
+		if (Left >= LeaveSeconds)
+		{
+			NewGame.ExecuteIfBound();
+		}
+	}
+}
+
+void SMainMenu::StartNewGame()
+{
+	if (Left < 0.f)
+	{
+		Left = 0.f;
+		Leaving.ExecuteIfBound();
+	}
+}
+
+void SMainMenu::ShowOptions(bool bShow)
+{
+	Pages->SetActiveWidgetIndex(bShow ? 1 : 0);
+}
+
+FReply SMainMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		ShowOptions(false);
+		return FReply::Handled();
+	}
+	return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
+}
+
+FReply SMainMenu::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	// Keeps the keyboard, so that Esc still steps back out of Options.
+	return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
 }

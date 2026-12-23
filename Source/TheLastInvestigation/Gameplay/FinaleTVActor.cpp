@@ -613,3 +613,19 @@ bool ATVRemoteActor::SubmitCode(const TArray<int32>& InDigits, ADetectiveCharact
 	SetCodeDigits(InDigits);
 	return TV.IsValid() && TV->SubmitCode(Digits);
 }
+
+void AFinaleTVActor::HoldRecording(bool bHold)
+{
+	if (State != EFinaleTVState::Playing || !MediaPlayer)
+	{
+		return;
+	}
+	if (bHold)
+	{
+		MediaPlayer->Pause();
+	}
+	else
+	{
+		MediaPlayer->Play();
+	}
+}

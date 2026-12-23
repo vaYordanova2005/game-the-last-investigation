@@ -54,9 +54,9 @@ public:
 	 * A new strike, somewhere in the sky. A ground strike comes down out of the cloud to behind the
 	 * trees; otherwise it is a crawler under the cloud base. World yaw of the strike in degrees, or
 	 * NAN to have one picked: mostly on the lead window's side, since that is the room the
-	 * directional light throws the strike into.
+	 * directional light throws the strike into. The elevation likewise.
 	 */
-	void PlaceStrike(FRandomStream& Random, bool bGroundStrike, float ForcedYaw = NAN);
+	void PlaceStrike(FRandomStream& Random, bool bGroundStrike, float ForcedYaw = NAN, float ForcedElevation = NAN);
 
 	/** Where the moon stands, as a direction from the house. East and a little south, low. */
 	static FVector MoonDirection();

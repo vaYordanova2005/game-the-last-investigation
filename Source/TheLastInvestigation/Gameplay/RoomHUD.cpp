@@ -4,6 +4,12 @@
 #include "../UI/SCodeEntry.h"
 #include "../UI/SCodeKeypad.h"
 #include "../UI/MenuStyle.h"
+#include "../UI/SPauseMenu.h"
+#include "InvestigationSettings.h"
+#include "FinaleTVActor.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
 #include "Misc/Paths.h"
@@ -106,7 +112,7 @@ void ARoomHUD::BeginPlay()
 				const ADetectiveCharacter* Character = WeakCharacter.Get();
 				return Character ? Character->GetThoughtLine() : FText::GetEmpty();
 			})
-			.Font(MenuStyle::HandFont(40.f))
+			.Font_Lambda([] { return MenuStyle::HandFont(UInvestigationSettings::Get().bLargeThoughts ? 58.f : 40.f); })
 			.ShadowOffset(FVector2D(1.5f, 1.5f))
 			.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.85f))
 			.ColorAndOpacity_Lambda([WeakCharacter]()
@@ -158,6 +164,75 @@ void ARoomHUD::BeginPlay()
 	}
 }
 
+void ARoomHUD::OpenPauseMenu(int32 Page, bool bPauseWorld)
+{
+	APlayerController* PC = GetOwningPlayerController();
+	if (PauseWidget.IsValid() || !PC || !GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	SAssignNew(PauseWidget, SPauseMenu)
+		.OnResume(FSimpleDelegate::CreateUObject(this, &ARoomHUD::ClosePauseMenu))
+		.OnMainMenu(FSimpleDelegate::CreateUObject(this, &ARoomHUD::LeaveToMainMenu))
+		.OnQuit(FSimpleDelegate::CreateUObject(this, &ARoomHUD::QuitGame));
+	PauseWidget->ShowPage(static_cast<SPauseMenu::EPage>(Page));
+	GEngine->GameViewport->AddViewportWidgetContent(PauseWidget.ToSharedRef(), 50);
+
+	FInputModeUIOnly InputMode;
+	InputMode.SetWidgetToFocus(PauseWidget);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PC->FlushPressedKeys();
+	PC->SetInputMode(InputMode);
+	PC->SetShowMouseCursor(true);
+	if (bPauseWorld)
+	{
+		UGameplayStatics::SetGamePaused(this, true);
+		// A recording runs on its own clock and has to be told.
+		for (TActorIterator<AFinaleTVActor> It(GetWorld()); It; ++It)
+		{
+			It->HoldRecording(true);
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("Pause: open"));
+}
+
+void ARoomHUD::ClosePauseMenu()
+{
+	if (!PauseWidget.IsValid())
+	{
+		return;
+	}
+	UInvestigationSettings::Get().SaveSettings();
+	if (GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());
+	}
+	PauseWidget.Reset();
+	if (APlayerController* PC = GetOwningPlayerController())
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
+	}
+	UGameplayStatics::SetGamePaused(this, false);
+	for (TActorIterator<AFinaleTVActor> It(GetWorld()); It; ++It)
+	{
+		It->HoldRecording(false);
+	}
+	UE_LOG(LogTemp, Log, TEXT("Pause: closed"));
+}
+
+void ARoomHUD::LeaveToMainMenu()
+{
+	ClosePauseMenu();
+	UGameplayStatics::OpenLevel(this, FName(TEXT("MainMenu")));
+}
+
+void ARoomHUD::QuitGame()
+{
+	UInvestigationSettings::Get().SaveSettings();
+	UKismetSystemLibrary::QuitGame(this, GetOwningPlayerController(), EQuitPreference::Quit, false);
+}
+
 void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (PromptWidget.IsValid() && GEngine && GEngine->GameViewport)
@@ -165,7 +240,7 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		GEngine->GameViewport->RemoveViewportWidgetContent(PromptWidget.ToSharedRef());
 	}
 	PromptWidget.Reset();
-	for (TSharedPtr<SWidget> Widget : { StaticCastSharedPtr<SWidget>(CodeEntryWidget), StaticCastSharedPtr<SWidget>(KeypadWidget), StaticCastSharedPtr<SWidget>(InventoryWidget), ThoughtWidget, FaceWidget })
+	for (TSharedPtr<SWidget> Widget : { StaticCastSharedPtr<SWidget>(CodeEntryWidget), StaticCastSharedPtr<SWidget>(KeypadWidget), StaticCastSharedPtr<SWidget>(InventoryWidget), StaticCastSharedPtr<SWidget>(PauseWidget), ThoughtWidget, FaceWidget })
 	{
 		if (Widget.IsValid() && GEngine && GEngine->GameViewport)
 		{
@@ -176,6 +251,7 @@ void ARoomHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	KeypadWidget.Reset();
 	InventoryWidget.Reset();
 	ThoughtWidget.Reset();
+	PauseWidget.Reset();
 	FaceWidget.Reset();
 
 	Super::EndPlay(EndPlayReason);
