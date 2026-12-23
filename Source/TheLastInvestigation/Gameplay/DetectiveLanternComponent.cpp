@@ -9,8 +9,11 @@ UDetectiveLanternComponent::UDetectiveLanternComponent()
 }
 
 void UDetectiveLanternComponent::Initialize(UPointLightComponent* InLight, UStaticMeshComponent* InFlame, UMaterialInstanceDynamic* InFlameMaterial,
-	UPointLightComponent* InNearLight, float InNearIntensity)
+	UPointLightComponent* InNearLight, float InNearIntensity,
+	UPointLightComponent* InEyeFill, float InEyeFillIntensity)
 {
+	EyeFillComponent = InEyeFill;
+	EyeFillIntensity = InEyeFillIntensity;
 	NearLightComponent = InNearLight;
 	NearIntensity = InNearIntensity;
 	LightComponent = InLight;
@@ -58,6 +61,10 @@ void UDetectiveLanternComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	if (NearLightComponent)
 	{
 		NearLightComponent->SetIntensity(NearIntensity * Level);
+	}
+	if (EyeFillComponent)
+	{
+		EyeFillComponent->SetIntensity(EyeFillIntensity * Level);
 	}
 	if (FlameMaterial)
 	{
