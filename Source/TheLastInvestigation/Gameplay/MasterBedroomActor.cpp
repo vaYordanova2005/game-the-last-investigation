@@ -1706,6 +1706,8 @@ void AMasterBedroomActor::BuildClues()
 			if (UStaticMeshComponent* Card = B.Prop(Model, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false))
 			{
 				Dress(Card, { { TEXT("Pictures"), MatPictures } });
+				// Held up to the eye: the streamer keeps the sheet at a low mip otherwise (12-19).
+				Card->SetTextureForceResidentFlag(true);
 				BedroomNoDecals(Card);
 			}
 			Clue->MakeExaminable(true);

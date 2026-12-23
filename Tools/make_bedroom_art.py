@@ -37,6 +37,9 @@ from make_library_art import normal_from_height, paint, portrait_head, save_set,
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIEW = os.path.join(ROOT, "Saved", "BedroomPreview")
 SIZE = 1024
+# The sheet is baked this many times over PICTURES' coordinates (the UVs are fractions, so the models do
+# not change): at one, a print held up to the eye was 256 pixels across and a blur.
+SCALE = 2
 
 # name -> (x, y, w, h) in pixels. Must stay in step with make_bedroom.py: PICTURES.
 PICTURES = {
@@ -76,7 +79,7 @@ def make_wedding_dance():
     if not os.path.exists(WEDDING_DANCE_SOURCE):
         return make_artwork()
     x, y, w, h = WEDDING_DANCE_CROP
-    cw, ch = PICTURES["artwork"][2:]
+    cw, ch = [v * SCALE for v in PICTURES["artwork"][2:]]
     img = Image.open(WEDDING_DANCE_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((cw, ch), Image.LANCZOS)
     # A night-time photograph shares a material tint set for the pale abstract: lift it a little.
     return np.clip((np.asarray(img, dtype=np.float32) / 255.0) ** 0.85 * 1.15, 0, 1)
@@ -93,7 +96,7 @@ def make_wedding_cake():
     if not os.path.exists(WEDDING_CAKE_SOURCE):
         return make_wedding()
     x, y, w, h = WEDDING_CAKE_CROP
-    cw, ch = PICTURES["wedding"][2:]
+    cw, ch = [v * SCALE for v in PICTURES["wedding"][2:]]
     img = Image.open(WEDDING_CAKE_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((cw, ch), Image.LANCZOS)
     return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1311)
 
@@ -109,7 +112,7 @@ def make_wedding_kiss():
     if not os.path.exists(WEDDING_KISS_SOURCE):
         return make_wedding()
     x, y, w, h = WEDDING_KISS_CROP
-    cw, ch = PICTURES["kiss"][2:]
+    cw, ch = [v * SCALE for v in PICTURES["kiss"][2:]]
     img = Image.open(WEDDING_KISS_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((cw, ch), Image.LANCZOS)
     return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1317)
 
@@ -125,7 +128,7 @@ def make_family_china():
     if not os.path.exists(FAMILY_CHINA_SOURCE):
         return make_family()
     x, y, w, h = FAMILY_CHINA_CROP
-    cw, ch = PICTURES["family"][2:]
+    cw, ch = [v * SCALE for v in PICTURES["family"][2:]]
     img = Image.open(FAMILY_CHINA_SOURCE).convert("RGB").crop((x, y, x + w, y + h)).resize((cw, ch), Image.LANCZOS)
     return photo_finish(np.asarray(img, dtype=np.float32) / 255.0, 1313)
 
@@ -233,18 +236,21 @@ def make_family():
 
 
 def build_pictures():
-    out = np.ones((SIZE, SIZE, 3), dtype=np.float32) * np.array([0.86, 0.84, 0.80])
-    for name, make in (("artwork", make_wedding_dance), ("wedding", make_wedding_cake), ("family", make_family_china), ("kiss", make_wedding_kiss)):
-        x, y, w, h = PICTURES[name]
-        out[y:y + h, x:x + w] = make()
+    n = SIZE * SCALE
+    out = np.ones((n, n, 3), dtype=np.float32) * np.array([0.86, 0.84, 0.80])
     # Canvas is matt; the prints keep a little of their gloss under the glass.
-    arm = np.zeros((SIZE, SIZE, 3), dtype=np.float32)
+    arm = np.zeros((n, n, 3), dtype=np.float32)
     arm[..., 0] = 1.0
     arm[..., 1] = 0.88
-    for name in ("wedding", "family", "kiss"):
-        x, y, w, h = PICTURES[name]
-        arm[y:y + h, x:x + w, 1] = 0.45
-    height = noise(SIZE, SIZE, 260, 741, octaves=2) * 0.3
+    for name, make in (("artwork", make_wedding_dance), ("wedding", make_wedding_cake), ("family", make_family_china), ("kiss", make_wedding_kiss)):
+        x, y, w, h = [v * SCALE for v in PICTURES[name]]
+        picture = make()
+        if picture.shape[:2] != (h, w):  # a drawn stand-in, at PICTURES' own size
+            picture = np.asarray(Image.fromarray(to_u8(picture), "RGB").resize((w, h), Image.LANCZOS), dtype=np.float32) / 255.0
+        out[y:y + h, x:x + w] = picture
+        if name != "artwork":
+            arm[y:y + h, x:x + w, 1] = 0.45
+    height = noise(n, n, 260 * SCALE, 741, octaves=2) * 0.3
     save_set("bedroom_pictures", out, normal_from_height(height, 1.0), to_u8(arm))
     return out
 

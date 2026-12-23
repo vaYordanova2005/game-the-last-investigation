@@ -6,7 +6,11 @@
 
 class IInteractableInterface;
 
-/** Line-traces from the owning character's camera each tick to find whatever IInteractable the player is looking at. */
+/**
+ * Finds what E would act on, each tick: exactly what the middle of the screen is on, or else the usable
+ * thing he can see nearest to it. How near the middle it has to be depends on how close he stands: at
+ * arm's length anything in front of him will do, across a room he has to look at it.
+ */
 UCLASS(ClassGroup = (Gameplay), meta = (BlueprintSpawnableComponent))
 class UInteractionComponent : public UActorComponent
 {
@@ -26,14 +30,36 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Interaction")
 	float TraceDistance = 320.f;
 
-	/** Radius (cm) of the fallback sweep when the exact line misses everything usable. */
+	/**
+	 * How far off the middle of the view (degrees) a thing may be: AngleNear from NearDistance in,
+	 * narrowing to AngleFar at the end of the reach. A table he stands at is in the lower part of the
+	 * screen, and the middle is on the wall behind it.
+	 */
 	UPROPERTY(EditAnywhere, Category = "Interaction")
-	float AimForgiveness = 9.f;
+	float AngleNear = 30.f;
 
-	/** When the line lands on something unusable, usable things within this of where it landed are found. */
 	UPROPERTY(EditAnywhere, Category = "Interaction")
-	float NearHitRadius = 16.f;
+	float AngleFar = 5.f;
+
+	UPROPERTY(EditAnywhere, Category = "Interaction")
+	float NearDistance = 130.f;
+
+	/** The same up close for big things (doors, cupboard fronts), which are easy to look at. */
+	UPROPERTY(EditAnywhere, Category = "Interaction")
+	float AngleNearBig = 10.f;
+
+	/** What E is on now, or null. */
+	AActor* GetFocused() const { return FocusedActor.Get(); }
 
 private:
+	AActor* FindTarget(const FVector& Eye, const FVector& Look, const AActor* Current) const;
+
+	/** True if E would do something with it: it says so, and it is not lying in a drawer that is shut. */
+	bool IsUsable(const AActor* Actor) const;
+
+	/** Everything in the house that E works on, gathered again every second. */
+	TArray<TWeakObjectPtr<AActor>> Usables;
+	float ScanClock = 0.f;
+
 	TWeakObjectPtr<AActor> FocusedActor;
 };

@@ -218,7 +218,7 @@ def draw_lighthouse(draw, x0, y0, x1, y1, colours):
 def make_calendar():
     """
     One month on the wall: a picture above, the days below in a grid. The days are crossed off in
-    pencil up to the tenth, as she did every morning; after that, nothing.
+    pencil up to the tenth, as she did every morning, and the tenth is ringed; after that, nothing.
     """
     img, draw, w, h = canvas("calendar", "#ebe1c7")
     ink = hexrgb("#2a2219")
@@ -250,6 +250,16 @@ def make_calendar():
         draw.line([(x0 + c * cw, y0 + ch), (x0 + c * cw, y1)], fill=ink, width=SS)
     for r in range(1, 7):
         draw.line([(x0, y0 + r * ch), (x1, y0 + r * ch)], fill=ink, width=SS)
+    # The tenth, ringed in red crayon: the darkroom padlock's code (the user's one red ring, 12-09).
+    # Two quick turns of the hand that do not quite meet.
+    slot = first + 9
+    cx, cy = x0 + (slot % 7 + 0.5) * cw, y0 + (slot // 7 + 1.5) * ch
+    turns = []
+    for k in range(75):
+        a = math.radians(-70 + k * 10)
+        drift = 1.0 + 0.10 * k / 75 + 0.03 * math.sin(a * 2.3)
+        turns.append((cx + math.cos(a) * cw * 0.60 * drift, cy + math.sin(a) * ch * 0.66 * drift))
+    draw.line(turns, fill=hexrgb("#c01f16"), width=int(3.5 * SS), joint="curve")
     # The hole it hangs by.
     draw.ellipse([w / 2 - 6 * SS, 2 * SS, w / 2 + 6 * SS, 14 * SS], fill=hexrgb("#1a1612"))
     return finish(img, "calendar", 72, foxing=1.0, damp=0.9, edge=0.9, dust=0.8)

@@ -76,6 +76,8 @@ public:
 
 	USceneComponent* GetLeaf() const { return Leaf; }
 	bool IsOpen() const { return bOpen; }
+	/** True for what lies inside it: put there with AddContents, or attached to its leaf. */
+	bool Holds(const AActor* Thing) const;
 
 	/** Unlocks it and, if bOpenNow, swings it open: what a code lock does when its code is right. */
 	void Unlock(bool bOpenNow);

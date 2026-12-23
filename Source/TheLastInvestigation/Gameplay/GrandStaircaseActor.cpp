@@ -1790,10 +1790,12 @@ void AGrandStaircaseActor::BuildFurniture(FRoomBuilder& Build)
 	// ship as the engine checkerboard; the glass slot goes to a glass that is very nearly nothing.
 	const FVector Fallen(WestX() + 110.f, SouthInnerY() - 60.f, LandingZ + 3.f);
 	// In the finale's house it still hangs on its nail, facing the landing (the mesh faces its +Y;
-	// yaw 180 turns it to -Y, off the south wall; only yaw, so it stays flat on the plaster).
+	// yaw 180 turns it to -Y, off the south wall). The photograph is a landscape one baked a quarter
+	// turn round, so the frame hangs on its side: pitch, which turns it flat on the plaster. On the
+	// wall itself, by the nail: SouthInnerY is the edge of the flight, with no wall on it.
 	const bool bHung = RoomRestore::IsActive();
-	const FVector FrameSeat = bHung ? FVector(WestX() + 110.f, SouthInnerY() - 2.f, LandingZ + 236.f - 6.f - 54.f) : Fallen;
-	if (UStaticMeshComponent* Frame = Build.PropSeated(RoomProps::PictureFrame, FrameSeat, bHung ? FRotator(0.f, 180.f, 0.f) : FRotator(0.f, 28.f, -90.f), 54.f, false))
+	const FVector FrameSeat = bHung ? WallPoint(EWall::South, WestX() + 110.f, LandingZ + 236.f - 6.f - 38.f, 2.f) : Fallen;
+	if (UStaticMeshComponent* Frame = Build.PropSeated(RoomProps::PictureFrame, FrameSeat, bHung ? FRotator(90.f, 180.f, 0.f) : FRotator(0.f, 28.f, -90.f), 54.f, false))
 	{
 		Frame->SetMaterial(0, Build.Glass(RoomPalette::GlassShard, 0.035f, 0.06f));
 		Frame->SetMaterial(1, Build.Print(TEXT("stair_fallen_photo")));
@@ -2386,15 +2388,5 @@ void AGrandStaircaseActor::BuildClues()
 			B.Cyl(FVector(-40.f, 46.f, 1.2f), FRotator(90.f, 10.f, 0.f), FVector(1.2f, 1.2f, 80.f), MatBrass, false);
 			B.Cyl(FVector(-82.f, 52.f, 1.6f), FRotator::ZeroRotator, FVector(17.f, 17.f, 2.4f), MatBrass, false);
 		}
-	}
-
-	// A card on the central flight, trodden flat.
-	const int32 CardStep = 6;
-	if (AClueActor* Card = RoomRestore::IsActive() ? nullptr : SpawnClue(FVector(FlightEastX() - Going * (CardStep + 0.5f), Setup.CenterY + 70.f, GroundZ + (CardStep + 1) * Rise + 1.2f),
-		FRotator(0.f, 20.f, 0.f)))
-	{
-		FRoomBuilder B(Card, Card->GetRootScene());
-		B.Box(FVector(0.f, 0.f, 0.2f), FRotator::ZeroRotator, FVector(15.f, 21.f, 0.4f), MatPaper, false);
-		B.Box(FVector(0.4f, 10.5f, 0.6f), FRotator(0.f, 0.f, 8.f), FVector(15.f, 21.f, 0.3f), MatPaperDamp, false);
 	}
 }

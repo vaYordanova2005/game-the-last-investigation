@@ -679,6 +679,8 @@ void ALaundryActor::BuildMachines(FRoomBuilder& Build)
 	}
 	if (AClueActor* Clue = SpawnClue(WasherAt, Facing))
 	{
+		// Not one to pick up (the user's call, 12-23): it does not look right in the hand.
+		Clue->SetNeverExamine();
 		FRoomBuilder B(Clue, Clue->GetRootScene());
 		Dress(B.Prop(LaundryProps::WashLoad, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false),
 			{ { TEXT("ClothA"), MatShirtBlue }, { TEXT("ClothB"), MatSheet }, { TEXT("ClothC"), MatBlouse }, { TEXT("ClothD"), MatGreyCloth } });
@@ -759,7 +761,9 @@ void ALaundryActor::BuildSinkAndTable(FRoomBuilder& Build)
 		FRoomBuilder B(Clue, Clue->GetRootScene());
 		// Read standing at the table, facing the wall: the top of the sheet towards the wall (+Y).
 		Paper(B, TEXT("note_a"), FVector(0.f, 0.f, 0.06f), FVector::UpVector, FVector(0.f, 1.f, 0.f), 12.f, 18.f);
-		B.Cyl(FVector(9.f, -3.f, 0.45f), FRotator(90.f, 60.f, 0.f), FVector(0.9f, 0.9f, 8.f), MatWood, false);
+		// The stub is the room's, so it stays on the table when the sheet is picked up.
+		FRoomBuilder Table(this, LaundryRoot);
+		Table.Cyl(On(-52.f, -18.f) + FRotator(0.f, 7.f, 0.f).RotateVector(FVector(9.f, -3.f, 0.45f)), FRotator(90.f, 67.f, 0.f), FVector(0.9f, 0.9f, 8.f), MatWood, false);
 	}
 	// Under it, on the slats: two baskets, empty, and the household toolbox.
 	Place(Build, LaundryProps::Basket, FVector(CounterAt.X - 58.f, CounterAt.Y + 2.f, 18.1f), FRotator(0.f, 178.f, 0.f), { { TEXT("Wicker"), MatWicker } });
@@ -990,6 +994,8 @@ void ALaundryActor::BuildDoorWall(FRoomBuilder& Build)
 	// The keys on their board by the door, where she hung them.
 	if (AClueActor* Keys = SpawnClue(FVector(-14.f, Face, 152.f), FRotator::ZeroRotator))
 	{
+		// Not one to pick up (the user's call, 12-23): it does not look right in the hand.
+		Keys->SetNeverExamine();
 		FRoomBuilder B(Keys, Keys->GetRootScene());
 		Dress(B.Prop(RoomProps::CellarKeyRack, FVector::ZeroVector, FRotator::ZeroRotator, 0.f, false),
 			{ { TEXT("Wood"), MatWood }, { TEXT("Iron"), MatIron }, { TEXT("Brass"), MatBrass }, { TEXT("Tag"), MatCard } });

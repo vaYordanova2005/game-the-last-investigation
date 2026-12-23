@@ -1604,11 +1604,11 @@ void ADetectiveCharacter::UpdatePickupOutlines(float DeltaTime)
 	{
 		return;
 	}
-	OutlineClock = 0.2f;
+	OutlineClock = 0.1f;
 
 	// The list of things that can be picked up, gathered again now and then (rooms are built once,
 	// and a taken thing is destroyed, which the weak pointers notice).
-	OutlineScan -= 0.2f;
+	OutlineScan -= 0.1f;
 	if (OutlineScan <= 0.f)
 	{
 		OutlineScan = 5.f;
@@ -1623,7 +1623,13 @@ void ADetectiveCharacter::UpdatePickupOutlines(float DeltaTime)
 		}
 	}
 
-	// Lined while within reach and not in his hand.
+	// Lined while within reach and not in his hand. Once E is on one of them, that one alone: with
+	// several side by side he sees which he will get.
+	const AActor* Chosen = InteractionComponent ? InteractionComponent->GetFocused() : nullptr;
+	if (Chosen && !Chosen->Implements<UExaminableInterface>())
+	{
+		Chosen = nullptr;
+	}
 	const FVector Eye = FirstPersonCamera->GetComponentLocation();
 	const float Reach = InteractionComponent ? InteractionComponent->TraceDistance : 320.f;
 	for (const TWeakObjectPtr<AActor>& Weak : Pickables)
@@ -1633,13 +1639,19 @@ void ADetectiveCharacter::UpdatePickupOutlines(float DeltaTime)
 		{
 			continue;
 		}
-		const bool bShow = Item != ExamineItem.Get() && FVector::DistSquared(Item->GetActorLocation(), Eye) < FMath::Square(Reach);
+		const bool bShow = Item != ExamineItem.Get() && (!Chosen || Item == Chosen) && FVector::DistSquared(Item->GetActorLocation(), Eye) < FMath::Square(Reach);
 		TInlineComponentArray<UPrimitiveComponent*> Parts(Item);
 		for (UPrimitiveComponent* Part : Parts)
 		{
 			if (Part && !Part->bHiddenInGame && Part->bRenderCustomDepth != bShow)
 			{
 				Part->SetRenderCustomDepth(bShow);
+				if (UMeshComponent* Visible = bShow ? Cast<UMeshComponent>(Part) : nullptr)
+				{
+					// Within reach he may lift it any moment, and it has to be sharp when he does: the
+					// streamer goes by the size of it on the wall, and the calendar came up as a blur.
+					Visible->SetTextureForceResidentFlag(true);
+				}
 			}
 		}
 	}
@@ -1761,9 +1773,11 @@ void ADetectiveCharacter::UpdateExamine(float DeltaTime)
 	FirstPersonCamera->PostProcessSettings.DepthOfFieldFocalDistance = Distance;
 	FirstPersonCamera->PostProcessBlendWeight = Eased;
 	ExamineLight->SetVisibility(true);
-	ExamineLight->SetIntensity(ExamineCandelas * Eased);
+	// A big sheet is held further off, away from the lights: they make up for it (inverse square).
+	const float Further = FMath::Clamp(FMath::Square(Distance / 45.f), 1.f, 2.6f);
+	ExamineLight->SetIntensity(ExamineCandelas * Eased * Further);
 	ExamineFill->SetVisibility(true);
-	ExamineFill->SetIntensity(ExamineFillCandelas * Eased);
+	ExamineFill->SetIntensity(ExamineFillCandelas * Eased * Further);
 }
 
 FText ADetectiveCharacter::GetExaminePrompt() const

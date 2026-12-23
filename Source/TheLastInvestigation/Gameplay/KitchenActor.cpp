@@ -1969,6 +1969,8 @@ void AKitchenActor::BuildClues()
 	// hands fallen off inside the glass.
 	if (AClueActor* Clock = SpawnClue(WallPoint(EWall::South, WestX() + 240.f, F + 238.f, 0.f), FRotator::ZeroRotator))
 	{
+		// Not one to pick up (the user's call, 12-23): it does not look right in the hand.
+		Clock->SetNeverExamine();
 		FRoomBuilder B(Clock, Clock->GetRootScene());
 		// A disc on the south wall faces -Y: its axis is world Y.
 		const FRotator OnWall(0.f, 0.f, 90.f);
@@ -2016,6 +2018,8 @@ void AKitchenActor::BuildClues()
 		const FVector At(T.X + TableLength * 0.5f - 22.f, T.Y + 12.f, TopZ);
 		if (AClueActor* Cup = SpawnClue(At, FRotator::ZeroRotator))
 		{
+			// Not one to pick up (the user's call, 12-23): it does not look right in the hand.
+			Cup->SetNeverExamine();
 			FRoomBuilder B(Cup, Cup->GetRootScene());
 			B.Cyl(FVector(0.f, 0.f, 0.45f), FRotator::ZeroRotator, FVector(15.f, 15.f, 0.9f), MatChinaDusty, false);
 			B.Cyl(FVector(1.f, -0.6f, 5.4f), FRotator::ZeroRotator, FVector(9.5f, 9.5f, 9.f), MatChina, false);
