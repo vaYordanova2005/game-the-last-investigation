@@ -35,6 +35,8 @@
 #include "Sound/SoundBase.h"
 #include "StoppedClockComponent.h"
 #include "KeypadTones.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace
 {
@@ -133,6 +135,22 @@ ADetectiveCharacter::ADetectiveCharacter()
 	LanternNearLight->SetSourceRadius(1.5f);
 	LanternNearLight->SetCastShadows(false);
 	LanternNearLight->SetAffectTranslucentLighting(true);
+
+	EyeFillLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("EyeFillLight"));
+	EyeFillLight->SetupAttachment(FirstPersonCamera);
+	EyeFillLight->SetRelativeLocation(FVector(0.f, 0.f, 10.f));
+	EyeFillLight->SetUseInverseSquaredFalloff(false);
+	EyeFillLight->SetLightFalloffExponent(EyeFillFalloff);
+	EyeFillLight->SetLightColor(FLinearColor(1.f, 0.72f, 0.34f)); // the lantern's own gold
+	EyeFillLight->SetAttenuationRadius(EyeFillRadius);
+	EyeFillLight->SetCastShadows(false);
+	// It is only there to take the black out of a shadow: no glint on lacquer or glass, no glow in the
+	// fog round his head, and nothing bounced on into the rest of the room.
+	EyeFillLight->SetSpecularScale(0.f);
+	EyeFillLight->SetVolumetricScatteringIntensity(0.f);
+	EyeFillLight->SetIndirectLightingIntensity(0.f);
+	EyeFillLight->SetAffectTranslucentLighting(false);
+	EyeFillLight->SetMobility(EComponentMobility::Movable);
 
 	// A held thing is lit on its own, the same whatever the lantern is doing: it goes to lighting
 	// channel 1 (the outside's moon channel, which is off indoors) and only these two lights reach it.
@@ -403,7 +421,9 @@ void ADetectiveCharacter::BuildLanternArm()
 		}
 	}
 
-	LanternController->Initialize(LanternLight, FlameMesh, FlameMat, LanternNearLight, LanternNearCandelas);
+	float EyeFill = EyeFillBrightness;
+	FParse::Value(FCommandLine::Get(), TEXT("-EyeFill="), EyeFill);
+	LanternController->Initialize(LanternLight, FlameMesh, FlameMat, LanternNearLight, LanternNearCandelas, EyeFillLight, EyeFill);
 }
 
 void ADetectiveCharacter::Tick(float DeltaTime)
@@ -1076,7 +1096,7 @@ void ADetectiveCharacter::SetLanternLit(bool bLit)
 	bLanternLit = bLit;
 	bLanternEverLit |= bLit;
 	for (USceneComponent* Part : { static_cast<USceneComponent*>(LanternLight), static_cast<USceneComponent*>(LanternNearLight),
-								   static_cast<USceneComponent*>(FlameMesh) })
+								   static_cast<USceneComponent*>(EyeFillLight), static_cast<USceneComponent*>(FlameMesh) })
 	{
 		if (Part)
 		{

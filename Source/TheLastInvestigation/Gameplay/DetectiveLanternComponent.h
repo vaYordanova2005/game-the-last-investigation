@@ -25,7 +25,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	void Initialize(UPointLightComponent* InLight, UStaticMeshComponent* InFlame = nullptr, UMaterialInstanceDynamic* InFlameMaterial = nullptr,
-		UPointLightComponent* InNearLight = nullptr, float InNearIntensity = 0.f);
+		UPointLightComponent* InNearLight = nullptr, float InNearIntensity = 0.f,
+		UPointLightComponent* InEyeFill = nullptr, float InEyeFillIntensity = 0.f);
 
 protected:
 	virtual void BeginPlay() override;
@@ -42,6 +43,12 @@ private:
 	TObjectPtr<UPointLightComponent> NearLightComponent;
 
 	float NearIntensity = 0.f;
+
+	/** The faint light from the eye that opens up the lantern's shadows close to (ADetectiveCharacter::EyeFillLight). */
+	UPROPERTY(Transient)
+	TObjectPtr<UPointLightComponent> EyeFillComponent;
+
+	float EyeFillIntensity = 0.f;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> FlameMaterial;

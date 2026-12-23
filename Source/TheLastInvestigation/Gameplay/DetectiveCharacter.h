@@ -230,6 +230,15 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Lantern")
 	TObjectPtr<UPointLightComponent> LanternNearLight;
 
+	/**
+	 * A little of the lantern's light from where the eye is. LanternLight hangs low and to the left, so
+	 * anything he walks up to stands between it and what is on or behind it, and all of that is in one
+	 * hard black shadow. Shadowless, on the room's channel only, reaching about two metres and burning
+	 * only while the lantern does: up close there is always something to see, far off nothing changes.
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "Lantern")
+	TObjectPtr<UPointLightComponent> EyeFillLight;
+
 	UPROPERTY(VisibleAnywhere, Category = "Lantern")
 	TObjectPtr<UDetectiveLanternComponent> LanternController;
 
@@ -427,6 +436,13 @@ public:
 	/** LanternNearLight: candelas at an even burn, and how far it reaches (past the fist, short of anything else). */
 	static constexpr float LanternNearCandelas = 6.f;
 	static constexpr float LanternNearRadius = 45.f;
+	/** EyeFillLight: how bright at an even burn (-EyeFill=<value> tries another), where it is down to
+	 *  nothing (cm), and how it fades on the way there. Not inverse square: that burned what was at the
+	 *  lens and still left a shadow a metre and a half off black. The value is lux at the eye; for
+	 *  scale, the lantern puts about 180 on a wall 1.2 m from its flame. */
+	static constexpr float EyeFillBrightness = 70.f;
+	static constexpr float EyeFillRadius = 260.f;
+	static constexpr float EyeFillFalloff = 1.5f;
 	/** ExamineLight's candelas when fully lifted. */
 	static constexpr float ExamineCandelas = 40.f;
 	/** ExamineFill's candelas when fully lifted. */
