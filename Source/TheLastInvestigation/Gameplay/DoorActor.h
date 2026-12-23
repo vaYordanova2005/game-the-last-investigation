@@ -31,6 +31,8 @@ public:
 private:
 	/** The black leaf's grooves, lever, keyhole and hinges, built at BeginPlay and attached to the swinging leaf. */
 	void BuildDoorDetail();
+	/** Where the door is heard from. */
+	FVector HandleSpot() const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Door")
 	TObjectPtr<USceneComponent> HingeRoot;

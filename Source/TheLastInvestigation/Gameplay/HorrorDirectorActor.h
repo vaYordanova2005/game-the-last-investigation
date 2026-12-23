@@ -59,6 +59,11 @@ struct FHorrorSetup
  *     him, a kitchen chair pulls out, the cello sounds a note, a bottle rolls to his feet, the washer's
  *     door slams.
  *
+ * 14. The steps. Up from the cellar after the darkroom, walking: somebody comes running up behind him, hard,
+ *     and stops right at his back. If he turns round they stop there and then.
+ * 15. The laughs. A child, twice in the whole game: far off upstairs, when he is down in the hall with the
+ *     cellar's key; and right behind him down there again, after the hanged one. Nobody is ever there.
+ *
  * 13. The face. The first time he closes the inventory after that, Lily's face, gone black, fills the
  *     screen for a second.
  *
@@ -69,6 +74,7 @@ struct FHorrorSetup
  * -HorrorShot=darkroom (with -DarkroomPrint=done) keeps the fifth's figure once she is there;
  * -HorrorShot=quiet sets off the quiet one of the room he starts in, wherever he looks;
  * -HorrorShot=turn (the same start) turns him round by itself once she is behind him;
+ * -HorrorShot=<laugh|steps|giggle> sets off the first laugh, the steps (he walks by himself) or the second;
  * -HorrorShot=inventory starts with the other two over, for trying the third by hand.
  */
 UCLASS()
@@ -126,6 +132,10 @@ private:
 	void TickStudy(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective);
 	void TickHanged(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective);
 	void TickQuiet(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective);
+	void TickSteps(float DeltaTime, const FVector& Look, const FVector& Feet, ADetectiveCharacter* Detective);
+	void TickLaughs(float DeltaTime, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective);
+	/** Down in the stair hall, on its floor or the foot of its stairs; not in the cellar under it. */
+	bool IsDownInHall(const FVector& Feet) const;
 	void BuildStudyShapes(FRoomBuilder& Build);
 	UPointLightComponent* ColdLight(const TCHAR* Name, const FVector& Location, float Candelas, float Radius);
 	bool IsStudyDoorOpen();
@@ -180,6 +190,14 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UHorrorStirComponent>> Quiet;
 	/** Seconds since the last quiet one: never two on top of each other. */
 	float SinceQuiet = 1000.f;
+	/** Seconds since the last sound any of the moments made: the steps and the laughs keep clear of them. */
+	float SinceSound = 0.f;
+	FMoment Steps;
+	/** The one who runs: which way he was going when it began, and seconds to the next foot. */
+	FVector StepsWay = FVector::ForwardVector;
+	float StepsNext = 0.f;
+	FMoment LaughFar;
+	FMoment LaughNear;
 	FMoment Chair;
 	FMoment Hanged;
 	int32 HangedStrike = 0;

@@ -1,4 +1,5 @@
 #include "DetectiveCharacter.h"
+#include "HouseSoundActor.h"
 #include "DetectiveLanternComponent.h"
 #include "InteractionComponent.h"
 #include "ExaminableInterface.h"
@@ -767,6 +768,7 @@ void ADetectiveCharacter::HandleToggleLantern(const FInputActionValue& Value)
 	}
 	GetWorldTimerManager().ClearTimer(LanternBlinkTimer);
 	SetLanternLit(!bLanternLit);
+	AHouseSoundActor::PlayHeld(this, bLanternLit ? TEXT("lantern_light") : TEXT("lantern_out"), 0.7f);
 }
 
 void ADetectiveCharacter::HandleInventory(const FInputActionValue& Value)
@@ -941,6 +943,7 @@ void ADetectiveCharacter::TurnCodeDial(int32 Steps)
 	if (CodeDigits.IsValidIndex(CodeSlot))
 	{
 		CodeDigits[CodeSlot] = ((CodeDigits[CodeSlot] + Steps) % 10 + 10) % 10;
+		AHouseSoundActor::PlayHeld(this, TEXT("lock_dial"), 1.f);
 	}
 }
 
@@ -1288,6 +1291,7 @@ void ADetectiveCharacter::PickUpLantern()
 		HandMesh->SetVisibility(true);
 	}
 	bCarryingLantern = true;
+	AHouseSoundActor::PlayHeld(this, TEXT("lantern_lift"), 0.7f);
 	LanternMesh->SetRenderCustomDepth(false);
 	bSwingPrimed = false;
 	// The arm comes up into the frame from below.
@@ -1389,6 +1393,8 @@ void ADetectiveCharacter::BeginExamine(AActor* Item)
 	{
 		return;
 	}
+
+	AHouseSoundActor::PlayHeld(this, Cast<IExaminableInterface>(Item)->GetItemKey() != NAME_None ? TEXT("item_key") : TEXT("item_lift"), 1.5f);
 
 	// Where it lies, so it goes back exactly there: on a drawer's leaf it is attached to the leaf.
 	USceneComponent* Root = Item->GetRootComponent();
@@ -1599,6 +1605,7 @@ void ADetectiveCharacter::EndExamine(bool bTake)
 	}
 	bExamineReturning = true;
 	bExamineTaking = bTake;
+	AHouseSoundActor::PlayHeld(this, bTake ? TEXT("item_lift") : TEXT("item_put"), bTake ? 1.5f : 0.9f);
 	if (const IExaminableInterface* Taken = bTake ? Cast<IExaminableInterface>(ExamineItem.Get()) : nullptr)
 	{
 		// The line about the inventory comes the moment E is pressed, not once it is out of sight.

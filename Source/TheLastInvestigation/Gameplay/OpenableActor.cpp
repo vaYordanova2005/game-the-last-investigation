@@ -1,4 +1,5 @@
 #include "OpenableActor.h"
+#include "HouseSoundActor.h"
 #include "DetectiveCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
@@ -103,10 +104,30 @@ void AOpenableActor::Tick(float DeltaTime)
 	Rattle = FMath::Max(Rattle - DeltaTime, 0.f);
 	ApplyAlpha();
 
+	if (bMoving && FMath::IsNearlyEqual(Alpha, Target))
+	{
+		bMoving = false;
+		if (!bOpen)
+		{
+			AHouseSoundActor::Play(this, Setup.Motion == EOpenMotion::Slide ? TEXT("drawer_shut") : TEXT("cupboard_shut"), SoundSpot(), 0.6f);
+		}
+	}
+
 	if (FMath::IsNearlyEqual(Alpha, Target) && Rattle <= 0.f)
 	{
 		SetActorTickEnabled(false);
 	}
+}
+
+FVector AOpenableActor::SoundSpot() const
+{
+	return HitVolume->GetComponentLocation();
+}
+
+void AOpenableActor::SoundMove()
+{
+	bMoving = true;
+	AHouseSoundActor::Play(this, Setup.Motion == EOpenMotion::Slide ? TEXT("drawer_slide") : TEXT("cupboard_creak"), SoundSpot(), 0.6f);
 }
 
 void AOpenableActor::Interact(AActor* Interactor)
@@ -131,8 +152,10 @@ void AOpenableActor::Interact(AActor* Interactor)
 		{
 			Holder->UseUpKey(Setup.RequiredKey);
 		}
+		AHouseSoundActor::Play(this, TEXT("lock_key"), SoundSpot(), 0.7f);
 	}
 	bOpen = !bOpen;
+	SoundMove();
 	SetActorTickEnabled(true);
 	UpdateContents();
 }
@@ -167,9 +190,10 @@ void AOpenableActor::UpdateContents()
 void AOpenableActor::Unlock(bool bOpenNow)
 {
 	bLocked = false;
-	if (bOpenNow)
+	if (bOpenNow && !bOpen)
 	{
 		bOpen = true;
+		SoundMove();
 	}
 	SetActorTickEnabled(true);
 	UpdateContents();
@@ -178,6 +202,7 @@ void AOpenableActor::Unlock(bool bOpenNow)
 void AOpenableActor::RattleAgainstLock()
 {
 	Rattle = 0.3f;
+	AHouseSoundActor::Play(this, TEXT("lock_wrong"), SoundSpot(), 0.5f);
 	SetActorTickEnabled(true);
 }
 

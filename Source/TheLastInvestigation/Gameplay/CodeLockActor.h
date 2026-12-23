@@ -115,6 +115,7 @@ private:
 	FRotator DropStartRotation = FRotator::ZeroRotator;
 	FRotator DropEndRotation = FRotator::ZeroRotator;
 	float DropFloorZ = 0.f;
+	bool bLanded = false;
 	float DropDrift = 0.f;
 	FVector BodyRestLocation = FVector::ZeroVector;
 };

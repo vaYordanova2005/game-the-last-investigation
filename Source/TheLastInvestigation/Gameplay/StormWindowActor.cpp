@@ -1065,6 +1065,7 @@ void AStormWindowActor::TickRain(float DeltaTime)
 void AStormWindowActor::BeginStrike()
 {
 	++StrikeCount;
+	bOwnThunder = false;
 
 	// Two kinds of lightning, and most of it is the quiet kind. A discharge inside the cloud lights
 	// a part of the sky from within, flickers for a third of a second and barely reaches the room.
@@ -1099,9 +1100,7 @@ void AStormWindowActor::BeginStrike()
 	{
 		Forest->PlaceStrike(Random, bGroundStrike);
 	}
-
-	// PlayThunder() belongs here — deliberately unwired until a free-licensed thunder cue is
-	// sourced, matching the storm-audio decision already logged for this room.
+	// Its thunder is AHouseSoundActor's, which counts the strikes.
 }
 
 void AStormWindowActor::StrikeNow()
@@ -1110,6 +1109,7 @@ void AStormWindowActor::StrikeNow()
 	GroundStrikeShare = 1.f;
 	BeginStrike();
 	GroundStrikeShare = Share;
+	bOwnThunder = true;
 	SubFlashesRemaining = 6;
 	StrikeIntensity = StrikeLux.Y * 0.8f;
 }

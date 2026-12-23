@@ -1,4 +1,5 @@
 #include "HorrorDirectorActor.h"
+#include "HouseSoundActor.h"
 #include "CellarActor.h"
 #include "DarkroomActor.h"
 #include "DetectiveCharacter.h"
@@ -92,6 +93,19 @@ namespace
 	/** A small thing is only seen from close by: the duck is in the bath's shadow until the lantern is over it. */
 	constexpr float HorrorQuietSeen = 150.f;
 	constexpr float HorrorHangedNear = 220.f;
+
+	/** The steps and the laughs come only into a silence this long. */
+	constexpr float HorrorSilence = 14.f;
+	/** Behind him, running (the user, 12-23: quiet steps were lost in his own): how long he has to have been
+	 *  walking, from how far off to how near, in how long, and a foot this often. */
+	constexpr float HorrorRunAfter = 1.6f;
+	constexpr float HorrorRunFar = 1000.f;
+	constexpr float HorrorRunNear = 85.f;
+	constexpr float HorrorRunSeconds = 3.1f;
+	constexpr float HorrorRunEvery = 0.29f;
+	/** In the hall this long before the first laugh, and before the second. */
+	constexpr float HorrorLaughFarAfter = 4.f;
+	constexpr float HorrorLaughNearAfter = 2.5f;
 	constexpr float HorrorHangedLight = 160.f;
 }
 
@@ -300,7 +314,8 @@ void AHorrorDirectorActor::BeginPlay()
 			WomanMesh->SetVisibility(false, /*bPropagateToChildren*/ true);
 		}
 	}
-	else if (Held == TEXT("library") || Held == TEXT("cellar") || Held == TEXT("darkroom") || Held == TEXT("study") || Held == TEXT("quiet") || Held == TEXT("turn"))
+	else if (Held == TEXT("library") || Held == TEXT("cellar") || Held == TEXT("darkroom") || Held == TEXT("study") || Held == TEXT("quiet") || Held == TEXT("turn")
+		|| Held == TEXT("laugh") || Held == TEXT("steps") || Held == TEXT("giggle"))
 	{
 		ShotStep = Held;
 	}
@@ -368,6 +383,7 @@ UAudioComponent* AHorrorDirectorActor::PlayAt(const TCHAR* Sound, const FVector&
 	Audio->SetRelativeLocation(Location);
 	Audio->RegisterComponent();
 	Audio->Play();
+	SinceSound = 0.f;
 	return Audio;
 }
 
@@ -402,6 +418,103 @@ void AHorrorDirectorActor::Tick(float DeltaTime)
 	TickStudy(DeltaTime, LocalEye, LocalLook, OnFloor, Detective);
 	TickHanged(DeltaTime, LocalEye, LocalLook, OnFloor, Detective);
 	TickQuiet(DeltaTime, LocalEye, LocalLook, OnFloor, Detective);
+	SinceSound += DeltaTime;
+	TickSteps(DeltaTime, LocalLook, OnFloor, Detective);
+	TickLaughs(DeltaTime, LocalLook, OnFloor, Detective);
+}
+
+bool AHorrorDirectorActor::IsDownInHall(const FVector& Feet) const
+{
+	// West of the corridor's archway, between the rooms either side, below the half-landing.
+	return Feet.X < Setup.Corridor.Min.X && Feet.X > Setup.Corridor.Min.X - 1020.f && Feet.Y > Setup.Corridor.Min.Y - 360.f
+		&& Feet.Y < Setup.Corridor.Max.Y + 400.f && Feet.Z > -360.f && Feet.Z < -200.f;
+}
+
+void AHorrorDirectorActor::TickSteps(float DeltaTime, const FVector& Look, const FVector& Feet, ADetectiveCharacter* Detective)
+{
+	const bool bForced = ShotStep == TEXT("steps");
+	if (Steps.Phase == EPhase::Done)
+	{
+		return;
+	}
+	if (bForced && GetWorld()->GetTimeSeconds() < 12.f)
+	{
+		Detective->AddMovementInput(GetActorTransform().TransformVectorNoScale(FVector(Look.X, Look.Y, 0.f).GetSafeNormal()));
+	}
+	const FVector Going = GetActorTransform().InverseTransformVectorNoScale(Detective->GetVelocity()).GetSafeNormal2D();
+	const bool bWalking = Detective->GetVelocity().Size2D() > 90.f;
+	// Towards where he looks: walking backwards he would be looking at whoever it is.
+	const bool bAhead = bWalking && FVector::DotProduct(Going, Look.GetSafeNormal2D()) > 0.5f;
+
+	if (Steps.Phase == EPhase::Waiting)
+	{
+		// The cellar's corridor and stair, or the hall over it: on his way up with the print's number.
+		const bool bHere = IsDownInHall(Feet) || (Feet.Z < -360.f && Dark.Phase == EPhase::Done && Darkroom
+			&& FVector::Dist2D(GetActorTransform().TransformPosition(Feet), Darkroom->GetActorLocation()) > 450.f);
+		const bool bDue = Dark.Phase == EPhase::Done && bHere && SinceSound > HorrorSilence;
+		Steps.Time = (bDue || bForced) && bAhead ? Steps.Time + DeltaTime : 0.f;
+		if (Steps.Time > HorrorRunAfter)
+		{
+			Steps.Enter(EPhase::Playing);
+			StepsWay = Going;
+			StepsNext = 0.f;
+			UE_LOG(LogTemp, Log, TEXT("Horror: somebody runs up behind him"));
+		}
+		return;
+	}
+	Steps.Time += FMath::Min(DeltaTime, 0.1f);
+	// Whether he walks on or stops, they come; only if he looks round is there nobody.
+	const bool bTurned = FVector::DotProduct(Look.GetSafeNormal2D(), StepsWay) < 0.25f;
+	if (bTurned || Steps.Time > HorrorRunSeconds)
+	{
+		UE_LOG(LogTemp, Log, TEXT("Horror: the running stops (%.1f s%s)"), Steps.Time, bTurned ? TEXT(", he has turned round") : TEXT(""));
+		Steps.Enter(EPhase::Done);
+		return;
+	}
+	StepsNext -= DeltaTime;
+	if (StepsNext > 0.f)
+	{
+		return;
+	}
+	const float Near = Steps.Time / HorrorRunSeconds;
+	const FVector At = Feet - StepsWay * FMath::Lerp(HorrorRunFar, HorrorRunNear, Near) + FVector(0.f, 0.f, 10.f);
+	AHouseSoundActor::PlayRunning(*Detective, GetActorTransform().TransformPosition(At), FMath::Lerp(0.45f, 0.75f, Near));
+	SinceSound = 0.f;
+	StepsNext = HorrorRunEvery * FMath::FRandRange(0.95f, 1.05f);
+}
+
+void AHorrorDirectorActor::TickLaughs(float DeltaTime, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective)
+{
+	if (Detective->IsInventoryOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining())
+	{
+		return;
+	}
+	const bool bHall = IsDownInHall(Feet) && SinceSound > HorrorSilence;
+	if (LaughFar.Phase != EPhase::Done)
+	{
+		// Before the cellar only: once he has been down there the next one is the near one.
+		const bool bDue = bHall && Girl.Phase == EPhase::Done && Slam.Phase != EPhase::Done && Detective->HasKey(HouseKeys::Cellar);
+		LaughFar.Time = bDue || ShotStep == TEXT("laugh") ? LaughFar.Time + DeltaTime : 0.f;
+		if (LaughFar.Time > HorrorLaughFarAfter)
+		{
+			// From the corridor he has come down out of.
+			PlayAt(TEXT("horror_laugh_far"), FVector(Setup.Corridor.Min.X + 160.f, Setup.Corridor.GetCenter().Y, 130.f), 0.9f, 700.f, 2600.f);
+			LaughFar.Enter(EPhase::Done);
+			UE_LOG(LogTemp, Log, TEXT("Horror: a child laughs upstairs"));
+		}
+	}
+	if (LaughNear.Phase != EPhase::Done)
+	{
+		const bool bDue = bHall && Hanged.Phase == EPhase::Done;
+		LaughNear.Time = bDue || ShotStep == TEXT("giggle") ? LaughNear.Time + DeltaTime : 0.f;
+		if (LaughNear.Time > HorrorLaughNearAfter)
+		{
+			const FVector Back = -Look.GetSafeNormal2D();
+			PlayAt(TEXT("horror_laugh_near"), Feet + Back * 90.f + FVector(0.f, 0.f, 125.f), 0.85f, 150.f, 900.f);
+			LaughNear.Enter(EPhase::Done);
+			UE_LOG(LogTemp, Log, TEXT("Horror: a child laughs behind him"));
+		}
+	}
 }
 
 void AHorrorDirectorActor::FindRooms()

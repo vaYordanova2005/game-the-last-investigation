@@ -129,6 +129,10 @@ https://static.makehumancommunity.org — the body and his clothes are built in 
 | `Art/Source/Textures/study_*` | `Tools/make_study_art.py` | the case board, the portrait of the man in the black hat, the city map, the case file's cover, two prints, the burgundy carpet |
 | `Art/Source/Models/exterior_*` | `Tools/make_exterior.py` (Blender) | the black double front door, the porch's posts and brackets, the gable finials, the turret's spire, the chimney pots, the louvred shutters |
 | `Art/Source/Textures/exterior_ivy_*` | `Tools/make_exterior_art.py` | the ivy on the walls |
+| `Art/Source/Audio/Game/{house,thunder,step,door,drawer,cupboard,lock,item,lantern}_*` | `Tools/make_house_sounds.py` | the rain, wind and thunder, his footsteps, the doors, drawers and locks, the lantern: all computed, no samples |
+| `Art/Source/Audio/Game/run_*` | [Red Library: Footsteps 1](https://archive.org/details/Red_Library_Footsteps_1), "Quick Steps on Wooden Floor" (CC0 1.0) | the running behind him: six feet cut out by `Tools/make_house_sounds.py` |
+| `Art/Source/Audio/Game/horror_laugh_far` | [child's laugh](https://freesound.org/people/darlingfordays/sounds/203528/) by darlingfordays (CC0 1.0) | the child laughing upstairs, cut and put at a distance by `Tools/make_house_sounds.py` |
+| `Art/Source/Audio/Game/horror_laugh_near` | [Little girl giggle](https://freesound.org/people/Lewicha/sounds/346903/) by Lewicha (CC0 1.0) | the giggle behind him, cut by the same script |
 | `Art/Source/Textures/photo_backs_*` | `Tools/make_photo_backs.py` | the writing on the backs of the family's photographs |
 
 The stained-glass inscription, the wine labels, the crate brands, the library's spines, maps and calendar and the music room's scores, programme, certificates and spines are set in Cinzel (SIL Open Font License, `Content/Fonts/OFL.txt`).

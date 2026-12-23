@@ -1,4 +1,5 @@
 #include "RoomGameModeBase.h"
+#include "HouseSoundActor.h"
 #include "ClueActor.h"
 #include "ExaminableInterface.h"
 #include "DetectiveCharacter.h"
@@ -52,6 +53,7 @@ void ARoomGameModeBase::BeginPlay()
 		}
 		UE_LOG(LogTemp, Log, TEXT("Small graphics card (%lld MB): lighter settings"), Card.DedicatedVideoMemory / (1024 * 1024));
 	}
+	GetWorld()->SpawnActor<AHouseSoundActor>();
 	// Every room has built its clues by now; the small ones become things he can pick up and look at.
 	GetWorldTimerManager().SetTimerForNextTick([World = GetWorld()]() { AClueActor::MakeSmallCluesExaminable(World); });
 	ScheduleHeadlessScreenshot();

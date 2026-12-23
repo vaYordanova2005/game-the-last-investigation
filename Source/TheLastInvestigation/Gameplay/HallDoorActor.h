@@ -99,6 +99,8 @@ private:
 	/** Whether Interactor carries this door's RequiredKey. */
 	bool HoldsKey(const AActor* Interactor) const;
 	void BuildLeaf();
+	/** Where the handle is now, for what is heard of it. */
+	FVector HandleSpot() const;
 	/** The house doors' joinery: stiles, rails, and four or six fields, on both faces. */
 	void BuildPanels(FRoomBuilder& Build, UMaterialInterface* FrameMat, UMaterialInterface* PanelMat);
 	/** The cellar door's: boards, ledges and a brace, iron straps and a ring pull (bIronBound). */

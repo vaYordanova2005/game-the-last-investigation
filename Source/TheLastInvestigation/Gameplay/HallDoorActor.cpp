@@ -1,4 +1,5 @@
 #include "HallDoorActor.h"
+#include "HouseSoundActor.h"
 #include "RoomBuildLibrary.h"
 #include "DetectiveCharacter.h"
 #include "Components/StaticMeshComponent.h"
@@ -381,6 +382,11 @@ void AHallDoorActor::Slam()
 	SetActorTickEnabled(true);
 }
 
+FVector AHallDoorActor::HandleSpot() const
+{
+	return Swing->GetComponentTransform().TransformPosition(FVector(0.f, Setup.Width - 8.f, 100.f));
+}
+
 void AHallDoorActor::Interact(AActor* Interactor)
 {
 	if (bOpened)
@@ -394,16 +400,22 @@ void AHallDoorActor::Interact(AActor* Interactor)
 		{
 			Holder->UseUpKey(Setup.RequiredKey);
 		}
+		AHouseSoundActor::Play(this, TEXT("lock_key"), HandleSpot(), 0.8f);
 	}
 	if (!Setup.bLocked && Setup.OpenYaw > Setup.AjarYaw)
 	{
 		bOpened = true;
 		RattleTime = -1.f;
 		SwingTime = 0.f;
+		if (Setup.AjarYaw < 1.f)
+		{
+			AHouseSoundActor::Play(this, TEXT("door_latch"), HandleSpot(), 0.7f);
+		}
+		AHouseSoundActor::Play(this, TEXT("door_creak"), GetActorLocation() + FVector(0.f, 0.f, 110.f), 0.6f);
 	}
 	else
 	{
-		RattleTime = 0.f;
+		RattleAgainstLock();
 	}
 	SetActorTickEnabled(true);
 }
@@ -418,6 +430,7 @@ void AHallDoorActor::RattleAgainstLock()
 	if (!bOpened && SwingTime < 0.f)
 	{
 		RattleTime = 0.f;
+		AHouseSoundActor::Play(this, TEXT("door_locked"), HandleSpot(), 0.7f);
 		SetActorTickEnabled(true);
 	}
 }
