@@ -191,6 +191,7 @@ public:
 	 * house were lit. While this is set the portals are off and the rooms behind the glass are dark.
 	 */
 	static void SetViewOutside(bool bOutside) { bViewOutside = bOutside; }
+	static bool IsViewOutside() { return bViewOutside; }
 
 private:
 	/**

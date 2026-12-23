@@ -12,6 +12,8 @@ It writes into Art/Source/Generated/:
                                all (0 where a piece has fallen out of its lead)
     stained_glass_lead.png     the cames, the lead strips the pieces are held in: what the lamp
                                behind the window prints across the stairs
+    stained_glass_whole_*.png  the same window before anything happened to it, clean and with no
+                               piece gone: the finale's house (RoomRestore)
     stained_glass_preview.png  lit from behind as the lightning lights it and as the overcast sky
                                does between strikes, for judging it without a build
 
@@ -480,6 +482,14 @@ def cracks(image, rng):
     paint(image, strokes, 0.18, strength=0.85)
 
 
+def save_sheets(name, image, alpha, lead):
+    color_out = np.dstack([np.clip(image, 0.0, 1.0), alpha.astype(np.float32)])
+    Image.fromarray((color_out * 255.0 + 0.5).astype(np.uint8), mode="RGBA").save(
+        os.path.join(OUT_DIR, name + "_color.png"))
+    Image.fromarray((lead.astype(np.float32) * 255.0).astype(np.uint8), mode="L").save(
+        os.path.join(OUT_DIR, name + "_lead.png"))
+
+
 def main():
     rng = np.random.default_rng(SEED)
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -527,6 +537,7 @@ def main():
     paint_details(image, (MULLIONS[0][1] + MULLIONS[1][0]) * 0.5)
     paint_clock_hands(image, (MULLIONS[1][1] + WIN_W) * 0.5, 196.0)
     paint_inscription(image, (MULLIONS[0][1] + MULLIONS[1][0]) * 0.5, "THY WILL BE DONE")
+    whole = image.copy()
     cracks(image, rng)
 
     # Grime. Dirt gathers against the lead in every piece, heaviest at the bottom of the window
@@ -536,6 +547,8 @@ def main():
     low = np.clip(vv / 90.0, 0.0, 1.0)
     dirt = (0.58 + 0.42 * against_lead) * (0.62 + 0.38 * grime) * (0.55 + 0.45 * low)
     image *= dirt[..., None]
+    # Looked after, there is only the shading a piece has against its lead.
+    whole *= (0.80 + 0.20 * against_lead)[..., None]
 
     glass, lead_gone = damage(pieces, label, lead_distance, rng)
 
@@ -543,6 +556,7 @@ def main():
     # The heavier came where each light meets the frame.
     lead |= (uu < FRAME_BAND_CM * 0.5) | (uu > WIN_W - FRAME_BAND_CM * 0.5)
     lead |= (vv < FRAME_BAND_CM * 0.5) | (vv > WIN_H - FRAME_BAND_CM * 0.5)
+    whole_lead = lead.copy()
     lead &= ~lead_gone
 
     image[lead] = np.array(LEAD, dtype=np.float32) / 255.0
@@ -550,12 +564,10 @@ def main():
     # The came sheet is what casts the shadow; this is what guarantees no line of sky shows between
     # two pieces that are still in their lead.
     alpha = (glass & (pieces != 0)) | lead
+    save_sheets("stained_glass", image, alpha, lead)
 
-    color_out = np.dstack([np.clip(image, 0.0, 1.0), alpha.astype(np.float32)])
-    Image.fromarray((color_out * 255.0 + 0.5).astype(np.uint8), mode="RGBA").save(
-        os.path.join(OUT_DIR, "stained_glass_color.png"))
-    Image.fromarray((lead.astype(np.float32) * 255.0).astype(np.uint8), mode="L").save(
-        os.path.join(OUT_DIR, "stained_glass_lead.png"))
+    whole[whole_lead] = np.array(LEAD, dtype=np.float32) / 255.0
+    save_sheets("stained_glass_whole", whole, (pieces != 0) | whole_lead, whole_lead)
 
     # Preview: the window as the hall sees it, lit from behind by the flash (left) and by the dull
     # sky between strikes (right), at the window's real proportions.
@@ -569,7 +581,7 @@ def main():
     sheet.paste(frames[0], (0, 0))
     sheet.paste(frames[1], (RES // 2, 0))
     sheet.save(os.path.join(OUT_DIR, "stained_glass_preview.png"))
-    print("Wrote stained_glass_color.png, stained_glass_lead.png, stained_glass_preview.png to " + OUT_DIR)
+    print("Wrote stained_glass_*.png, stained_glass_whole_*.png, stained_glass_preview.png to " + OUT_DIR)
 
 
 if __name__ == "__main__":
