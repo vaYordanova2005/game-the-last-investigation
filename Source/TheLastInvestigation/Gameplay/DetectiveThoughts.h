@@ -24,6 +24,9 @@ namespace DetectiveThoughts
 	/** The thought with this id, or null. */
 	const FDetectiveThought* Find(FName Id);
 
+	// The waking: his eyes open, and he is on his feet in front of the hanged man.
+	inline const FName WakeWhere(TEXT("WakeWhere"));
+	inline const FName WakeWhat(TEXT("WakeWhat"));
 	// The ids the things that carry them are given.
 	inline const FName DarkroomPadlock(TEXT("DarkroomPadlock"));
 	inline const FName StudySafe(TEXT("StudySafe"));

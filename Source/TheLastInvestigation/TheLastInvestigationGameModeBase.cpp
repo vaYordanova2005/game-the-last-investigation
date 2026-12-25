@@ -1,5 +1,6 @@
 #include "TheLastInvestigationGameModeBase.h"
 #include "UI/SMainMenu.h"
+#include "UI/SOpeningFilm.h"
 #include "Gameplay/InvestigationSettings.h"
 #include "Components/AudioComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -9,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "MediaPlayer.h"
+#include "MediaSoundComponent.h"
 #include "MediaTexture.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -22,9 +24,16 @@ namespace
 {
 	/** Made by Tools/make_menu_film.py; where the lightning is in it comes from there (STRIKES). */
 	const TCHAR* const MenuFilmPath = TEXT("Movies/menu.mp4");
+	/** Made by Tools/make_opening_film.py (-- film game). */
+	const TCHAR* const OpeningFilmPath = TEXT("Movies/opening.mp4");
+	/** The house is loaded from here, in seconds: the blow has died away and only black is left (IMPACT + 2.2 in make_opening_sound.py). */
+	constexpr float OpeningOver = 26.95f;
+	/** A film that has shown nothing by now is not going to. */
+	constexpr float OpeningPatience = 8.f;
+
 	/** When the flash is, in seconds, and how long its thunder takes to arrive. */
 	struct FMenuStrike { float At; float Behind; const TCHAR* Thunder; float Volume; };
-	const FMenuStrike MenuStrikes[] = { { 5.f, 1.6f, TEXT("thunder_far_1"), 0.9f }, { 17.f, 0.9f, TEXT("thunder_near_1"), 0.8f }, { 26.f, 2.2f, TEXT("thunder_far_2"), 0.8f } };
+	const FMenuStrike MenuStrikes[] = { { 5.f, 1.6f, TEXT("menu_thunder_1"), 0.9f }, { 17.f, 0.9f, TEXT("menu_thunder_2"), 0.8f }, { 26.f, 2.2f, TEXT("menu_thunder_3"), 0.8f } };
 
 	constexpr float MenuRainVolume = 0.30f;
 	constexpr float MenuWindVolume = 0.16f;
@@ -75,7 +84,7 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 	}
 
 	// -MenuShot=<main|options>: a still of the menu after ten seconds, and out (RoomShot is Room01's).
-	// -MenuShot=start presses New Game instead of taking one.
+	// -MenuShot=start presses New Game instead of taking one; =opening does too, and takes three of the opening scene.
 	FString Shot;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-MenuShot="), Shot))
 	{
@@ -83,8 +92,9 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 		FTimerHandle ShotTimer;
 		GetWorldTimerManager().SetTimer(ShotTimer, FTimerDelegate::CreateWeakLambda(this, [this, Shot]()
 		{
-			if (Shot == TEXT("start"))
+			if (Shot == TEXT("start") || Shot == TEXT("opening"))
 			{
+				OpeningShots = Shot == TEXT("opening") ? 0 : -1;
 				MainMenuWidget->StartNewGame();
 				return;
 			}
@@ -176,6 +186,7 @@ void ATheLastInvestigationGameModeBase::Tick(float DeltaTime)
 		FApp::SetUnfocusedVolumeMultiplier(QuietBehind);
 		QuietBehind = -1.f;
 	}
+	TickOpening();
 	if (!FilmPlayer || !FilmPlayer->IsPlaying() || bLeaving)
 	{
 		return;
@@ -207,6 +218,15 @@ void ATheLastInvestigationGameModeBase::EndPlay(const EEndPlayReason::Type EndPl
 		GEngine->GameViewport->RemoveViewportWidgetContent(MainMenuWidget.ToSharedRef());
 	}
 	MainMenuWidget.Reset();
+	if (OpeningWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(OpeningWidget.ToSharedRef());
+	}
+	OpeningWidget.Reset();
+	if (OpeningPlayer)
+	{
+		OpeningPlayer->Close();
+	}
 	if (FilmPlayer)
 	{
 		FilmPlayer->Close();
@@ -225,11 +245,122 @@ void ATheLastInvestigationGameModeBase::HandleLeaving()
 			Loop->FadeOut(SMainMenu::LeaveSeconds, 0.f);
 		}
 	}
+	PrepareOpening();
+}
+
+void ATheLastInvestigationGameModeBase::PrepareOpening()
+{
+	const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / OpeningFilmPath);
+	if (!IFileManager::Get().FileExists(*Path))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Opening: no film at %s (Tools/make_opening_film.py); straight to the house"), *Path);
+		return;
+	}
+	OpeningPlayer = NewObject<UMediaPlayer>(this, TEXT("OpeningPlayer"));
+	OpeningPlayer->PlayOnOpen = false;
+	OpeningPlayer->SetLooping(false);
+	OpeningPlayer->OnEndReached.AddDynamic(this, &ATheLastInvestigationGameModeBase::EnterHouse);
+	OpeningPlayer->OnMediaOpenFailed.AddDynamic(this, &ATheLastInvestigationGameModeBase::HandleOpeningFailed);
+	OpeningTexture = NewObject<UMediaTexture>(this, TEXT("OpeningTexture"));
+	OpeningTexture->NewStyleOutput = true;
+	OpeningTexture->AutoClear = true;
+	OpeningTexture->ClearColor = FLinearColor::Black;
+	OpeningTexture->SetMediaPlayer(OpeningPlayer);
+	OpeningTexture->UpdateResource();
+	OpeningBrush.SetResourceObject(OpeningTexture);
+	OpeningBrush.ImageSize = FVector2f(1280.f, 720.f);
+	OpeningBrush.DrawAs = ESlateBrushDrawType::Image;
+	OpeningSound = NewObject<UMediaSoundComponent>(this, TEXT("OpeningSound"));
+	OpeningSound->bAllowSpatialization = false;
+	OpeningSound->SetMediaPlayer(OpeningPlayer);
+	OpeningSound->RegisterComponent();
+	OpeningSound->Start();
+	OpeningSource = NewObject<UFileMediaSource>(this, TEXT("OpeningSource"));
+	OpeningSource->SetFilePath(Path);
+	OpeningPlayer->OpenSource(OpeningSource);
+}
+
+void ATheLastInvestigationGameModeBase::PlayOpening()
+{
+	if (FilmPlayer)
+	{
+		FilmPlayer->Close();
+	}
+	SAssignNew(OpeningWidget, SOpeningFilm)
+		.Film(&OpeningBrush)
+		.FilmTime(TAttribute<float>::CreateWeakLambda(this, [this]() { return GetOpeningTime(); }))
+		.OnSkipped(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::EnterHouse));
+	GEngine->GameViewport->AddViewportWidgetContent(OpeningWidget.ToSharedRef(), 10);
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		FInputModeUIOnly InputMode;
+		InputMode.SetWidgetToFocus(OpeningWidget);
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		PC->SetInputMode(InputMode);
+		PC->SetShowMouseCursor(false);
+	}
+}
+
+float ATheLastInvestigationGameModeBase::GetOpeningTime() const
+{
+	return OpeningPlayer && OpeningPlayer->IsPlaying() ? static_cast<float>(OpeningPlayer->GetTime().GetTotalSeconds()) : -1.f;
+}
+
+void ATheLastInvestigationGameModeBase::TickOpening()
+{
+	if (!OpeningWidget.IsValid() || bEntering)
+	{
+		return;
+	}
+	if (OpeningPlayer->IsReady() && !OpeningPlayer->IsPlaying() && OpeningPlayer->GetTime() == FTimespan::Zero())
+	{
+		OpeningPlayer->Play();
+	}
+	const float Now = GetOpeningTime();
+	OpeningWaited = Now > 0.f ? 0.f : OpeningWaited + GetWorld()->GetDeltaSeconds();
+	OpeningSound->SetVolumeMultiplier(1.f - OpeningWidget->GetDark());
+	const float ShotsAt[] = { 9.5f, 14.f, 23.7f };
+	if (OpeningShots >= 0 && OpeningShots < UE_ARRAY_COUNT(ShotsAt) && Now >= ShotsAt[OpeningShots])
+	{
+		++OpeningShots;
+		FScreenshotRequest::RequestScreenshot(/*bShowUI*/ true);
+	}
+	if (Now >= OpeningOver || OpeningWaited > OpeningPatience)
+	{
+		EnterHouse();
+	}
+}
+
+void ATheLastInvestigationGameModeBase::HandleOpeningFailed(FString Url)
+{
+	UE_LOG(LogTemp, Warning, TEXT("Opening: could not open %s; straight to the house"), *Url);
+	OpeningPlayer = nullptr;
+	if (OpeningWidget.IsValid())
+	{
+		EnterHouse();
+	}
+}
+
+void ATheLastInvestigationGameModeBase::EnterHouse()
+{
+	if (!bEntering)
+	{
+		bEntering = true;
+		UE_LOG(LogTemp, Log, TEXT("Opening: over at %.1f s, into the house"), GetOpeningTime());
+		UGameplayStatics::OpenLevel(this, FName(TEXT("Room01")));
+	}
 }
 
 void ATheLastInvestigationGameModeBase::HandleNewGameClicked()
 {
-	UGameplayStatics::OpenLevel(this, FName(TEXT("Room01")));
+	if (OpeningPlayer)
+	{
+		PlayOpening();
+	}
+	else
+	{
+		EnterHouse();
+	}
 }
 
 void ATheLastInvestigationGameModeBase::HandleQuitClicked()

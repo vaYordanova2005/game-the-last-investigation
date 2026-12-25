@@ -90,6 +90,15 @@ Fetched by `Tools/fetch_assets.py`, imported by `Tools/build_art.py` (`-ArtStage
 | `gravel_stones` | texture | the drive up to the porch |
 | `forrest_ground_01` | texture | the overgrown lawn round the house |
 
+## The opening scene's wood — Poly Haven (CC0 / public domain)
+
+| Asset ID | Kind | Used for |
+|---|---|---|
+| `fir_tree_01` | model | the tall firs along the road |
+| `fir_sapling_medium` | model | the young firs between them |
+| `fern_02`, `shrub_02`, `grass_medium_01` | model | the undergrowth at the road's edge |
+| `forrest_ground_01` | texture | the ground under the trees |
+
 ## The hanged man — MakeHuman / MPFB (CC0)
 
 https://static.makehumancommunity.org — the body and his clothes are built in Blender with MPFB
@@ -133,6 +142,10 @@ https://static.makehumancommunity.org — the body and his clothes are built in 
 | `Art/Source/Audio/Game/run_*` | [Red Library: Footsteps 1](https://archive.org/details/Red_Library_Footsteps_1), "Quick Steps on Wooden Floor" (CC0 1.0) | the running behind him: six feet cut out by `Tools/make_house_sounds.py` |
 | `Art/Source/Audio/Game/horror_laugh_far` | [child's laugh](https://freesound.org/people/darlingfordays/sounds/203528/) by darlingfordays (CC0 1.0) | the child laughing upstairs, cut and put at a distance by `Tools/make_house_sounds.py` |
 | `Art/Source/Audio/Game/horror_laugh_near` | [Little girl giggle](https://freesound.org/people/Lewicha/sounds/346903/) by Lewicha (CC0 1.0) | the giggle behind him, cut by the same script |
+| the opening scene's thunder, and `menu_thunder_*`, `thunder_near_*`, `thunder_far_*` in `Art/Source/Audio/Game/` | [Thunder big crack explosive close](https://freesound.org/people/TRP/sounds/574412/) by TRP (CC0 1.0) | laid in by `Tools/make_opening_sound.py`; cut for the menu and the house by `Tools/make_house_sounds.py` |
+| the opening scene's scream | [WomanScream](https://freesound.org/people/Archeos/sounds/261419/) by Archeos (CC0 1.0) | laid in by the same script, cut off by the impact |
+| the opening scene's gasp | [Male Gasp 1](https://freesound.org/people/jawbutch/sounds/344407/) by jawbutch (CC0 1.0) | laid in by the same script |
+| the opening scene's voices | [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT), its second voice started from [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) | the phone call, spoken on this machine by `Tools/make_opening_voices.py` |
 | `Art/Source/Textures/photo_backs_*` | `Tools/make_photo_backs.py` | the writing on the backs of the family's photographs |
 
 The stained-glass inscription, the wine labels, the crate brands, the library's spines, maps and calendar and the music room's scores, programme, certificates and spines are set in Cinzel (SIL Open Font License, `Content/Fonts/OFL.txt`).

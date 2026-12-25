@@ -5,6 +5,8 @@ const TArray<FDetectiveThought>& DetectiveThoughts::All()
 	// USER-APPROVED lines (12-09). The safe's deliberately says nothing about the clocks: they carry
 	// that hint themselves.
 	static const TArray<FDetectiveThought> Thoughts = {
+		{ WakeWhere, NSLOCTEXT("Thoughts", "WakeWhere", "Where am I...") },
+		{ WakeWhat, NSLOCTEXT("Thoughts", "WakeWhat", "What happened here...") },
 		{ DarkroomPadlock, NSLOCTEXT("Thoughts", "DarkroomPadlock", "Four digits. A date, maybe.") },
 		{ StudySafe, NSLOCTEXT("Thoughts", "StudySafe", "Four digits again.") },
 		// Lily's music box, tried before the small key with the note on its bow (approved wording, 12-09).
