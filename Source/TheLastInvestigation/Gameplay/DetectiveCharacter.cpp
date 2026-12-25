@@ -1063,6 +1063,7 @@ void ADetectiveCharacter::Think(FName ThoughtId, bool bEvenIfHad)
 		return;
 	}
 	ThoughtsHad.Add(ThoughtId);
+	UE_LOG(LogTemp, Log, TEXT("Thought: %s"), *ThoughtId.ToString());
 	ThoughtText = Thought->Line;
 	ThoughtTime = 0.f;
 	ThoughtLength = Thought->Seconds;
@@ -1337,6 +1338,14 @@ void ADetectiveCharacter::UpdateWakeUp(float DeltaTime)
 		WakeTime += DeltaTime;
 	}
 	const float T = WakeTime;
+	if (!bWakeHold && T >= WakeWhereAt)
+	{
+		Think(DetectiveThoughts::WakeWhere);
+	}
+	if (!bWakeHold && T >= WakeWhatAt)
+	{
+		Think(DetectiveThoughts::WakeWhat);
+	}
 	const float Standing = EyeHeight;
 	const float Lying = WakeLyingEye - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 

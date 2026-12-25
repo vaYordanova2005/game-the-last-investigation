@@ -1,5 +1,5 @@
 """
-Bakes the house's ordinary sounds, from arithmetic, except the running (run_*) and the laughs, cut from CC0 recordings. The horror
+Bakes the house's ordinary sounds, from arithmetic, except the running (run_*), the laughs and the thunder, cut from CC0 recordings. The horror
 moments' own are make_horror_sounds.py's, whose helpers these use.
 
     python Tools/make_house_sounds.py [name ...]     (numpy + scipy)
@@ -7,6 +7,7 @@ moments' own are make_horror_sounds.py's, whose helpers these use.
 
     house_rain, house_wind          the storm from indoors, stereo loops without a seam
     thunder_near_*, thunder_far_*   a strike to ground; a discharge up in the cloud
+    menu_thunder_*                  the main menu's, by its film's strikes (recorded)
     step_wood_*, step_stone_*, step_carpet_*      his own
     run_wood_*, run_stone_*                       somebody else's (recorded)
     door_creak_*, door_latch, door_shut, door_locked, lock_key
@@ -120,32 +121,39 @@ def wind(name, _):
     save_stereo(name, sides[0], sides[1], 0.10)
 
 
-def roll(t, long, decay, low, high, rough):
-    n = len(t)
-    knots = np.interp(t, np.linspace(0, long, int(long * rough)), H.rng.uniform(0.15, 1.0, int(long * rough)) ** 1.6)
-    return (noise(n, low, high) + 0.7 * noise(n, low, low * 2.4)) * knots * np.exp(-t / decay)
+def thunder(name, start, long, rise, high, slower, held, level):
+    """A cut of the opening scene's thunder, the recording the user chose (freesound 574412, CC0). The
+    computed ones were drums, first in the menu and then in the house (12-25). start is in the
+    recording: its crack is at 2.4 s, and after that there is only the roll. held brings the roll up
+    towards the crack; level is the loudest half second, in dB."""
+    rate, x = wavfile.read(os.path.join(os.path.dirname(OUT), "Reference", "freesound_thunder", "574412.wav"))
+    assert rate == RATE
+    x = x.astype(float).mean(axis=1) / 32768 if x.ndim > 1 else x / 32768.0
+    x = resample_poly(x[int(start * RATE):int((start + long) * RATE)], slower, 20)
+    x = sosfilt(butter(2, [60, high], "band", fs=RATE, output="sos"), x)
+    n = int(rise * RATE)
+    x[:n] *= np.linspace(0, 1, n) ** 1.3
+    x = np.tanh(held * x / np.abs(x).max())
+    half = RATE // 2
+    x *= 10 ** (level / 20) / max(x[i:i + half].std() for i in range(0, len(x) - half, half // 4))
+    save(name, fade_out(x, 3.0), min(np.abs(x).max(), 0.9))
+
+
+@sound("menu_thunder", 3)
+def menu_thunder(name, k):
+    """The main menu's: 1 and 3 far off, 2 near."""
+    thunder(name, *((2.75, 9.0, 0.9, 1100, 20, 2.6, -14), (2.40, 10.0, 0.004, 9000, 20, 1.8, -10), (3.1, 9.0, 1.1, 800, 23, 2.6, -15))[k])
 
 
 @sound("thunder_near", 3)
 def thunder_near(name, k):
-    long = 7.5
-    n, t = silence(long)
-    x = 1.3 * roll(t, long, 2.1, 50, 650, 5.5) * np.minimum(t / 0.05, 1)
-    at = 0.0
-    for level in H.rng.uniform(0.45, 1.0, 5):
-        i = int(at * RATE)
-        x[i:] += 0.55 * level * noise(n - i, 120, 3200) * np.exp(-t[:n - i] / H.rng.uniform(0.05, 0.13))
-        at += H.rng.uniform(0.04, 0.22)
-    save(name, fade_out(np.tanh(1.5 * x), 1.5), 0.9)
+    """Through the walls: the crack without its edge. At three speeds, so that no two are the same."""
+    thunder(name, *((2.40, 9.0, 0.004, 5000, 20, 1.8, -11), (2.36, 9.0, 0.010, 4000, 22, 2.0, -11), (2.42, 9.0, 0.004, 4500, 18, 1.6, -11))[k])
 
 
 @sound("thunder_far", 4)
 def thunder_far(name, k):
-    long = 8.5
-    n, t = silence(long)
-    rise = H.rng.uniform(0.25, 0.9)
-    x = (roll(t, long, 2.8, 45, 420, 3.5) + 0.5 * roll(t, long, 2.2, 160, 700, 3.5)) * np.minimum(t / rise, 1) ** 1.3
-    save(name, fade_out(np.tanh(1.3 * x), 2.0), 0.8)
+    thunder(name, *((2.75, 8.5, 0.9, 1000, 20, 2.6, -15), (3.10, 8.5, 1.1, 750, 23, 2.6, -15), (3.60, 8.5, 0.8, 850, 21, 2.2, -16), (2.90, 8.0, 1.4, 650, 25, 2.8, -15))[k])
 
 
 # ---- his feet --------------------------------------------------------------------------------

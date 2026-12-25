@@ -454,6 +454,9 @@ public:
 	static constexpr float WakeLyingEye = 28.f;
 	/** How long the waking takes, from black to standing (s). */
 	static constexpr float WakeDuration = 12.3f;
+	/** What he thinks as his eyes open, and once he is getting to his feet before the hanged man. */
+	static constexpr float WakeWhereAt = 3.0f;
+	static constexpr float WakeWhatAt = 10.6f;
 	/** Where the fist holds the bail, in the camera's frame (cm): forward, right, up. Low in the
 	 *  frame's left third and far enough out to stay small (was 58, -20, -6: it filled the left half). */
 	static constexpr float GripForward = 70.f;
