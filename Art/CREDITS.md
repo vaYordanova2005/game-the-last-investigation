@@ -158,6 +158,19 @@ The stained-glass inscription, the wine labels, the crate brands, the library's 
 
 The writing on the photographs' backs, the detective's thoughts and the lines in the inventory are set in Caveat by The Caveat Project Authors (SIL Open Font License, `Content/Fonts/OFL-Caveat.txt`), from Google Fonts.
 
+## The trailer's sounds - freesound (CC0 1.0)
+
+Laid in by `Tools/make_trailer_sound.py`, with the game's own sounds; the thunder and the lantern are listed above.
+
+| Sound | Author | Source |
+|---|---|---|
+| Two car crash | craigsmith | https://freesound.org/s/675849 |
+| Tension rising drone | bassimat | https://freesound.org/s/854836 |
+| Scared male heavy breathing | casiba842 | https://freesound.org/s/554307 |
+| Horror stinger impacts | waffle.guy | https://freesound.org/s/867757 |
+| Impact 017 | AudioPapkin | https://freesound.org/s/755054 |
+| Impact 001 | AudioPapkin | https://freesound.org/s/749465 |
+
 ## Natural Earth (public domain)
 
 https://www.naturalearthdata.com — public domain: no permission needed, commercial use allowed.

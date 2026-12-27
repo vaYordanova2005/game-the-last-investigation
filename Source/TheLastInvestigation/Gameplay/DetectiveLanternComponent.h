@@ -35,6 +35,9 @@ public:
 		BaseIntensity = Candelas;
 	}
 
+	/** All of its light and its flame at this much of what they are, 0 to 1. */
+	void SetLevel(float Level) { Share = Level; }
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -75,6 +78,8 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "Lantern")
 	float FlickerSpeed = 9.f;
+
+	float Share = 1.f;
 
 	float FlickerSeed = 0.f;
 	float ElapsedTime = 0.f;

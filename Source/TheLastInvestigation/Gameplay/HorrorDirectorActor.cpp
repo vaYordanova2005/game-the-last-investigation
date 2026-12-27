@@ -345,6 +345,33 @@ void AHorrorDirectorActor::BeginPlay()
 	}
 }
 
+UStaticMeshComponent* AHorrorDirectorActor::Stage(const FString& What)
+{
+	bHeldForShot = true;
+	const bool bWoman = What == TEXT("woman");
+	const bool bGirl = What == TEXT("girl");
+	const bool bPassing = What == TEXT("passing");
+	if (WomanMesh)
+	{
+		WomanMesh->SetVisibility(bWoman, /*bPropagateToChildren*/ true);
+		WomanBacklight->SetVisibility(bWoman);
+	}
+	if (GirlMesh)
+	{
+		GirlMesh->SetVisibility(bGirl);
+	}
+	if (PasserMesh)
+	{
+		PasserMesh->SetVisibility(bPassing);
+		PasserLight->SetVisibility(bPassing);
+	}
+	if (HangedRoot)
+	{
+		HangedRoot->SetVisibility(What == TEXT("hanged"), true);
+	}
+	return bWoman ? WomanMesh : bGirl ? GirlMesh : bPassing ? PasserMesh : nullptr;
+}
+
 float AHorrorDirectorActor::AngleOff(const FVector& Eye, const FVector& Look, const FVector& Point)
 {
 	const FVector2D To = FVector2D(Point - Eye).GetSafeNormal();

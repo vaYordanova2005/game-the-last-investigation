@@ -7,6 +7,7 @@
 #include "EngineUtils.h"
 #include "FinaleEndActor.h"
 #include "FinaleSceneActor.h"
+#include "TrailerCameraActor.h"
 #include "RoomBuildLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/LightComponent.h"
@@ -81,6 +82,10 @@ void ARoomGameModeBase::BeginPlay()
 	else if (AFinaleEndActor::IsAsked())
 	{
 		GetWorld()->SpawnActor<AFinaleEndActor>();
+	}
+	if (ATrailerCameraActor::IsAsked())
+	{
+		GetWorld()->SpawnActor<ATrailerCameraActor>();
 	}
 	ScheduleHeadlessScreenshot();
 	if (FParse::Param(FCommandLine::Get(), TEXT("MenuCamera")))

@@ -1,0 +1,33 @@
+# The trailer's shots in the house, for ATrailerCameraActor (its header has the format).
+# name | seconds | lantern | fov | x y z yaw pitch | x y z yaw pitch | shake | events
+# USER (12-27): no scene that is a scare in the game (AHorrorDirectorActor's moments, the quiet ones too),
+# but for the hanged one, which stays. What is on the stairs and the picture falling are the trailer's own.
+
+# Slow, one room after another.
+hall     | 3.0 | 1 | 90 | -1400 470 -180 180 8 | -1560 455 -180 180 11 | 1 | 1.5:strike:180:30:90
+library  | 2.4 | 1 | 90 | -1470 1090 155 130 -5 | -1545 1230 155 120 -5 | 1 | 0.8:strike:90:30:70
+music    | 2.4 | 1 | 90 | -1390 -170 150 -130 -7 | -1460 -290 150 -138 -7 | 1 | 0.8:strike:-90:30:60
+kitchen  | 2.6 | 1 | 90 | -1390 -200 -185 -152 -9 | -1450 -245 -185 -154 -9 | 1 | 0.8:strike:-90:30:50
+wine     | 2.4 | 1 | 90 | -3200 550 -530 180 -6 | -3370 550 -530 180 -6 | 1 |
+darkroom | 2.4 | 0 | 90 | -3230 -110 -535 -100 -6 | -3250 -200 -535 -84 -6 | 1 |
+
+# Fast.
+slam     | 1.2 | 1 | 90 | -530 350 158 84 -6 | -530 360 158 84 -6 | 1 | -3.4:open:-568:548:100 0.40:slam:-568:548:100
+slam2    | 1.2 | 1 | 90 | -20 860 150 -92 -6 | -20 850 150 -92 -6 | 1 | -3.4:open:-40:560:100 0.40:slam:-40:560:100
+slam3    | 1.2 | 1 | 90 | -1545 150 -182 -92 -6 | -1545 140 -182 -92 -6 | 1 | -3.4:open:-1560:-75:-240 0.40:slam:-1560:-75:-240
+picture  | 1.4 | 1 | 90 | -560 480 158 -122 -4 | -563 476 158 -122 -8 | 1 | 0.3:picture:-640:330:160:0
+turn     | 1.0 | 1 | 95 | -560 440 158 5 -4 | -580 440 158 178 -3 | 2 |
+
+# Running.
+run      | 1.8 | 1 | 95 | -200 440 158 180 -6 | -1060 440 158 180 -3 | 2 |
+run2     | 1.6 | 1 | 95 | -3480 20 -532 0 -5 | -2680 20 -532 0 -3 | 2 |
+run3     | 1.4 | 1 | 95 | -1330 300 -182 172 2 | -1700 430 -182 178 10 | 2 |
+
+# The flame goes.
+dying    | 5.0 | 3 | 90 | -152 440 158 180 -5 | -212 440 158 180 -5 | 1 |
+hanged   | 1.6 | 2 | 70 | -745 445 150 180 3 | -760 445 150 180 3 | 1 | 0.20:strike:180:30:60 0.20:hanged 1.3:nobody
+
+# On the stairs, a strike at a time: nobody; somebody; nearer.
+stairs0  | 1.2 | 2 | 75 | -1640 440 -170 180 12 | -1650 440 -170 180 12 | 1 | 0.20:strike:180:30:120
+stairs1  | 1.2 | 2 | 75 | -1650 440 -170 180 12 | -1660 440 -170 180 12 | 1 | -1:figure:-2110:440:-170:-90 0.20:strike:180:30:120
+stairs2  | 1.2 | 2 | 75 | -1650 440 -170 180 12 | -1655 440 -170 180 12 | 1 | -1:figure:-1900:440:-270:-90 0.20:strike:180:30:120
