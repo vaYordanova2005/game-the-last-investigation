@@ -28,6 +28,13 @@ public:
 		UPointLightComponent* InNearLight = nullptr, float InNearIntensity = 0.f,
 		UPointLightComponent* InEyeFill = nullptr, float InEyeFillIntensity = 0.f);
 
+	/** How bright it burns, in candelas; the flicker keeps its share of it. For a scene in a lamplit room (AFinaleSceneActor). */
+	void SetBurn(float Candelas)
+	{
+		FlickerAmplitude *= Candelas / FMath::Max(BaseIntensity, 1.f);
+		BaseIntensity = Candelas;
+	}
+
 protected:
 	virtual void BeginPlay() override;
 

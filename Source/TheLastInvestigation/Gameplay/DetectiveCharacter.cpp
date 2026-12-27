@@ -463,8 +463,11 @@ void ADetectiveCharacter::Tick(float DeltaTime)
 		WakeRigDrop = WakeRigDrop < 0.05f ? 0.f : WakeRigDrop;
 	}
 	UpdateCrouchCamera(DeltaTime);
-	UpdatePickupOutlines(DeltaTime);
-	UpdateClockGlance(DeltaTime);
+	if (!bInScene)
+	{
+		UpdatePickupOutlines(DeltaTime);
+		UpdateClockGlance(DeltaTime);
+	}
 }
 
 void ADetectiveCharacter::UpdateLanternSway(float DeltaTime)
@@ -679,7 +682,7 @@ void ADetectiveCharacter::HandleLook(const FInputActionValue& Value)
 		}
 		return;
 	}
-	if (IsInputHeld() && !bInventoryOpen)
+	if (IsInputHeld() && !bInventoryOpen && !bSceneLook)
 	{
 		return;
 	}
@@ -795,7 +798,7 @@ void ADetectiveCharacter::HandleInventory(const FInputActionValue& Value)
 		CloseInventory();
 		return;
 	}
-	if (bWaking || IsExamining())
+	if (bInScene || bWaking || IsExamining())
 	{
 		return;
 	}
@@ -1257,7 +1260,7 @@ void ADetectiveCharacter::PutLanternDown()
 	for (TActorIterator<AMasterBedroomActor> It(GetWorld()); It; ++It)
 	{
 		Spot = It->LanternRestSpot();
-		RestYaw = It->GetActorRotation().Yaw + 205.f;
+		RestYaw = It->GetActorRotation().Yaw + LanternBedYaw;
 		bOnBed = true;
 		break;
 	}
@@ -1391,6 +1394,47 @@ void ADetectiveCharacter::UpdateWakeUp(float DeltaTime)
 			}
 		}
 	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// The finale.
+// ---------------------------------------------------------------------------------------------
+
+void ADetectiveCharacter::BeginScene()
+{
+	HoldForScene();
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	SetActorEnableCollision(false);
+	LanternMesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	bCarryingLantern = false;
+	HandMesh->SetVisibility(false);
+	// A film camera's shutter: half the frame open.
+	FPostProcessSettings& Film = FirstPersonCamera->PostProcessSettings;
+	Film.bOverride_MotionBlurAmount = true;
+	Film.MotionBlurAmount = 0.5f;
+	Film.bOverride_MotionBlurTargetFPS = true;
+	Film.MotionBlurTargetFPS = 24;
+	// Seen from across a lamplit room, not in his own hand: the room's lamps light it too.
+	LanternMesh->SetLightingChannels(true, false, true);
+}
+
+void ADetectiveCharacter::PoseForScene(const FVector& Eye, const FRotator& Look, float Fov)
+{
+	SetActorLocation(Eye - FVector(0.f, 0.f, EyeHeight));
+	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, EyeHeight));
+	FirstPersonCamera->SetFieldOfView(Fov);
+	if (AController* PC = GetController())
+	{
+		PC->SetControlRotation(Look);
+	}
+}
+
+void ADetectiveCharacter::SetSceneLanternLit(bool bLit, float Candelas)
+{
+	SetLanternLit(bLit);
+	EyeFillLight->SetVisibility(false);
+	LanternController->SetBurn(Candelas);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1544,7 +1588,7 @@ void ADetectiveCharacter::UseUpKey(FName KeyId)
 
 void ADetectiveCharacter::OpenInventory()
 {
-	if (bInventoryOpen || bWaking || IsExamining() || IsCodeEntryOpen())
+	if (bInScene || bInventoryOpen || bWaking || IsExamining() || IsCodeEntryOpen())
 	{
 		return;
 	}

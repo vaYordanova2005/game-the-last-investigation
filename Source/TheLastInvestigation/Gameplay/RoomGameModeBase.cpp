@@ -5,6 +5,10 @@
 #include "ExaminableInterface.h"
 #include "DetectiveCharacter.h"
 #include "EngineUtils.h"
+#include "FinaleEndActor.h"
+#include "FinaleSceneActor.h"
+#include "RoomBuildLibrary.h"
+#include "Kismet/GameplayStatics.h"
 #include "Components/LightComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Character.h"
@@ -51,6 +55,16 @@ void ARoomGameModeBase::EnsureRoomSpawned()
 	}
 }
 
+void ARoomGameModeBase::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	float From = 0.f;
+	bFinale = UGameplayStatics::HasOption(Options, AFinaleSceneActor::Option())
+		|| FParse::Param(FCommandLine::Get(), AFinaleSceneActor::Option())
+		|| FParse::Value(FCommandLine::Get(), TEXT("-Finale="), From);
+	RoomRestore::SetActive(bFinale);
+}
+
 void ARoomGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
@@ -60,6 +74,14 @@ void ARoomGameModeBase::BeginPlay()
 	GetWorld()->SpawnActor<AHouseSoundActor>();
 	// Every room has built its clues by now; the small ones become things he can pick up and look at.
 	GetWorldTimerManager().SetTimerForNextTick([World = GetWorld()]() { AClueActor::MakeSmallCluesExaminable(World); });
+	if (bFinale)
+	{
+		GetWorld()->SpawnActor<AFinaleSceneActor>();
+	}
+	else if (AFinaleEndActor::IsAsked())
+	{
+		GetWorld()->SpawnActor<AFinaleEndActor>();
+	}
 	ScheduleHeadlessScreenshot();
 	if (FParse::Param(FCommandLine::Get(), TEXT("MenuCamera")))
 	{
@@ -118,7 +140,11 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 		APlayerController* WakePC = GetWorld()->GetFirstPlayerController();
 		float WakeAt = 0.f;
 		ADetectiveCharacter* Waking = WakePC ? Cast<ADetectiveCharacter>(WakePC->GetPawn()) : nullptr;
-		if (Waking && FParse::Value(FCommandLine::Get(), TEXT("-RoomShotWake="), WakeAt))
+		if (bFinale)
+		{
+			// -Finale=<seconds> holds the scene's own camera there (AFinaleSceneActor).
+		}
+		else if (Waking && FParse::Value(FCommandLine::Get(), TEXT("-RoomShotWake="), WakeAt))
 		{
 			// -RoomShotWake=<seconds>: a still of the opening, held that far into the waking.
 			Waking->SetActorLocationAndRotation(AInvestigationRoomActor::GetFirstWakeLocation(), FRotator::ZeroRotator);
@@ -545,7 +571,7 @@ void ARoomGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController
 		// The game begins with him coming to on the floor under the hanged man. Not when he is
 		// started elsewhere, nor in a -RoomShot (which shows the waking only with -RoomShotWake).
 		float ShotSeconds = 0.f;
-		const bool bWake = !bMoved && !FParse::Param(FCommandLine::Get(), TEXT("NoWake"))
+		const bool bWake = !bMoved && !bFinale && !AFinaleEndActor::IsAsked() && !FParse::Param(FCommandLine::Get(), TEXT("NoWake"))
 			&& !FParse::Value(FCommandLine::Get(), TEXT("-RoomShot="), ShotSeconds);
 		if (bWake)
 		{

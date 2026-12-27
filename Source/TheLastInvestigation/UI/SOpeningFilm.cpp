@@ -40,6 +40,8 @@ void SOpeningFilm::Construct(const FArguments& InArgs)
 {
 	FilmTime = InArgs._FilmTime;
 	Skipped = InArgs._OnSkipped;
+	bLines = InArgs._bLines;
+	bCovered = !InArgs._bOverGame;
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 
 	ChildSlot
@@ -49,6 +51,7 @@ void SOpeningFilm::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot()
 		[
 			SNew(SImage).Image(White).ColorAndOpacity(FLinearColor::Black)
+			.Visibility_Lambda([this] { return bCovered ? EVisibility::Visible : EVisibility::Hidden; })
 		]
 
 		+ SOverlay::Slot()
@@ -136,7 +139,7 @@ void SOpeningFilm::Construct(const FArguments& InArgs)
 
 const FOpeningLine* SOpeningFilm::GetLine(float& OutOpacity) const
 {
-	const float Now = FilmTime.Get(-1.f);
+	const float Now = bLines ? FilmTime.Get(-1.f) : -1.f;
 	for (const FOpeningLine& Line : OpeningLines())
 	{
 		if (Now >= Line.At && Now < Line.At + Line.Seconds)
@@ -153,6 +156,7 @@ void SOpeningFilm::Tick(const FGeometry& AllottedGeometry, const double InCurren
 {
 	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
 	const float Step = FMath::Min(InDeltaTime, 0.05f);
+	bCovered |= FilmTime.Get(-1.f) >= 0.f;
 	HintLeft = bHolding ? OpeningHintSeconds : FMath::Max(0.f, HintLeft - Step);
 	if (!bSkipping)
 	{

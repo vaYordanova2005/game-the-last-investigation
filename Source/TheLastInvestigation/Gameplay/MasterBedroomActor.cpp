@@ -984,7 +984,7 @@ void AMasterBedroomActor::Tick(float DeltaSeconds)
 	HangTime += DeltaSeconds;
 	const float Turn = 11.f * FMath::Sin(HangTime * UE_TWO_PI / 26.f) + 3.5f * FMath::Sin(HangTime * UE_TWO_PI / 9.3f + 1.f);
 	const float Sway = 0.35f * FMath::Sin(HangTime * UE_TWO_PI / 3.1f);
-	HangPivot->SetRelativeRotation(FRotator(Sway, HangedManYaw + Turn, 0.3f * FMath::Sin(HangTime * UE_TWO_PI / 3.7f + 0.6f)));
+	HangPivot->SetRelativeRotation(FRotator(Sway, HeldHangYaw.Get(HangedManYaw + Turn), 0.3f * FMath::Sin(HangTime * UE_TWO_PI / 3.7f + 0.6f)));
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,5 +1,14 @@
 #include "FinaleTVActor.h"
+#include "RoomBuildLibrary.h"
+#include "TimerManager.h"
+#include "ImageUtils.h"
 #include "DetectiveCharacter.h"
+#include "FinaleSceneActor.h"
+#include "HouseSoundActor.h"
+#include "StormWindowActor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "KeyPickupActor.h"
 #include "Components/BoxComponent.h"
 #include "Components/RectLightComponent.h"
@@ -32,11 +41,20 @@ namespace
 	constexpr float FinaleSnowSeconds = 3.5f;
 	/** Seconds of snow between the right code and the recording. */
 	constexpr float FinaleTuneSeconds = 2.5f;
+	/** After the right code: seconds of snow to the strike, to black, and to loading the finale's house. */
+	constexpr float FinaleLeaveStrike = 1.6f;
+	constexpr float FinaleLeaveBlack = 1.95f;
+	constexpr float FinaleLeaveLoad = 4.5f;
 	/** How often the set looks at whether the case file has been taken. */
 	constexpr float FinalePollSeconds = 0.25f;
 	/** The screen's emission (M_RoomStainedGlass's Intensity) for the painted pictures and for the recording. */
 	constexpr float FinaleScreenGlow = 1.6f;
 	constexpr float FinaleMovieGlow = 4.5f;
+	/** In the whole house the lamps are lit against it. */
+	float ScreenLift()
+	{
+		return RoomRestore::IsActive() ? 9.f : 1.f;
+	}
 	/** The light the screen throws into the room at full white, in candelas, and how far it reaches. */
 	constexpr float FinaleLightCandelas = 60.f;
 	constexpr float FinaleLightReach = 1100.f;
@@ -230,7 +248,7 @@ void AFinaleTVActor::BeginPlay()
 	if (UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RoomStainedGlass.M_RoomStainedGlass")))
 	{
 		ScreenMat = UMaterialInstanceDynamic::Create(Parent, this);
-		ScreenMat->SetScalarParameterValue(TEXT("Intensity"), FinaleScreenGlow);
+		ScreenMat->SetScalarParameterValue(TEXT("Intensity"), FinaleScreenGlow * ScreenLift());
 		Screen->SetMaterial(0, ScreenMat);
 	}
 	else
@@ -253,7 +271,7 @@ void AFinaleTVActor::BeginPlay()
 
 	Sound->SetMediaPlayer(MediaPlayer);
 
-	// -FinaleTV=on | playing | once: the set in that state from the start, for a -RoomShot.
+	// -FinaleTV=on | playing | once | code (the right code typed after four seconds, and so the finale): the set in that state from the start, for a -RoomShot.
 	FString Shot;
 	if (FParse::Value(FCommandLine::Get(), TEXT("FinaleTV="), Shot))
 	{
@@ -267,6 +285,16 @@ void AFinaleTVActor::BeginPlay()
 		else if (Shot.Equals(TEXT("on"), ESearchCase::IgnoreCase))
 		{
 			TurnOn();
+		}
+		else if (Shot.Equals(TEXT("code"), ESearchCase::IgnoreCase) && !RoomRestore::IsActive())
+		{
+			TurnOn();
+			FTimerHandle Typed;
+			GetWorldTimerManager().SetTimer(Typed, FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				State = EFinaleTVState::AskingCode;
+				SubmitCode(TArray<int32>(FinaleTV::CaseNumber, UE_ARRAY_COUNT(FinaleTV::CaseNumber)));
+			}), 4.f, false);
 		}
 	}
 }
@@ -311,12 +339,102 @@ bool AFinaleTVActor::SubmitCode(const TArray<int32>& Digits)
 		WrongFlash = 0.8f;
 		return false;
 	}
-	Tune();
+	LeaveForFinale();
 	return true;
+}
+
+void AFinaleTVActor::PlayReport()
+{
+	TurnOn();
+	Tune();
+}
+
+void AFinaleTVActor::ShowSnow()
+{
+	TurnOn();
+	State = EFinaleTVState::After;
+}
+
+void AFinaleTVActor::SkipReport()
+{
+	if (State == EFinaleTVState::Playing && MediaPlayer)
+	{
+		Stop();
+	}
+}
+
+void AFinaleTVActor::LeaveForFinale()
+{
+	UE_LOG(LogTemp, Log, TEXT("FinaleTV: the right code"));
+	State = EFinaleTVState::Leaving;
+	StateTime = 0.f;
+	PaintClock = 0.f;
+	if (ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+	{
+		Detective->HoldForScene();
+	}
+}
+
+void AFinaleTVActor::TickLeaving(float Before)
+{
+	const auto Passed = [this, Before](float At) { return Before < At && StateTime >= At; };
+	if (Passed(FinaleLeaveStrike))
+	{
+		for (TActorIterator<AStormWindowActor> It(GetWorld()); It; ++It)
+		{
+			if (It->IsLead())
+			{
+				It->StrikeNow();
+			}
+		}
+		AHouseSoundActor::PlayHeld(this, TEXT("thunder_near"), 1.f);
+	}
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (StateTime >= FinaleLeaveBlack && PC && PC->PlayerCameraManager)
+	{
+		PC->PlayerCameraManager->SetManualCameraFade(1.f, FLinearColor::Black, false);
+	}
+	if (Passed(FinaleLeaveLoad))
+	{
+		// The same level again, built as the house was before anything happened in it.
+		UGameplayStatics::OpenLevel(this, FName(TEXT("Room01")), true, AFinaleSceneActor::Option());
+	}
+}
+
+void AFinaleTVActor::ShowStill()
+{
+	const int32 Wanted = 1 + FMath::FloorToInt(StateTime * 24.f + 0.01f);
+	if (Wanted == StillShown)
+	{
+		return;
+	}
+	StillShown = Wanted;
+	UTexture2D* Next = FImageUtils::ImportFileAsTexture2D(StillsFolder / FString::Printf(TEXT("news_%04d.jpg"), Wanted));
+	if (!Next)
+	{
+		HandleEndReached();
+		return;
+	}
+	ShowOnScreen(Next);
+	if (Still)
+	{
+		// Eight hundred of these would push the house's own textures off the card.
+		Still->ReleaseResource();
+		Still->MarkAsGarbage();
+	}
+	Still = Next;
 }
 
 void AFinaleTVActor::Tune()
 {
+	if (FParse::Value(FCommandLine::Get(), TEXT("FinaleNews="), StillsFolder))
+	{
+		State = EFinaleTVState::Tuning;
+		StateTime = 0.f;
+		PaintClock = 0.f;
+		ShowOnScreen(SnowTexture);
+		return;
+	}
 	const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / FinaleTV::MoviePath);
 	if (!IFileManager::Get().FileExists(*Path))
 	{
@@ -347,10 +465,13 @@ void AFinaleTVActor::Play()
 	MediaPlayer->Play();
 	State = EFinaleTVState::Playing;
 	StateTime = 0.f;
-	ShowOnScreen(MediaTexture);
+	if (StillsFolder.IsEmpty())
+	{
+		ShowOnScreen(MediaTexture);
+	}
 	if (ScreenMat)
 	{
-		ScreenMat->SetScalarParameterValue(TEXT("Intensity"), FinaleMovieGlow);
+		ScreenMat->SetScalarParameterValue(TEXT("Intensity"), FinaleMovieGlow * ScreenLift());
 	}
 	Sound->Start();
 	UE_LOG(LogTemp, Log, TEXT("FinaleTV: playing %s"), FinaleTV::MoviePath);
@@ -366,7 +487,7 @@ void AFinaleTVActor::Stop()
 	ShowOnScreen(SnowTexture);
 	if (ScreenMat)
 	{
-		ScreenMat->SetScalarParameterValue(TEXT("Intensity"), FinaleScreenGlow);
+		ScreenMat->SetScalarParameterValue(TEXT("Intensity"), FinaleScreenGlow * ScreenLift());
 	}
 }
 
@@ -416,18 +537,27 @@ void AFinaleTVActor::Tick(float DeltaTime)
 		return;
 	}
 
+	const float Before = StateTime;
 	StateTime += DeltaTime;
+	if (State == EFinaleTVState::Leaving)
+	{
+		TickLeaving(Before);
+	}
 	WrongFlash = FMath::Max(WrongFlash - DeltaTime, 0.f);
 	if (State == EFinaleTVState::Static && StateTime >= FinaleSnowSeconds)
 	{
 		State = EFinaleTVState::AskingCode;
 		StateTime = 0.f;
 	}
-	else if (State == EFinaleTVState::Tuning && StateTime >= FinaleTuneSeconds && MediaPlayer->IsReady())
+	else if (State == EFinaleTVState::Tuning && StateTime >= FinaleTuneSeconds && (!StillsFolder.IsEmpty() || MediaPlayer->IsReady()))
 	{
 		Play();
 	}
 
+	if (State == EFinaleTVState::Playing && !StillsFolder.IsEmpty())
+	{
+		ShowStill();
+	}
 	if (State != EFinaleTVState::Playing)
 	{
 		PaintClock -= DeltaTime;

@@ -156,6 +156,7 @@ void AHouseSoundActor::Play(const UObject* Context, const TCHAR* Name, const FVe
 	Audio->AttenuationOverrides.AttenuationShape = EAttenuationShape::Sphere;
 	Audio->AttenuationOverrides.AttenuationShapeExtents = FVector(200.f, 0.f, 0.f);
 	Audio->AttenuationOverrides.FalloffDistance = Falloff;
+	UE_LOG(LogTemp, Verbose, TEXT("House sound %s %.3f %.0f %.0f %.0f %.2f %.0f"), *Wave->GetName(), House->GetWorld()->GetTimeSeconds(), At.X, At.Y, At.Z, Volume, Falloff);
 	Audio->SetWorldLocation(At);
 	Audio->RegisterComponent();
 	Audio->Play();

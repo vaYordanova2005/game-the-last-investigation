@@ -75,6 +75,19 @@ public:
 	void BeginWakeUp(float StartAt = 0.f, bool bHold = false);
 	bool IsWakingUp() const { return bWaking; }
 
+	/** The finale has him: no input, no prompts. For good; the level is loaded again after it. */
+	void HoldForScene() { bInScene = true; }
+	bool IsInScene() const { return bInScene; }
+	/** HoldForScene, and he is only the camera (AFinaleSceneActor): he does not walk or collide, his hand is hidden, and the lantern is the scene's to place. */
+	void BeginScene();
+	/** The eye, the way it looks, and the lens. */
+	void PoseForScene(const FVector& Eye, const FRotator& Look, float Fov);
+	/** The mouse turns the camera though the scene holds everything else (-FinaleDirector). */
+	bool bSceneLook = false;
+	/** The lantern in a scene: its flame and lights without the one at the eye, burning at Candelas. */
+	void SetSceneLanternLit(bool bLit, float Candelas);
+	UStaticMeshComponent* GetLanternMesh() const { return LanternMesh; }
+
 	/**
 	 * Sets the lantern down, gone out, on the edge of the bed (AMasterBedroomActor::LanternRestSpot),
 	 * hides the hand and leaves an ALanternPickupActor there for E. The waking does it.
@@ -194,7 +207,7 @@ private:
 	void TryCode();
 	void EndCodeEntry();
 	/** Whatever stops him moving and looking: waking, the inventory, the code screen. */
-	bool IsInputHeld() const { return bWaking || bInventoryOpen || IsCodeEntryOpen(); }
+	bool IsInputHeld() const { return bInScene || bWaking || bInventoryOpen || IsCodeEntryOpen(); }
 	void UpdateCrouchCamera(float DeltaTime);
 	void UpdateWakeUp(float DeltaTime);
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
@@ -376,6 +389,7 @@ private:
 	/** Lit at least once since he woke: the L hint is shown until then. */
 	bool bLanternEverLit = true;
 
+	bool bInScene = false;
 	bool bWaking = false;
 	bool bWakeHold = false;
 	float WakeTime = 0.f;
@@ -464,6 +478,8 @@ public:
 	static constexpr float GripUp = -15.f;
 	/** The hand's turn about the vertical: the bail's wire runs forward and a little left, the forearm back off the frame's lower-left corner. */
 	static constexpr float HandYaw = -45.f;
+	/** How the lantern is turned where it stands on the bed, off the bedroom's own yaw. */
+	static constexpr float LanternBedYaw = 205.f;
 	/** The wick's top under the bail's top: make_lantern.py, FLAME_ROOT (BAIL_TOP - WICK_TOP). */
 	static constexpr float LanternFlameRoot = 24.7f;
 	/** Bail top to the lantern's middle of mass, for the swing: about the middle of the globe. */

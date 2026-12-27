@@ -21,6 +21,8 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void Interact(AActor* Interactor) override;
 	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
+	/** Opens, locked or not, as if pushed: the finale (AFinaleSceneActor). */
+	void SwingOpen();
 
 	UPROPERTY(EditAnywhere, Category = "Door")
 	bool bIsLocked = true;
