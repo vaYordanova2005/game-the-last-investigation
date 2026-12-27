@@ -593,7 +593,11 @@ void AGrandStaircaseActor::BuildShell(FRoomBuilder& Build)
 		}
 	};
 	// The vestibule behind the front door is only ever seen through the gaps in the boards.
-	BackRoom(FVector(EastX() + T, Setup.CenterY, 0.f), FVector(1.f, 0.f, 0.f), 110.f, 160.f, 270.f);
+	// Explored, the door stands open on the night, which AFrontDoorActor builds there.
+	if (!ExploreMode::IsActive())
+	{
+		BackRoom(FVector(EastX() + T, Setup.CenterY, 0.f), FVector(1.f, 0.f, 0.f), 110.f, 160.f, 270.f);
+	}
 
 	// Thresholds through the wall in every doorway, and a deeper stone one at the front door.
 	Build.Box(FVector(SideDoorX(), NorthY() - T * 0.5f, GroundZ + 1.f), FRotator::ZeroRotator, FVector(SideDoorHalf * 2.f, T + 4.f, 4.f), MatOakDark);
@@ -1325,11 +1329,16 @@ void AGrandStaircaseActor::BuildWallFinish(FRoomBuilder& Build)
 		// The door itself: the black double door that is the house's front door, seen from inside. It
 		// is never opened, so it is a model in the wall, with a blocker where the leaves are.
 		const FVector DoorAt(EastX() + Setup.WallThickness * 0.5f, Setup.CenterY, GroundZ);
-		if (UStaticMeshComponent* Door = Build.Prop(TEXT("exterior_front_door"), DoorAt, FRotator(0.f, -90.f, 0.f), 0.f, false))
+		// Unless the house is explored: then it stands open, and he goes out by it.
+		if (ExploreMode::IsActive())
+		{
+			AMansionExteriorActor::BuildOpenFrontDoor(Build, this, DoorAt);
+		}
+		else if (UStaticMeshComponent* Door = Build.Prop(TEXT("exterior_front_door"), DoorAt, FRotator(0.f, -90.f, 0.f), 0.f, false))
 		{
 			AMansionExteriorActor::DressFrontDoor(Door, this);
 		}
-		if (UStaticMeshComponent* Blocker = Build.Box(DoorAt + FVector(0.f, 0.f, AMansionExteriorActor::DoorUnitHeight * 0.5f), FRotator::ZeroRotator,
+		if (UStaticMeshComponent* Blocker = ExploreMode::IsActive() ? nullptr : Build.Box(DoorAt + FVector(0.f, 0.f, AMansionExteriorActor::DoorUnitHeight * 0.5f), FRotator::ZeroRotator,
 			FVector(Setup.WallThickness, AMansionExteriorActor::DoorUnitWidth, AMansionExteriorActor::DoorUnitHeight), MatShell, true))
 		{
 			Blocker->SetHiddenInGame(true);

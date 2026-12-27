@@ -1815,6 +1815,71 @@ def build_dust_master():
     unreal.log("Built " + DUST_PATH)
 
 
+DOOR_VIEW_PATH = MATERIAL_PACKAGE + "/M_RoomDoorView"
+
+# The pictures were taken level, straight along X, 90 degrees across at 16:9 (tan = 1 and 9/16).
+DOOR_VIEW_CODE = """
+float3 d = WP - Eye;
+float along = max(d.x * Way, 0.5);
+float3 hit = Eye + d * ((Far + (At.x - Eye.x) * Way) / along) - At;
+float2 uv = float2(0.5 + 0.5 * Way * hit.y / Far, 0.5 - 0.5 * hit.z / Far * 16.0 / 9.0);
+float2 past = max(abs(uv - 0.5) - 0.5, 0.0);
+float3 seen = Texture2DSampleLevel(Map, MapSampler, clamp(uv, 0.002, 0.998), 0).rgb;
+return seen * Glow / (1.0 + 8.0 * dot(past, 1.0));
+"""
+
+
+def build_door_view_master():
+    """
+    M_RoomDoorView: what is seen through the front door standing open (AFrontDoorActor). Unlit; a picture of
+    the other side laid by the direction it is looked at from, as if it stood Far away, and not by the sheet it
+    is on: he walks past the door and it moves behind the jambs. Past its edges it goes on and darkens.
+    The pictures are stills of the game, kept as Art/Source/Generated/door_view_out.png and door_view_in.png:
+        Saved/shot.ps1 "-Explore -DustGlow=0 -RoomShotNoLantern -FullQuality -RoomShotFly
+            -ExecCmds='ShowFlag.Translucency 0,ShowFlag.Tonemapper 0' -RoomShotY=440 -RoomShotZ=-248
+            -RoomShotPitch=7" with -RoomShotX=420 -RoomShotYaw=-128 (out), -RoomShotX=-1272 -RoomShotYaw=52 (in)
+    """
+    out = import_generated_color("door_view_out.png", "T_door_view_out", True, unreal.TextureCompressionSettings.TC_BC7)
+    inside = import_generated_color("door_view_in.png", "T_door_view_in", True, unreal.TextureCompressionSettings.TC_BC7)
+    if not (out and inside):
+        return
+    if ASSET_LIB.does_asset_exist(DOOR_VIEW_PATH):
+        ASSET_LIB.delete_asset(DOOR_VIEW_PATH)
+    material = ASSET_TOOLS.create_asset("M_RoomDoorView", MATERIAL_PACKAGE, unreal.Material, unreal.MaterialFactoryNew())
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+
+    def scalar(name, value, y):
+        node = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionScalarParameter, -900, y)
+        node.set_editor_property("parameter_name", name)
+        node.set_editor_property("default_value", value)
+        return node
+
+    picture = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionTextureObjectParameter, -900, -300)
+    picture.set_editor_property("parameter_name", "ViewMap")
+    picture.set_editor_property("texture", out)
+    picture.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    taken = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -900, 0)
+    taken.set_editor_property("parameter_name", "From")
+    names = ["Map", "WP", "Eye", "At", "Way", "Far", "Glow"]
+    seen = custom_node(material, DOOR_VIEW_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT3, names, -400, 0)
+    sources = {
+        "Map": picture,
+        "WP": MAT_LIB.create_material_expression(material, unreal.MaterialExpressionWorldPosition, -900, -200),
+        "Eye": MAT_LIB.create_material_expression(material, unreal.MaterialExpressionCameraPositionWS, -900, -100),
+        "At": taken,
+        "Way": scalar("Way", 1.0, 150),
+        "Far": scalar("Far", 3000.0, 250),
+        "Glow": scalar("Intensity", 1.0, 350),
+    }
+    for name in names:
+        MAT_LIB.connect_material_expressions(sources[name], "", seen, name)
+    MAT_LIB.connect_material_property(seen, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MAT_LIB.recompile_material(material)
+    ASSET_LIB.save_loaded_asset(material)
+    unreal.log("Built " + DOOR_VIEW_PATH)
+
+
 def stage_requested():
     """-ArtStage=<name> on the command line, or None for the whole pipeline.
 
@@ -2012,6 +2077,7 @@ STANDALONE_STAGES = {
     "storm": build_storm_masters,
     "rain": build_rain_master,
     "dust": build_dust_master,
+    "doorview": build_door_view_master,
     "outline": build_outline_master,
 }
 

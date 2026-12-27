@@ -36,6 +36,7 @@ import os
 import random
 import sys
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -178,8 +179,11 @@ def knob(part, x, z, y_face, side):
           Matrix.Translation((x, y_face, z)) @ Matrix.Rotation(math.radians(-90.0 * side), 4, "X"), sides=20)
 
 
-def front_door():
-    """The black double door in its frame, with the fanlight over it. See the module docstring."""
+def front_door(piece="whole"):
+    """The black double door in its frame, with the fanlight over it. See the module docstring.
+
+    piece: the whole of it, shut, or for the door that stands open while the house is explored its
+    "frame", or one "left" or "right" leaf with its origin on its hinges."""
     paint = Part("Paint", bevel=0.25)
     fields = Part("Paint", bevel=0.9, segments=2, angle=30.0)
     bead = Part("Paint")
@@ -190,6 +194,13 @@ def front_door():
     half = DOOR_UNIT_W * 0.5
     inner = half - FRAME
     t = WALL_T * 0.5
+    everything = [paint, fields, bead, brass, shadow, glass, iron]
+
+    def hinged(sx):
+        """The leaf alone: what the frame put in is taken out before the leaf is built (see below)."""
+        for part in everything:
+            bmesh.ops.translate(part.bm, vec=(-sx * (inner - 0.6), -(LEAF_Y - LEAF_T / 2 - 0.9), 0.0), verts=part.bm.verts)
+        return everything
 
     # The frame: jambs and head lining the opening through the wall, the transom between the leaves
     # and the fanlight, and stops the leaves shut against.
@@ -267,8 +278,17 @@ def front_door():
     lx0, lx1 = -inner + LEAF_GAP, -LEAF_GAP
     rx0, rx1 = LEAF_GAP, inner - LEAF_GAP
     parts = (paint, fields, bead, brass, shadow)
-    leaf(parts, lx0, lx1, lambda a, b: left_outer(a, b), lambda a, b: left_inner(a, b))
-    leaf(parts, rx0, rx1, lambda a, b: right_outer(a, b), lambda a, b: right_inner(a, b))
+    if piece in ("left", "right"):
+        for part in everything:
+            part.bm.clear()
+    if piece in ("whole", "left"):
+        leaf(parts, lx0, lx1, lambda a, b: left_outer(a, b), lambda a, b: left_inner(a, b))
+    if piece in ("whole", "right"):
+        leaf(parts, rx0, rx1, lambda a, b: right_outer(a, b), lambda a, b: right_inner(a, b))
+    if piece == "left":
+        return hinged(-1.0)
+    if piece == "right":
+        return hinged(1.0)
 
     # Hinges, three a leaf, knuckles on the inner face at the outer stiles.
     for sx in (-1.0, 1.0):
@@ -424,6 +444,9 @@ def shutter(width, height, seed):
 
 MODELS = [
     ("exterior_front_door", front_door),
+    ("exterior_front_door_frame", lambda: front_door("frame")),
+    ("exterior_front_door_left", lambda: front_door("left")),
+    ("exterior_front_door_right", lambda: front_door("right")),
     ("exterior_finial", finial),
     ("exterior_spire", spire),
     ("exterior_chimney_pot", chimney_pot),

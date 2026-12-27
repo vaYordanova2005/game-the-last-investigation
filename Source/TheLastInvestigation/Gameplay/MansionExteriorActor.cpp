@@ -732,6 +732,33 @@ void AMansionExteriorActor::DressFrontDoor(UStaticMeshComponent* Door, AActor* O
 	ExtDressSlots(Door, { { TEXT("Paint"), Paint }, { TEXT("Brass"), Brass }, { TEXT("Glass"), Glass }, { TEXT("Shadow"), Shadow }, { TEXT("Iron"), Iron } });
 }
 
+void AMansionExteriorActor::BuildOpenFrontDoor(FRoomBuilder& Build, AActor* Owner, const FVector& At)
+{
+	const FRotator Facing(0.f, -90.f, 0.f);
+	if (UStaticMeshComponent* Frame = Build.Prop(TEXT("exterior_front_door_frame"), At, Facing, 0.f, false))
+	{
+		DressFrontDoor(Frame, Owner);
+	}
+	// The hinges' line in the model's frame (Tools/make_exterior.py: hinged()), and one leaf's width.
+	const float HingeX = DoorUnitWidth * 0.5f - 8.f - 0.6f;
+	const float HingeY = -1.65f;
+	const float LeafWidth = 79.f;
+	for (const float Side : { -1.f, 1.f })
+	{
+		// Neither pushed quite as far as the other: the wind has them.
+		const FRotator Turn(0.f, Facing.Yaw + Side * (Side < 0.f ? 101.f : 94.f), 0.f);
+		const FVector Hinge = At + Facing.RotateVector(FVector(Side * HingeX, HingeY, 0.f));
+		if (UStaticMeshComponent* Leaf = Build.Prop(Side < 0.f ? TEXT("exterior_front_door_left") : TEXT("exterior_front_door_right"), Hinge, Turn, 0.f, false))
+		{
+			DressFrontDoor(Leaf, Owner);
+		}
+		if (UStaticMeshComponent* Blocker = Build.Box(Hinge + Turn.RotateVector(FVector(-Side * LeafWidth * 0.5f, 0.f, 110.f)), Turn, FVector(LeafWidth, 6.f, 220.f), Build.Flat(FLinearColor::Black, 1.f)))
+		{
+			WalkOnly(Blocker);
+		}
+	}
+}
+
 void AMansionExteriorActor::BuildExterior()
 {
 	if (!Forest)
@@ -1442,11 +1469,19 @@ void AMansionExteriorActor::BuildExterior()
 
 		// The door, shut, and boarded over from outside: the boards that were across it in the hall.
 		// Behind it, the dark of the passage, so no crack round a leaf shows the night through the house.
-		Dress.Box(Dark, FVector(EastFace - 24.f, FrontDoorY, GroundFloorZ + DoorUnitHeight * 0.5f), FQuat::Identity, FVector(4.f, DoorUnitWidth, DoorUnitHeight), 100.f);
+		// While the house is explored it stands open, on a view of the hall (AFrontDoorActor).
 		const FVector DoorAt(EastFace - 10.f, FrontDoorY, GroundFloorZ);
-		if (UStaticMeshComponent* Door = Build.Prop(TEXT("exterior_front_door"), DoorAt, FRotator(0.f, -90.f, 0.f), 0.f, false))
+		if (ExploreMode::IsActive())
 		{
-			DressFrontDoor(Door, this);
+			BuildOpenFrontDoor(Build, this, DoorAt);
+		}
+		else
+		{
+			Dress.Box(Dark, FVector(EastFace - 24.f, FrontDoorY, GroundFloorZ + DoorUnitHeight * 0.5f), FQuat::Identity, FVector(4.f, DoorUnitWidth, DoorUnitHeight), 100.f);
+			if (UStaticMeshComponent* Door = Build.Prop(TEXT("exterior_front_door"), DoorAt, FRotator(0.f, -90.f, 0.f), 0.f, false))
+			{
+				DressFrontDoor(Door, this);
+			}
 		}
 		struct FPlank { float Z; float Roll; float Length; float Height; };
 		const FPlank Planks[] = {
@@ -1742,8 +1777,19 @@ void AMansionExteriorActor::BuildExterior()
 		if (F.Z0 < ExtPlinthTop)
 		{
 			const float Out = Skin + 12.f;
-			const FVector C = F.At((F.U0 + F.U1) * 0.5f, ExtWallFoot + 200.f, F.bTurret ? Skin : Out * 0.5f);
-			Solid(C, ExtOnWall(F), FVector(F.U1 - F.U0 + (F.bTurret ? 0.f : Out * 2.f), F.bTurret ? 24.f : Out, 400.f), Brick);
+			const float Past = F.bTurret ? 0.f : Out;
+			auto Run = [&](float U0, float U1)
+			{
+				Solid(F.At((U0 + U1) * 0.5f, ExtWallFoot + 200.f, F.bTurret ? Skin : Out * 0.5f), ExtOnWall(F), FVector(U1 - U0, F.bTurret ? 24.f : Out, 400.f), Brick);
+			};
+			if (&F == &Facades[WingEast])
+			{
+				// Either side of the front door, which stands open.
+				Run(F.U0 - Past, -FrontDoorY - DoorUnitWidth * 0.5f + 8.f);
+				Run(-FrontDoorY + DoorUnitWidth * 0.5f - 8.f, F.U1 + Past);
+				continue;
+			}
+			Run(F.U0 - Past, F.U1 + Past);
 		}
 	}
 	// The two stacks that stand out of the walls, the porch and its posts.
@@ -1775,14 +1821,7 @@ void AMansionExteriorActor::BuildExterior()
 	}
 
 	// In and out by the front door.
-	FVector Spot;
-	FRotator Look;
-	GetInsideFrontDoor(Spot, Look);
-	const FVector Reach(5.f, DoorUnitWidth * 0.5f, DoorUnitHeight * 0.4f);
-	const float DoorMid = GroundFloorZ + DoorUnitHeight * 0.42f;
-	AFrontDoorActor::SpawnAt(this, FVector(BlockEastFace - 26.f, FrontDoorY, DoorMid), Reach,
-		FVector(EastFace + 95.f, FrontDoorY, GroundFloorZ + 92.f), 0.f, NSLOCTEXT("FrontDoor", "Out", "[E] Go outside"));
-	AFrontDoorActor::SpawnAt(this, FVector(EastFace + 14.f, FrontDoorY, DoorMid), Reach, Spot, Look.Yaw, NSLOCTEXT("FrontDoor", "In", "[E] Go inside"));
+	AFrontDoorActor::SpawnBoth(this, FVector(BlockEastFace - 10.f, FrontDoorY, GroundFloorZ), FVector(EastFace - 10.f, FrontDoorY, GroundFloorZ));
 	UE_LOG(LogTemp, Log, TEXT("Exterior: open to walk round, %d trees in reach"), Trunks);
 }
 

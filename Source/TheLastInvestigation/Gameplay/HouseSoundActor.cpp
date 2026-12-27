@@ -1,5 +1,7 @@
 #include "HouseSoundActor.h"
+#include "ExploreMode.h"
 #include "InvestigationSettings.h"
+#include "MansionExteriorActor.h"
 #include "StormWindowActor.h"
 #include "Components/AudioComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -213,6 +215,11 @@ void AHouseSoundActor::FindHouse()
 			Storm = *It;
 			HeardStrike = It->GetStrikeCount();
 		}
+	}
+	// Explored, the front door stands open on the storm.
+	if (ExploreMode::IsActive())
+	{
+		Windows.Add(FVector(AMansionExteriorActor::BlockEastFace, AMansionExteriorActor::FrontDoorY, AMansionExteriorActor::GroundFloorZ + 110.f));
 	}
 	// The carpets and runners are all flat sheets of cloth (FRoomBuilder::Cloth) with nothing to
 	// stand on: he walks on the floor under them.

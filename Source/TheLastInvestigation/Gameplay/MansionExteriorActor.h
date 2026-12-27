@@ -6,6 +6,7 @@
 
 class AStormForestActor;
 class USceneComponent;
+class FRoomBuilder;
 class UStaticMeshComponent;
 class UMaterialInterface;
 class UPrimitiveComponent;
@@ -83,6 +84,8 @@ public:
 
 	/** The front door model's slots, for anybody placing it (the stair hall does). */
 	static void DressFrontDoor(UStaticMeshComponent* Door, AActor* Owner);
+	/** The same door standing open inwards, while the house is explored: its frame and its two leaves. At is where the shut one would stand. */
+	static void BuildOpenFrontDoor(FRoomBuilder& Build, AActor* Owner, const FVector& At);
 
 	/** Whether a point is inside the house's walls (the two blocks and the turret), in plan. */
 	static bool IsInHouse(float X, float Y, float Margin = 0.f);

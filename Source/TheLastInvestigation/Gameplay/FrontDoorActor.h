@@ -2,38 +2,48 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "InteractableInterface.h"
 #include "FrontDoorActor.generated.h"
 
-class UBoxComponent;
+class UMaterialInstanceDynamic;
+class USpotLightComponent;
 
 /**
- * One face of the house's front door, while the house is explored (ExploreMode): E takes him through to the
- * other, over black. The passage between the hall's door and the one in the porch is not built. Only a box to
- * aim at; the door itself is a model in the wall.
+ * The house's front door while the house is explored (ExploreMode), one of its two ends: the hall's, and the
+ * porch's. Both stand open. The passage between them is not built: what is seen through each is a picture of
+ * the other side, laid by the direction it is looked at from (M_RoomDoorView), and walking in over the sill
+ * takes him to the same step of the other door, over a blink of black.
  */
 UCLASS()
-class AFrontDoorActor : public AActor, public IInteractableInterface
+class AFrontDoorActor : public AActor
 {
 	GENERATED_BODY()
 
 public:
 	AFrontDoorActor();
 
-	/** At the middle of the door's face, HalfSize its box. To is where he then stands (the pawn's origin) and Yaw the way he looks. */
-	static AFrontDoorActor* SpawnAt(AActor* Owner, const FVector& At, const FVector& HalfSize, const FVector& To, float Yaw, const FText& Prompt);
+	/** The way out, in the hall's east wall, and the way in, in the porch. DoorAt is the middle of the wall at the floor. */
+	static void SpawnBoth(AActor* Owner, const FVector& HallDoorAt, const FVector& PorchDoorAt);
 
-	virtual void Interact(AActor* Interactor) override;
-	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
+	virtual void Tick(float DeltaTime) override;
 
 private:
+	void Build(bool bFromHall, const FVector& Through);
 	void Arrive();
+	void Leave();
 
-	UPROPERTY(VisibleAnywhere, Category = "Door")
-	TObjectPtr<UBoxComponent> HitVolume;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> View;
 
-	FVector Destination = FVector::ZeroVector;
-	float DestinationYaw = 0.f;
-	FText Words;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> Rain;
+
+	/** The moon in at the open door, along the hall's floor. */
+	UPROPERTY()
+	TObjectPtr<USpotLightComponent> Moon;
+
+	/** From this door to the other. */
+	FVector Shift = FVector::ZeroVector;
+	/** Which way out of the room he is in the door leads, along X. */
+	float Way = 1.f;
 	bool bGoing = false;
 };
