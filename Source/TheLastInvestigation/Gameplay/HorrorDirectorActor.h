@@ -98,6 +98,12 @@ public:
 	/** The hanged one is next or up: the lightning shows nothing else down there. */
 	bool IsHangingDue() const { return Chair.Phase != EPhase::Waiting && Hanged.Phase != EPhase::Done; }
 
+	/**
+	 * For the trailer's camera (ATrailerCameraActor): from here on nothing happens by itself, and only What is
+	 * there: "woman", "girl", "passing", "hanged", or none of them. Gives its figure.
+	 */
+	UStaticMeshComponent* Stage(const FString& What);
+
 	/** One of the two figures under Parent, dressed. Every slot in Silhouette if it is given. */
 	static UStaticMeshComponent* BuildFigure(FRoomBuilder& Build, bool bGirl, const FVector& Location, float Yaw,
 		UMaterialInterface* Silhouette = nullptr);

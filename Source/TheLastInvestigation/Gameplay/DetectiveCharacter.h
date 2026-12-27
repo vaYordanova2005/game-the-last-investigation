@@ -86,6 +86,10 @@ public:
 	bool bSceneLook = false;
 	/** The lantern in a scene: its flame and lights without the one at the eye, burning at Candelas. */
 	void SetSceneLanternLit(bool bLit, float Candelas);
+	/** For the trailer's camera (ATrailerCameraActor): the hand and the lantern in frame or not, burning or gone out. */
+	void HoldLanternForFilm(bool bHeld, bool bLit);
+	/** How much of its light it gives, 0 to 1. */
+	void SetLanternLevel(float Level);
 	UStaticMeshComponent* GetLanternMesh() const { return LanternMesh; }
 
 	/**

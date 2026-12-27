@@ -1120,6 +1120,17 @@ void ADetectiveCharacter::SetLanternLit(bool bLit)
 	}
 }
 
+void ADetectiveCharacter::HoldLanternForFilm(bool bHeld, bool bLit)
+{
+	LanternRig->SetVisibility(bHeld, /*bPropagateToChildren*/ true);
+	SetLanternLit(bHeld && bLit);
+}
+
+void ADetectiveCharacter::SetLanternLevel(float Level)
+{
+	LanternController->SetLevel(Level);
+}
+
 void ADetectiveCharacter::ShowScareFace(float Seconds)
 {
 	ScareFaceStart = GetWorld()->GetTimeSeconds();
