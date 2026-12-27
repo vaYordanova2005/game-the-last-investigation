@@ -1,4 +1,5 @@
 #include "OpenableActor.h"
+#include "ExploreMode.h"
 #include "HouseSoundActor.h"
 #include "DetectiveCharacter.h"
 #include "Components/BoxComponent.h"
@@ -40,7 +41,7 @@ void AOpenableActor::Configure(const FSetup& InSetup)
 		Setup.RequiredKey = NAME_None;
 		Setup.bLocked = false;
 	}
-	bLocked = Setup.RequiredKey != NAME_None || Setup.bLocked;
+	bLocked = (Setup.RequiredKey != NAME_None || Setup.bLocked) && !ExploreMode::IsActive();
 	Alpha = FMath::Clamp(Setup.StartOpen, 0.f, 1.f);
 	bOpen = Alpha > 0.f;
 

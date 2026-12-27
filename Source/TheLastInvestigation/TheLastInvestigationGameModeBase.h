@@ -28,6 +28,7 @@ public:
 private:
 	void HandleLeaving();
 	void HandleNewGameClicked();
+	void HandleExploreClicked();
 	void HandleQuitClicked();
 	void OpenFilm();
 	/** The opening scene (Content/Movies/opening.mp4): opened while the menu goes dark, played, and then the house. */

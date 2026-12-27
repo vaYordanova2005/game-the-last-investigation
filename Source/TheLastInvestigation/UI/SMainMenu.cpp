@@ -16,7 +16,9 @@ void SMainMenu::Construct(const FArguments& InArgs)
 {
 	FilmReady = InArgs._FilmReady;
 	Leaving = InArgs._OnLeaving;
+	NewGameLeaving = InArgs._OnNewGameLeaving;
 	NewGame = InArgs._OnNewGameClicked;
+	Explore = InArgs._OnExploreClicked;
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	const FMargin Between(0.f, 6.f, 0.f, 0.f);
 
@@ -68,6 +70,12 @@ void SMainMenu::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, UnderTitle, 0.f, 0.f)
 					[
 						Rising(3.0f, MenuWidgets::Entry(NSLOCTEXT("MainMenu", "NewGame", "New Game"), FSimpleDelegate::CreateSP(this, &SMainMenu::StartNewGame), 24.f, true, FMargin(4.f, 4.f)))
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(InArgs._HouseOpen ? Between : FMargin(0.f))
+					[
+						InArgs._HouseOpen
+							? Rising(3.15f, MenuWidgets::Entry(NSLOCTEXT("MainMenu", "Explore", "Explore the House"), FSimpleDelegate::CreateSP(this, &SMainMenu::StartExploring), 24.f, true, FMargin(4.f, 4.f)))
+							: SNullWidget::NullWidget
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)
 					[
@@ -135,17 +143,32 @@ void SMainMenu::Tick(const FGeometry& AllottedGeometry, const double InCurrentTi
 		Left += Step;
 		if (Left >= LeaveSeconds)
 		{
-			NewGame.ExecuteIfBound();
+			Next.ExecuteIfBound();
 		}
 	}
+}
+
+void SMainMenu::Leave(const FSimpleDelegate& Then)
+{
+	Next = Then;
+	Left = 0.f;
+	Leaving.ExecuteIfBound();
 }
 
 void SMainMenu::StartNewGame()
 {
 	if (Left < 0.f)
 	{
-		Left = 0.f;
-		Leaving.ExecuteIfBound();
+		Leave(NewGame);
+		NewGameLeaving.ExecuteIfBound();
+	}
+}
+
+void SMainMenu::StartExploring()
+{
+	if (Left < 0.f)
+	{
+		Leave(Explore);
 	}
 }
 

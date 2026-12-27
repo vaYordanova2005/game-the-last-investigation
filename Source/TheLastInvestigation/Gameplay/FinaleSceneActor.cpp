@@ -1,4 +1,5 @@
 #include "FinaleSceneActor.h"
+#include "InvestigationSettings.h"
 #include "DetectiveCharacter.h"
 #include "DoorActor.h"
 #include "FinaleTVActor.h"
@@ -1300,6 +1301,7 @@ void AFinaleSceneActor::Finish()
 		FPlatformMisc::RequestExit(/*Force*/ false);
 		return;
 	}
+	UInvestigationSettings::Get().MarkFinaleSeen();
 	UGameplayStatics::OpenLevel(this, FName(TEXT("MainMenu")));
 }
 

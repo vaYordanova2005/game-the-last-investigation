@@ -2,6 +2,7 @@
 #include "UI/SMainMenu.h"
 #include "UI/SOpeningFilm.h"
 #include "Gameplay/InvestigationSettings.h"
+#include "Gameplay/ExploreMode.h"
 #include "Components/AudioComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "FileMediaSource.h"
@@ -68,7 +69,10 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 	SAssignNew(MainMenuWidget, SMainMenu)
 		.Film(&FilmBrush)
 		.FilmReady(TAttribute<bool>::CreateWeakLambda(this, [this]() { return FilmPlayer && FilmPlayer->IsPlaying() && FilmPlayer->GetTime() > FTimespan::Zero(); }))
+		.HouseOpen(UInvestigationSettings::Get().IsHouseOpen())
 		.OnLeaving(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::HandleLeaving))
+		.OnNewGameLeaving(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::PrepareOpening))
+		.OnExploreClicked(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::HandleExploreClicked))
 		.OnNewGameClicked(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::HandleNewGameClicked))
 		.OnQuitClicked(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::HandleQuitClicked));
 
@@ -84,6 +88,7 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 	}
 
 	// -MenuShot=<main|options>: a still of the menu after ten seconds, and out (RoomShot is Room01's).
+	// -MenuShot=explore presses Explore the House (with -FinaleSeen, or it is not there).
 	// -MenuShot=start presses New Game instead of taking one; =opening does too, and takes three of the opening scene.
 	FString Shot;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-MenuShot="), Shot))
@@ -92,6 +97,11 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 		FTimerHandle ShotTimer;
 		GetWorldTimerManager().SetTimer(ShotTimer, FTimerDelegate::CreateWeakLambda(this, [this, Shot]()
 		{
+			if (Shot == TEXT("explore"))
+			{
+				MainMenuWidget->StartExploring();
+				return;
+			}
 			if (Shot == TEXT("start") || Shot == TEXT("opening"))
 			{
 				OpeningShots = Shot == TEXT("opening") ? 0 : -1;
@@ -245,7 +255,6 @@ void ATheLastInvestigationGameModeBase::HandleLeaving()
 			Loop->FadeOut(SMainMenu::LeaveSeconds, 0.f);
 		}
 	}
-	PrepareOpening();
 }
 
 void ATheLastInvestigationGameModeBase::PrepareOpening()
@@ -361,6 +370,12 @@ void ATheLastInvestigationGameModeBase::HandleNewGameClicked()
 	{
 		EnterHouse();
 	}
+}
+
+void ATheLastInvestigationGameModeBase::HandleExploreClicked()
+{
+	UE_LOG(LogTemp, Log, TEXT("Menu: exploring the house"));
+	UGameplayStatics::OpenLevel(this, FName(TEXT("Room01")), true, ExploreMode::Option());
 }
 
 void ATheLastInvestigationGameModeBase::HandleQuitClicked()

@@ -1,4 +1,5 @@
 #include "KeyPickupActor.h"
+#include "ExploreMode.h"
 #include "DetectiveCharacter.h"
 #include "RoomBuildLibrary.h"
 #include "Components/BoxComponent.h"
@@ -122,9 +123,14 @@ void AKeyPickupActor::OnTaken(ADetectiveCharacter* Detective)
 	}
 }
 
+bool AKeyPickupActor::IsTakeable() const
+{
+	return !ExploreMode::IsActive();
+}
+
 FText AKeyPickupActor::GetInteractPrompt(const AActor* /*Interactor*/) const
 {
-	return FText::FromString(TEXT("[E] Pick up key"));
+	return FText::FromString(IsTakeable() ? TEXT("[E] Pick up key") : TEXT("[E] Examine"));
 }
 
 FText AKeyPickupActor::GetItemName() const

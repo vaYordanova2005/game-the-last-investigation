@@ -1,4 +1,5 @@
 ﻿#include "GrandStaircaseActor.h"
+#include "ExploreMode.h"
 #include "Engine/Texture.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -290,7 +291,10 @@ void AGrandStaircaseActor::BeginPlay()
 	if (!RoomRestore::IsActive())
 	{
 		BuildDebris(Build);
-		BuildFigure(Build);
+		if (!ExploreMode::IsActive())
+		{
+			BuildFigure(Build);
+		}
 	}
 
 	SpawnDoors();

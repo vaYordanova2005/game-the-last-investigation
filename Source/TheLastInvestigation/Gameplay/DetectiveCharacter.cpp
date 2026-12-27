@@ -1,4 +1,5 @@
 #include "DetectiveCharacter.h"
+#include "ExploreMode.h"
 #include "HouseSoundActor.h"
 #include "InvestigationSettings.h"
 #include "RoomHUD.h"
@@ -1061,7 +1062,7 @@ void ADetectiveCharacter::OpenNearestCodeEntry()
 void ADetectiveCharacter::Think(FName ThoughtId, bool bEvenIfHad)
 {
 	const FDetectiveThought* Thought = DetectiveThoughts::Find(ThoughtId);
-	if (!Thought || (ThoughtsHad.Contains(ThoughtId) && !bEvenIfHad))
+	if (!Thought || ExploreMode::IsActive() || (ThoughtsHad.Contains(ThoughtId) && !bEvenIfHad))
 	{
 		return;
 	}
@@ -1599,7 +1600,7 @@ void ADetectiveCharacter::UseUpKey(FName KeyId)
 
 void ADetectiveCharacter::OpenInventory()
 {
-	if (bInScene || bInventoryOpen || bWaking || IsExamining() || IsCodeEntryOpen())
+	if (bInScene || bInventoryOpen || bWaking || IsExamining() || IsCodeEntryOpen() || ExploreMode::IsActive())
 	{
 		return;
 	}

@@ -1,4 +1,5 @@
 #include "DarkroomActor.h"
+#include "ExploreMode.h"
 #include "CellarActor.h"
 #include "RoomBuildLibrary.h"
 #include "ClueActor.h"
@@ -1266,6 +1267,13 @@ void ADarkroomActor::HangPrint()
 
 void ADarkroomActor::ApplyDevFlag()
 {
+	if (ExploreMode::IsActive())
+	{
+		// The puzzle is over: the print hangs dry on its line.
+		SetPrintStage(DarkroomPrintStages - 1);
+		HangPrint();
+		return;
+	}
 	FString Step;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("DarkroomPrint="), Step))
 	{

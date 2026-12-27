@@ -191,6 +191,28 @@ def step_carpet(name, k):
     save(name, fade_out(x, 0.1), 0.45)
 
 
+@sound("step_grass", 6)
+def step_grass(name, k):
+    """Outside, in the rain: long wet grass brushed and trodden down, and the ground giving under it."""
+    n, t = silence(0.5)
+    x = 0.55 * noise(n, 150, 700) * bump(t, 0.0, 0.10) + 0.30 * noise(n, 600, 3200) * bump(t, 0.01, H.rng.uniform(0.17, 0.23))
+    x += 0.16 * noise(n, 2200, 6500) * bump(t, 0.06, H.rng.uniform(0.24, 0.34))
+    save(name, fade_out(x, 0.12), 0.42)
+
+
+@sound("step_gravel", 6)
+def step_gravel(name, k):
+    """The drive: a few dozen stones shifting against each other, more as his weight comes on."""
+    n, t = silence(0.5)
+    x = 0.35 * noise(n, 180, 900) * bump(t, 0.0, 0.10)
+    for at in np.concatenate([H.rng.uniform(0.005, 0.12, 26), H.rng.uniform(0.12, 0.27, 16)]):
+        i, long = int(at * RATE), int(H.rng.uniform(0.004, 0.016) * RATE)
+        low = H.rng.uniform(700, 2600)
+        grain = noise(n, low, low * 2.4)[:long] * np.exp(-np.linspace(0, 5, long))
+        x[i:i + long] += H.rng.uniform(0.15, 0.5) * grain
+    save(name, fade_out(x, 0.1), 0.45)
+
+
 # Whoever runs up behind him (AHorrorDirectorActor::TickSteps). Recorded, not computed: computed twice,
 # it was drums and then a plank being split (the user, 12-23). Feet cut one by one out of "Quick Steps
 # on Wooden Floor", Red Library: Footsteps 1, archive.org, CC0 (Art/CREDITS.md).

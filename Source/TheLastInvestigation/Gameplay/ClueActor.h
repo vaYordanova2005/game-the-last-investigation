@@ -60,7 +60,8 @@ public:
 
 	virtual void Interact(AActor* Interactor) override;
 	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
-	virtual bool IsTakeable() const override { return bTakeable; }
+	/** Nothing is taken while the house is explored (ExploreMode): it goes back where it was. */
+	virtual bool IsTakeable() const override;
 	virtual void OnTaken(ADetectiveCharacter* Detective) override;
 	virtual FText GetItemName() const override { return ItemName; }
 	virtual FText GetItemLine() const override { return ItemLine; }
