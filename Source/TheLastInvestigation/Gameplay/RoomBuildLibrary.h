@@ -24,6 +24,8 @@ class UPointLightComponent;
 namespace RoomRestore
 {
 	bool IsActive();
+	/** Whether the level being loaded is that house (ARoomGameModeBase::InitGame, before anything is built); -Restored is always. */
+	void SetActive(bool bRestored);
 
 	/**
 	 * A lit fitting in the finale's house: a warm incandescent point light on Parent (so a swinging

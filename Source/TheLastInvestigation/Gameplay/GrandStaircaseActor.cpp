@@ -1961,7 +1961,8 @@ void AGrandStaircaseActor::Tick(float DeltaTime)
 	// glass lets through a fraction of that — and blazing for the instant the sky is lit.
 	// Only when it changes: between strikes the flash sits at nothing for seconds at a time.
 	// -GlassGlow=<value> tries another level between strikes without a build.
-	static const float Idle = []() { float V = RoomRestore::IsActive() ? StainedGlassIdleRestored : StainedGlassIdle; FParse::Value(FCommandLine::Get(), TEXT("-GlassGlow="), V); return V; }();
+	static const float Asked = []() { float V = -1.f; FParse::Value(FCommandLine::Get(), TEXT("-GlassGlow="), V); return V; }();
+	const float Idle = Asked >= 0.f ? Asked : RoomRestore::IsActive() ? StainedGlassIdleRestored : StainedGlassIdle;
 	const float Glass = AStormWindowActor::IsViewOutside() ? StainedGlassOutside : Idle + Flash * StainedGlassFlash;
 	if (StainedGlass && Glass != GlassIntensity)
 	{

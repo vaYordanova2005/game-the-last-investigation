@@ -39,6 +39,10 @@ void ARoomHUD::BeginPlay()
 		{
 			if (const ADetectiveCharacter* Character = WeakCharacter.Get())
 			{
+				if (Character->IsInScene())
+				{
+					return FText::GetEmpty();
+				}
 				if (Character->IsCodeEntryOpen())
 				{
 					return Character->GetCodeEntryPrompt();

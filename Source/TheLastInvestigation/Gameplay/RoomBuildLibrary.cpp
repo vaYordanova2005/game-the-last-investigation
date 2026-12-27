@@ -15,10 +15,20 @@
 #include "Misc/CommandLine.h"
 #include "Components/PointLightComponent.h"
 
+namespace
+{
+	bool bRestoredLevel = false;
+}
+
 bool RoomRestore::IsActive()
 {
-	static const bool bActive = FParse::Param(FCommandLine::Get(), TEXT("Restored"));
-	return bActive;
+	static const bool bAlways = FParse::Param(FCommandLine::Get(), TEXT("Restored"));
+	return bAlways || bRestoredLevel;
+}
+
+void RoomRestore::SetActive(bool bRestored)
+{
+	bRestoredLevel = bRestored;
 }
 
 UPointLightComponent* RoomRestore::Lamp(AActor* Owner, USceneComponent* Parent, const FVector& Location, float Candelas, float Radius, bool bShadows)

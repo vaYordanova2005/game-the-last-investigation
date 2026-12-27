@@ -1770,6 +1770,64 @@ def rebuild_models():
     build_models(master)
 
 
+def rebuild_man():
+    """
+    The finale's man (Tools/make_finale_man.py): the one skeletal mesh in the game, posed bone by bone in
+    C++ (AFinaleManActor). His materials hang off copies of the two surface masters, marked for skinned
+    meshes, so that the originals (and every shader in the house) are left alone.
+    """
+    name = "finale_man"
+    folder = os.path.join(MODEL_SOURCE, name)
+    skinned = {}
+    for path in (MASTER_PATH, MASKED_PATH):
+        copy_path = path + "Skinned"
+        if ASSET_LIB.does_asset_exist(copy_path):
+            ASSET_LIB.delete_asset(copy_path)
+        copy = ASSET_LIB.duplicate_asset(path, copy_path)
+        MAT_LIB.set_material_usage(copy, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
+        MAT_LIB.recompile_material(copy)
+        ASSET_LIB.save_loaded_asset(copy)
+        skinned[path] = copy
+
+    task = unreal.AssetImportTask()
+    task.filename = os.path.join(folder, name + ".fbx")
+    task.destination_path = MESH_PACKAGE
+    task.destination_name = name
+    task.automated = True
+    task.replace_existing = True
+    task.save = True
+    options = unreal.FbxImportUI()
+    options.set_editor_property("import_mesh", True)
+    options.set_editor_property("import_as_skeletal", True)
+    options.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)
+    options.set_editor_property("import_materials", False)
+    options.set_editor_property("import_textures", False)
+    options.set_editor_property("import_animations", False)
+    options.set_editor_property("create_physics_asset", False)
+    task.options = options
+    ASSET_TOOLS.import_asset_tasks([task])
+    unreal.log("Man imported as " + str(list(task.get_editor_property("imported_object_paths"))))
+    mesh = ASSET_LIB.load_asset("{}/{}".format(MESH_PACKAGE, name))
+    if not mesh or not isinstance(mesh, unreal.SkeletalMesh):
+        unreal.log_error("The finale's man did not import as a skeletal mesh")
+        return
+
+    slots = list(mesh.materials)
+    for slot in slots:
+        slot_name = str(slot.get_editor_property("material_slot_name")).lower()
+        maps = {"arm": neutral_arm()}
+        for kind in ("diff", "nor_gl", "opacity"):
+            for extension in (".png", ".jpg", ".jpeg"):
+                path = os.path.join(folder, "textures", "{}_{}_{}{}".format(name, slot_name, kind, extension))
+                if os.path.isfile(path):
+                    maps[MAP_KINDS[kind][0]] = import_texture(path, "T_{}_{}_{}".format(name, slot_name, kind), kind, force=True)
+        slot.set_editor_property("material_interface", make_instance("MI_{}_{}".format(name, slot_name), skinned[MASTER_PATH], maps, 1.0, skinned[MASKED_PATH]))
+        unreal.log("Man slot {} with {}".format(slot_name, sorted(maps)))
+    mesh.set_editor_property("materials", slots)
+    ASSET_LIB.save_loaded_asset(mesh)
+    unreal.log("Man done, bounds " + str(mesh.get_bounds().box_extent))
+
+
 OUTLINE_PATH = MATERIAL_PACKAGE + "/M_PickupOutline"
 
 # Draws a thin line just outside anything rendered into custom depth (the things the detective can
@@ -1868,6 +1926,7 @@ def rebuild_sounds():
 
 
 STANDALONE_STAGES = {
+    "man": rebuild_man,
     "sounds": rebuild_sounds,
     "glass": build_glass_master,
     "emissive": build_emissive_master,

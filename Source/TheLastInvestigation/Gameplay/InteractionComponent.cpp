@@ -34,7 +34,7 @@ void UInteractionComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	FocusedActor = nullptr;
 
 	// Nothing is looked for while he holds something up to his eye.
-	if (const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(GetOwner()); Detective && Detective->IsExamining())
+	if (const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(GetOwner()); Detective && (Detective->IsExamining() || Detective->IsInScene()))
 	{
 		return;
 	}

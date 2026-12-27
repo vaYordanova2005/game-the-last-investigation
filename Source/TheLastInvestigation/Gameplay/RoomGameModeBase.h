@@ -15,6 +15,8 @@ class ARoomGameModeBase : public AGameModeBase
 public:
 	ARoomGameModeBase();
 
+	/** Decides which house is built, before any of it is: the level option "Finale" (or -Finale) is the whole one. */
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 
@@ -47,6 +49,9 @@ public:
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
 
 private:
+	/** This Room01 is the finale's (AFinaleSceneActor). */
+	bool bFinale = false;
+
 	/** Spawns the room if it isn't up yet; safe to call more than once. */
 	void EnsureRoomSpawned();
 

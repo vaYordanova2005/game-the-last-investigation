@@ -196,6 +196,15 @@ FVector ADoorActor::HandleSpot() const
 	return DoorLeaf->Bounds.Origin;
 }
 
+void ADoorActor::SwingOpen()
+{
+	bIsLocked = false;
+	if (!bIsOpen)
+	{
+		Interact(nullptr);
+	}
+}
+
 void ADoorActor::Interact(AActor* Interactor)
 {
 	if (bIsLocked)

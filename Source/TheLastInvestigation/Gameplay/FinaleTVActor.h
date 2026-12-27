@@ -31,6 +31,8 @@ enum class EFinaleTVState : uint8
 	Tuning,
 	/** The news recording (FinaleTV::MoviePath). */
 	Playing,
+	/** The code was right, in the old house: a strike, black, and the finale's house is loaded (12-25). */
+	Leaving,
 	/** The recording is over, or could not be played: back to snow, and the game goes on. */
 	After,
 };
@@ -93,6 +95,13 @@ public:
 	/** The detective has keyed four digits on the remote and pressed it at the set: true if they were the code. */
 	bool SubmitCode(const TArray<int32>& Digits);
 
+	/** The finale's own set (AFinaleSceneActor): on, a little snow, and the recording, once. */
+	void PlayReport();
+	/** On, with the recording over: snow. For a scene started after it (-Finale=<seconds>). */
+	void ShowSnow();
+	/** Breaks off the recording, if it is on: snow. */
+	void SkipReport();
+
 	/** Comes on by itself (the case file has been taken). */
 	void TurnOn();
 
@@ -103,6 +112,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 private:
+	/** The right code: he is held where he stands, and the storm takes the house (Tick, EFinaleTVState::Leaving). */
+	void LeaveForFinale();
+	void TickLeaving(float Before);
 	/** Snow, with the recording opening behind it. */
 	void Tune();
 	/** The recording is open and the snow has had its time: onto the screen with it. */
@@ -160,6 +172,12 @@ private:
 	float PollClock = 0.f;
 	/** A wrong code: the screen's boxes go red for this long. */
 	float WrongFlash = 0.f;
+	/** -FinaleNews=<folder>: the recording as stills (news_0001.jpg on, 24 a second), for a film taken frame by frame (Tools/make_finale_video.py), which a playing file cannot keep step with. */
+	void ShowStill();
+	FString StillsFolder;
+	int32 StillShown = 0;
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Still;
 	/** -FinaleTV=playing: the recording loops, so a still taken late still has it on the screen. */
 	bool bLoopMovie = false;
 	/** How bright what is on the screen is now, 0..1: drives the light. */

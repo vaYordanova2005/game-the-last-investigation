@@ -145,6 +145,12 @@ https://static.makehumancommunity.org — the body and his clothes are built in 
 | the opening scene's thunder, and `menu_thunder_*`, `thunder_near_*`, `thunder_far_*` in `Art/Source/Audio/Game/` | [Thunder big crack explosive close](https://freesound.org/people/TRP/sounds/574412/) by TRP (CC0 1.0) | laid in by `Tools/make_opening_sound.py`; cut for the menu and the house by `Tools/make_house_sounds.py` |
 | the opening scene's scream | [WomanScream](https://freesound.org/people/Archeos/sounds/261419/) by Archeos (CC0 1.0) | laid in by the same script, cut off by the impact |
 | the opening scene's gasp | [Male Gasp 1](https://freesound.org/people/jawbutch/sounds/344407/) by jawbutch (CC0 1.0) | laid in by the same script |
+| the finale film's heartbeat | [heartbeat loop](https://freesound.org/s/701100) by 8bitmyketison (CC0 1.0) | two of its knocks, laid by `Tools/make_finale_sound.py` |
+| the finale film's breath | [male breath, scared](https://freesound.org/s/554906) by Nox_Sound (CC0 1.0) | cut and slowed by the same script |
+| the finale film's steps | [Red Library: Footsteps 1](https://archive.org/details/Red_Library_Footsteps_1), boots on wood (CC0 1.0) | six feet cut out by the same script; its thunder is 574412, above |
+| the finale film's lantern | [Lantern swinging](https://freesound.org/people/happy_boozer/sounds/411530/) by happy_boozer (CC0 1.0) | laid by the same script |
+| the finale film's piano | [Sad heaven piano #3](https://freesound.org/people/PSOVOD/sounds/415186/) by PSOVOD ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): **the author has to be named wherever the game is published: the itch.io description, and a text file in the zip**) | a few bars of it, cut and faded, under the last shot, laid by `Tools/make_finale_end.py` |
+| Eleanor's line in the finale | [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT) | spoken by `Tools/make_eleanor_voice.py` from a made voice, no real person's |
 | the opening scene's voices | [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT), its second voice started from [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) | the phone call, spoken on this machine by `Tools/make_opening_voices.py` |
 | `Art/Source/Textures/photo_backs_*` | `Tools/make_photo_backs.py` | the writing on the backs of the family's photographs |
 

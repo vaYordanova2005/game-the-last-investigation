@@ -126,6 +126,16 @@ public:
 		return GetActorTransform().TransformPosition(FVector(BedX + 78.f, -Setup.Depth * 0.5f + Setup.WallThickness * 0.5f + NorthWallGap + BedLength - 30.f, MattressTop + 5.f));
 	}
 
+	/** The rod at the bottom of the ceiling hook's bend, in world space: where a rope over it rests. */
+	FVector HookRestSpot() const { return GetActorTransform().TransformPosition(HookRestPoint()); }
+
+	// For the finale's second part (AFinaleEndActor).
+	/** The middle of the black mirror's glass at the height of a man's eyes, in world space: it leans, so its foot is nearer. */
+	FVector MirrorSpot() const { return GetActorTransform().TransformPosition(MirrorSeat() + FVector(0.f, 10.f, 163.f)); }
+	float HangedManFaceHeight() const { return HookRestPoint().Z - 83.f; }
+	/** Holds him turned this way (his front along the yaw's own +Y) in place of his slow turning. */
+	void HoldHangedMan(float Yaw) { HeldHangYaw = Yaw; }
+
 private:
 	enum class EWall : uint8 { North, South, East, West };
 
@@ -265,6 +275,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USceneComponent> HangPivot;
 	float HangTime = 0.f;
+	TOptional<float> HeldHangYaw;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AClueActor>> Clues;
