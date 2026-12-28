@@ -170,6 +170,10 @@ Laid in by `Tools/make_trailer_sound.py`, with the game's own sounds; the thunde
 | Horror stinger impacts | waffle.guy | https://freesound.org/s/867757 |
 | Impact 017 | AudioPapkin | https://freesound.org/s/755054 |
 | Impact 001 | AudioPapkin | https://freesound.org/s/749465 |
+| Tires Squeaking | RutgerMuller | https://freesound.org/s/104026 |
+| Chrysler LHS tire squeal 04 | audible-edge | https://freesound.org/s/71739 |
+| Sirens, distant | TRP | https://freesound.org/s/568814 |
+| The slow music of our breakup | xkeril | https://freesound.org/s/686660 |
 
 ## Natural Earth (public domain)
 

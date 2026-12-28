@@ -25,13 +25,16 @@ BAR = 60                        # black over and under: two to one, and the lant
 # USER (12-27): the wheel, then the wrecked car, and nothing of the game's own intro; those two and Lily by her bed
 # are the only clips that are not the game; none of the game's scares but the hanged one; the running is good; no
 # clock and no doll ("random").
+BRAKES = 1.50                   # a whole number of frames
 HOUSE = dict(lift=0.80, gain=1.08)
 FAST = dict(lift=0.95, gain=0.85)
 CUT = [
     ("", 2.0, 0, {}),
     # No closing in on it (USER).
     ("wheel", 3.1, 0.0, dict(lift=1.50, gain=0.66, sat=0.60, cool=0.30)),
-    ("", 2.1, 0, {}),
+    # The brakes and her scream are heard in the black (USER, 12-28: over the wheel they came while the car only drove
+    # on); then the blow, and nothing.
+    ("", BRAKES + 2.1, 0, {}),
     ("wreck", 4.3, 0.4, dict(lift=1.12, gain=0.90, sat=0.90, zoom=(1.0, 1.12), look=(0.55, 0.52), rise=0.9)),
     ("", 0.8, 0, {}),
     ("house", 2.0, 0.0, dict(lift=0.85, gain=1.1, zoom=(1.12, 1.18))),
