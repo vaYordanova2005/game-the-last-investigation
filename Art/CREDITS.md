@@ -90,6 +90,51 @@ Fetched by `Tools/fetch_assets.py`, imported by `Tools/build_art.py` (`-ArtStage
 | `gravel_stones` | texture | the drive up to the porch |
 | `forrest_ground_01` | texture | the overgrown lawn round the house |
 
+## The rest of the house - Poly Haven (CC0 / public domain)
+
+The other sets fetched by `Tools/fetch_assets.py`; what each was taken for is written beside it there.
+
+| Asset ID | Kind |
+|---|---|
+| `ArmChair_01` | model |
+| `book_encyclopedia_set_01` | model |
+| `ceiling_interior` | texture |
+| `ClassicNightstand_01` | model |
+| `cracked_concrete_wall` | texture |
+| `damaged_plaster` | texture |
+| `decorative_book_set_01` | model |
+| `fancy_picture_frame_01` | model |
+| `floral_jacquard` | texture |
+| `gothic_coffee_table` | model |
+| `GothicBed_01` | model |
+| `GothicCabinet_01` | model |
+| `GothicCommode_01` | model |
+| `green_metal_rust` | texture |
+| `GreenChair_01` | model |
+| `hanging_picture_frame_01` | model |
+| `hanging_picture_frame_03` | model |
+| `herringbone_parquet` | texture |
+| `horse_statue_01` | model |
+| `lacquered_cherry_wood` | texture |
+| `Lantern_01` | model |
+| `mantel_clock_01` | model |
+| `medieval_blocks_03` | texture |
+| `plastered_stone_wall` | texture |
+| `raw_plank_wall` | texture |
+| `round_wooden_table_01` | model |
+| `Sofa_01` | model |
+| `sofa_03` | model |
+| `standing_picture_frame_01` | model |
+| `standing_picture_frame_02` | model |
+| `vintage_cabinet_01` | model |
+| `vintage_oil_lamp` | model |
+| `wall_clock` | model |
+| `weathered_brown_planks` | texture |
+| `wooden_bookshelf_worn` | model |
+| `wooden_crate_01` | model |
+| `WoodenChair_01` | model |
+| `WoodenTable_01` | model |
+
 ## The opening scene's wood — Poly Haven (CC0 / public domain)
 
 | Asset ID | Kind | Used for |
