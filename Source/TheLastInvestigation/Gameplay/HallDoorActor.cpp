@@ -1,4 +1,5 @@
 #include "HallDoorActor.h"
+#include "ExploreMode.h"
 #include "HouseSoundActor.h"
 #include "RoomBuildLibrary.h"
 #include "DetectiveCharacter.h"
@@ -26,6 +27,10 @@ void AHallDoorActor::Configure(const FHallDoorSetup& InSetup)
 	Setup = InSetup;
 	// A door that wants a key is locked until he has it.
 	Setup.bLocked = Setup.bLocked || Setup.RequiredKey != NAME_None;
+	if (ExploreMode::IsActive())
+	{
+		Setup.bLocked = false;
+	}
 }
 
 void AHallDoorActor::BeginPlay()
@@ -34,8 +39,9 @@ void AHallDoorActor::BeginPlay()
 
 	Random.Initialize(Setup.Seed);
 	BuildLeaf();
+	// Exploring the house (ExploreMode), every door that opens stands open: it is for looking round.
 	// -OpenDoors (see ADoorActor): swung wide into its room, so the room behind can be walked into.
-	if (FParse::Param(FCommandLine::Get(), TEXT("OpenDoors")))
+	if (FParse::Param(FCommandLine::Get(), TEXT("OpenDoors")) || (ExploreMode::IsActive() && Setup.OpenYaw > 0.f))
 	{
 		// A door that opens goes to exactly its own OpenYaw (wider would swing it through the casing).
 		Setup.AjarYaw = Setup.OpenYaw > 0.f ? Setup.OpenYaw : 95.f;

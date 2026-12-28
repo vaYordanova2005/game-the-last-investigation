@@ -1,5 +1,7 @@
 #include "HouseSoundActor.h"
+#include "ExploreMode.h"
 #include "InvestigationSettings.h"
+#include "MansionExteriorActor.h"
 #include "StormWindowActor.h"
 #include "Components/AudioComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -18,7 +20,7 @@ namespace
 {
 	const TCHAR* const HouseSoundNames[] = {
 		TEXT("house_rain"), TEXT("house_wind"), TEXT("thunder_near"), TEXT("thunder_far"),
-		TEXT("step_wood"), TEXT("step_stone"), TEXT("step_carpet"), TEXT("run_wood"), TEXT("run_stone"),
+		TEXT("step_wood"), TEXT("step_stone"), TEXT("step_carpet"), TEXT("step_grass"), TEXT("step_gravel"), TEXT("run_wood"), TEXT("run_stone"),
 		TEXT("door_creak"), TEXT("door_latch"), TEXT("door_shut"), TEXT("door_locked"), TEXT("lock_key"),
 		TEXT("drawer_slide"), TEXT("drawer_shut"), TEXT("cupboard_creak"), TEXT("cupboard_shut"),
 		TEXT("lock_dial"), TEXT("lock_wrong"), TEXT("lock_open"), TEXT("lock_drop"),
@@ -214,6 +216,11 @@ void AHouseSoundActor::FindHouse()
 			HeardStrike = It->GetStrikeCount();
 		}
 	}
+	// Explored, the front door stands open on the storm.
+	if (ExploreMode::IsActive())
+	{
+		Windows.Add(FVector(AMansionExteriorActor::BlockEastFace, AMansionExteriorActor::FrontDoorY, AMansionExteriorActor::GroundFloorZ + 110.f));
+	}
 	// The carpets and runners are all flat sheets of cloth (FRoomBuilder::Cloth) with nothing to
 	// stand on: he walks on the floor under them.
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -363,6 +370,15 @@ const TCHAR* AHouseSoundActor::FloorUnder(const ACharacter& Walker)
 			{
 				return TEXT("step_stone");
 			}
+		}
+		// Outside (ExploreMode).
+		if (Surface.Contains(TEXT("gravel")))
+		{
+			return TEXT("step_gravel");
+		}
+		if (Surface.Contains(TEXT("forrest_ground")))
+		{
+			return TEXT("step_grass");
 		}
 	}
 	return TEXT("step_wood");

@@ -1744,6 +1744,142 @@ def build_rain_master():
     unreal.log("Built " + RAIN_PATH)
 
 
+DUST_PATH = MATERIAL_PACKAGE + "/M_RoomDust"
+
+# Metres, as the light's candelas are. No nearer than seventy centimetres: a mote by the globe is not a spark.
+DUST_FLAME_CODE = """
+float3 toFlame = (At - WP) / 100.0;
+float d2 = max(dot(toFlame, toFlame), 0.5);
+float ahead = saturate(dot(normalize(At - WP), normalize(WP - Eye)));
+return Tint * Glow * (0.6 + 1.4 * ahead * ahead) / (3.14159 * d2);
+"""
+
+
+def build_dust_master():
+    """
+    M_RoomDust: the dust in the air (UDustMotesComponent). A soft speck with no edge, on a card facing
+    the eye, added to what is behind it: dust is light scattered on its way, not an object. Lit by the
+    translucency lighting volume (the windows, a strike, the safelight), and by the lantern besides, since
+    that volume is far too coarse for a flame a step away: where no light falls there is nothing.
+        Opacity  = (1 - r^2)^3 * the instance's own strength (custom data 0) * Opacity
+        Emissive = Tint * LanternGlow / distance^2, brighter looked at towards the flame
+    """
+    if ASSET_LIB.does_asset_exist(DUST_PATH):
+        ASSET_LIB.delete_asset(DUST_PATH)
+    material = ASSET_TOOLS.create_asset("M_RoomDust", MATERIAL_PACKAGE, unreal.Material, unreal.MaterialFactoryNew())
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    material.set_editor_property("two_sided", True)
+    material.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+    # Drawn after the antialiasing, which kept every speck where it had been in the last dozen frames: in
+    # a gust each one trailed a dotted line. They are soft enough to need none.
+    material.set_editor_property("translucency_pass", unreal.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR)
+
+    def scalar(name, value, x, y):
+        node = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionScalarParameter, x, y)
+        node.set_editor_property("parameter_name", name)
+        node.set_editor_property("default_value", value)
+        return node
+
+    names = ["UV", "Strength", "Amount"]
+    speck = custom_node(material, "float2 p = UV * 2.0 - 1.0; float k = saturate(1.0 - dot(p, p)); return k * k * k * Strength * Amount;",
+                        unreal.CustomMaterialOutputType.CMOT_FLOAT1, names, -300, 200)
+    own = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionPerInstanceCustomData, -700, 250)
+    # The strength is only there in the vertex shader; an interpolator takes it to the pixels.
+    across = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionVertexInterpolator, -500, 250)
+    MAT_LIB.connect_material_expressions(own, "", across, "")
+    MAT_LIB.connect_material_expressions(MAT_LIB.create_material_expression(material, unreal.MaterialExpressionTextureCoordinate, -700, 150), "", speck, "UV")
+    MAT_LIB.connect_material_expressions(across, "", speck, "Strength")
+    MAT_LIB.connect_material_expressions(scalar("Opacity", 1.0, -700, 400), "", speck, "Amount")
+    tint = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -300, -200)
+    tint.set_editor_property("parameter_name", "Tint")
+    tint.set_editor_property("default_value", unreal.LinearColor(0.62, 0.58, 0.52, 1.0))
+    MAT_LIB.connect_material_property(tint, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MAT_LIB.connect_material_property(scalar("Roughness", 1.0, -300, 0), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MAT_LIB.connect_material_property(scalar("Specular", 0.0, -300, 80), "", unreal.MaterialProperty.MP_SPECULAR)
+    MAT_LIB.connect_material_property(speck, "", unreal.MaterialProperty.MP_OPACITY)
+
+    names = ["WP", "Eye", "At", "Glow", "Tint"]
+    flame = custom_node(material, DUST_FLAME_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT3, names, -300, -450)
+    MAT_LIB.connect_material_expressions(MAT_LIB.create_material_expression(material, unreal.MaterialExpressionWorldPosition, -700, -600), "", flame, "WP")
+    MAT_LIB.connect_material_expressions(MAT_LIB.create_material_expression(material, unreal.MaterialExpressionCameraPositionWS, -700, -520), "", flame, "Eye")
+    for y, name in ((-440, "LanternAt"), (-340, "LanternGlow")):
+        node = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -700, y)
+        node.set_editor_property("parameter_name", name)
+        node.set_editor_property("default_value", unreal.LinearColor(0.0, 0.0, 0.0, 1.0))
+        MAT_LIB.connect_material_expressions(node, "", flame, "At" if name == "LanternAt" else "Glow")
+    MAT_LIB.connect_material_expressions(tint, "", flame, "Tint")
+    MAT_LIB.connect_material_property(flame, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    allow_instancing(material)
+    MAT_LIB.recompile_material(material)
+    ASSET_LIB.save_loaded_asset(material)
+    unreal.log("Built " + DUST_PATH)
+
+
+DOOR_VIEW_PATH = MATERIAL_PACKAGE + "/M_RoomDoorView"
+
+# The pictures were taken level, straight along X, 90 degrees across at 16:9 (tan = 1 and 9/16).
+DOOR_VIEW_CODE = """
+float3 d = WP - Eye;
+float along = max(d.x * Way, 0.5);
+float3 hit = Eye + d * ((Far + (At.x - Eye.x) * Way) / along) - At;
+float2 uv = float2(0.5 + 0.5 * Way * hit.y / Far, 0.5 - 0.5 * hit.z / Far * 16.0 / 9.0);
+float2 past = max(abs(uv - 0.5) - 0.5, 0.0);
+float3 seen = Texture2DSampleLevel(Map, MapSampler, clamp(uv, 0.002, 0.998), 0).rgb;
+return seen * Glow / (1.0 + 8.0 * dot(past, 1.0));
+"""
+
+
+def build_door_view_master():
+    """
+    M_RoomDoorView: what is seen through the front door standing open (AFrontDoorActor). Unlit; a picture of
+    the other side laid by the direction it is looked at from, as if it stood Far away, and not by the sheet it
+    is on: he walks past the door and it moves behind the jambs. Past its edges it goes on and darkens.
+    The pictures are stills of the game, kept as Art/Source/Generated/door_view_out.png and door_view_in.png:
+        Saved/shot.ps1 "-Explore -DustGlow=0 -RoomShotNoLantern -FullQuality -RoomShotFly
+            -ExecCmds='ShowFlag.Translucency 0,ShowFlag.Tonemapper 0' -RoomShotY=440 -RoomShotZ=-248
+            -RoomShotPitch=7" with -RoomShotX=420 -RoomShotYaw=-128 (out), -RoomShotX=-1272 -RoomShotYaw=52 (in)
+    """
+    out = import_generated_color("door_view_out.png", "T_door_view_out", True, unreal.TextureCompressionSettings.TC_BC7)
+    inside = import_generated_color("door_view_in.png", "T_door_view_in", True, unreal.TextureCompressionSettings.TC_BC7)
+    if not (out and inside):
+        return
+    if ASSET_LIB.does_asset_exist(DOOR_VIEW_PATH):
+        ASSET_LIB.delete_asset(DOOR_VIEW_PATH)
+    material = ASSET_TOOLS.create_asset("M_RoomDoorView", MATERIAL_PACKAGE, unreal.Material, unreal.MaterialFactoryNew())
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+
+    def scalar(name, value, y):
+        node = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionScalarParameter, -900, y)
+        node.set_editor_property("parameter_name", name)
+        node.set_editor_property("default_value", value)
+        return node
+
+    picture = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionTextureObjectParameter, -900, -300)
+    picture.set_editor_property("parameter_name", "ViewMap")
+    picture.set_editor_property("texture", out)
+    picture.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    taken = MAT_LIB.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -900, 0)
+    taken.set_editor_property("parameter_name", "From")
+    names = ["Map", "WP", "Eye", "At", "Way", "Far", "Glow"]
+    seen = custom_node(material, DOOR_VIEW_CODE, unreal.CustomMaterialOutputType.CMOT_FLOAT3, names, -400, 0)
+    sources = {
+        "Map": picture,
+        "WP": MAT_LIB.create_material_expression(material, unreal.MaterialExpressionWorldPosition, -900, -200),
+        "Eye": MAT_LIB.create_material_expression(material, unreal.MaterialExpressionCameraPositionWS, -900, -100),
+        "At": taken,
+        "Way": scalar("Way", 1.0, 150),
+        "Far": scalar("Far", 3000.0, 250),
+        "Glow": scalar("Intensity", 1.0, 350),
+    }
+    for name in names:
+        MAT_LIB.connect_material_expressions(sources[name], "", seen, name)
+    MAT_LIB.connect_material_property(seen, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MAT_LIB.recompile_material(material)
+    ASSET_LIB.save_loaded_asset(material)
+    unreal.log("Built " + DOOR_VIEW_PATH)
+
+
 def stage_requested():
     """-ArtStage=<name> on the command line, or None for the whole pipeline.
 
@@ -1940,6 +2076,8 @@ STANDALONE_STAGES = {
     "usage": rebuild_usage,
     "storm": build_storm_masters,
     "rain": build_rain_master,
+    "dust": build_dust_master,
+    "doorview": build_door_view_master,
     "outline": build_outline_master,
 }
 

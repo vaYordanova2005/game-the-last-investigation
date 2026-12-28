@@ -1,4 +1,5 @@
 #include "DoorActor.h"
+#include "ExploreMode.h"
 #include "HouseSoundActor.h"
 #include "DetectiveCharacter.h"
 #include "RoomBuildLibrary.h"
@@ -63,8 +64,9 @@ void ADoorActor::BeginPlay()
 	BuildDoorDetail();
 
 	// -OpenDoors: every door in the house starts open, for walking round it without playing it.
-	// A development switch; without it the bedroom is locked until the key is found.
-	if (FParse::Param(FCommandLine::Get(), TEXT("OpenDoors")))
+	// A development switch, and how the house is explored once the game is over (ExploreMode); otherwise
+	// the bedroom is locked until the key is found.
+	if (FParse::Param(FCommandLine::Get(), TEXT("OpenDoors")) || ExploreMode::IsActive())
 	{
 		bIsLocked = false;
 		bIsOpen = true;

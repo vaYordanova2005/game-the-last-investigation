@@ -1,4 +1,6 @@
 #include "MansionExteriorActor.h"
+#include "FrontDoorActor.h"
+#include "ExploreMode.h"
 #include "StormForestActor.h"
 #include "StormWindowActor.h"
 #include "LibraryActor.h"
@@ -65,6 +67,9 @@ namespace
 		{ TEXT("exterior_shutter_narrow"), 46.f, 172.f },
 	};
 	enum : int32 { ExtShutterTall = 0, ExtShutterLow = 1, ExtShutterNarrow = 2 };
+
+	/** How far from the house he can walk (ExploreMode): in under the first of the wood, which starts at 1500. */
+	constexpr float ExtWalkReach = 2300.f;
 
 	/** Ivy cards (Tools/make_exterior_art.py): 50cm of wall to a cell, a 2 x 2 atlas. */
 	constexpr float ExtIvyCard = 50.f;
@@ -718,11 +723,40 @@ void AMansionExteriorActor::DressFrontDoor(UStaticMeshComponent* Door, AActor* O
 	// New black paint, satin, over the smooth paint photograph (the master bedroom's door, 10-27).
 	UMaterialInstanceDynamic* Paint = ExtSheet(Owner, RoomSurfaces::Paint, FLinearColor(0.024f, 0.024f, 0.026f), 0.55f);
 	FRoomBuilder Build(Owner, Door);
-	UMaterialInterface* Brass = Build.Flat(FLinearColor(0.34f, 0.24f, 0.09f), 0.36f, 1.f);
+	// Exploring he stands at it with the lantern, which burned the bright brass white.
+	const FLinearColor BrassTint(0.34f, 0.24f, 0.09f);
+	UMaterialInterface* Brass = Build.Flat(ExploreMode::IsActive() ? BrassTint * 0.3f : BrassTint, 0.36f, 1.f);
 	UMaterialInterface* Glass = Build.Flat(FLinearColor(0.010f, 0.012f, 0.014f), 0.07f);
 	UMaterialInterface* Shadow = Build.Flat(FLinearColor(0.004f, 0.004f, 0.004f), 0.95f);
 	UMaterialInterface* Iron = Build.Flat(FLinearColor(0.03f, 0.03f, 0.03f), 0.6f, 0.6f);
 	ExtDressSlots(Door, { { TEXT("Paint"), Paint }, { TEXT("Brass"), Brass }, { TEXT("Glass"), Glass }, { TEXT("Shadow"), Shadow }, { TEXT("Iron"), Iron } });
+}
+
+void AMansionExteriorActor::BuildOpenFrontDoor(FRoomBuilder& Build, AActor* Owner, const FVector& At)
+{
+	const FRotator Facing(0.f, -90.f, 0.f);
+	if (UStaticMeshComponent* Frame = Build.Prop(TEXT("exterior_front_door_frame"), At, Facing, 0.f, false))
+	{
+		DressFrontDoor(Frame, Owner);
+	}
+	// The hinges' line in the model's frame (Tools/make_exterior.py: hinged()), and one leaf's width.
+	const float HingeX = DoorUnitWidth * 0.5f - 8.f - 0.6f;
+	const float HingeY = -1.65f;
+	const float LeafWidth = 79.f;
+	for (const float Side : { -1.f, 1.f })
+	{
+		// Neither pushed quite as far as the other: the wind has them.
+		const FRotator Turn(0.f, Facing.Yaw + Side * (Side < 0.f ? 101.f : 94.f), 0.f);
+		const FVector Hinge = At + Facing.RotateVector(FVector(Side * HingeX, HingeY, 0.f));
+		if (UStaticMeshComponent* Leaf = Build.Prop(Side < 0.f ? TEXT("exterior_front_door_left") : TEXT("exterior_front_door_right"), Hinge, Turn, 0.f, false))
+		{
+			DressFrontDoor(Leaf, Owner);
+		}
+		if (UStaticMeshComponent* Blocker = Build.Box(Hinge + Turn.RotateVector(FVector(-Side * LeafWidth * 0.5f, 0.f, 110.f)), Turn, FVector(LeafWidth, 6.f, 220.f), Build.Flat(FLinearColor::Black, 1.f)))
+		{
+			WalkOnly(Blocker);
+		}
+	}
 }
 
 void AMansionExteriorActor::BuildExterior()
@@ -746,7 +780,8 @@ void AMansionExteriorActor::BuildExterior()
 	// Both matt: under a low moon, looked at against it, ground with any sheen at all is a sheet of snow.
 	UMaterialInterface* Gravel = ExtSheet(this, ExtGravel, FLinearColor(0.5f, 0.5f, 0.5f), 3.f);
 	// As dark as the forest's own ground under the same light, so where the lawn ends does not show.
-	UMaterialInterface* Lawn = ExtSheet(this, ExtLawn, FLinearColor(0.011f, 0.015f, 0.017f), 3.f);
+	// Walked on with the lantern (ExploreMode) it was black two steps ahead, so there it is lighter.
+	UMaterialInterface* Lawn = ExtSheet(this, ExtLawn, ExploreMode::IsActive() ? FLinearColor(0.034f, 0.048f, 0.034f) : FLinearColor(0.011f, 0.015f, 0.017f), 3.f);
 	UMaterialInterface* Iron = Build.Flat(FLinearColor(0.025f, 0.025f, 0.027f), 0.55f, 0.5f);
 	UMaterialInterface* Dark = Build.Flat(FLinearColor(0.004f, 0.004f, 0.005f), 0.95f);
 	UMaterialInterface* DarkGlass = Build.Flat(FLinearColor(0.008f, 0.009f, 0.011f), 0.06f);
@@ -1434,11 +1469,19 @@ void AMansionExteriorActor::BuildExterior()
 
 		// The door, shut, and boarded over from outside: the boards that were across it in the hall.
 		// Behind it, the dark of the passage, so no crack round a leaf shows the night through the house.
-		Dress.Box(Dark, FVector(EastFace - 24.f, FrontDoorY, GroundFloorZ + DoorUnitHeight * 0.5f), FQuat::Identity, FVector(4.f, DoorUnitWidth, DoorUnitHeight), 100.f);
+		// While the house is explored it stands open, on a view of the hall (AFrontDoorActor).
 		const FVector DoorAt(EastFace - 10.f, FrontDoorY, GroundFloorZ);
-		if (UStaticMeshComponent* Door = Build.Prop(TEXT("exterior_front_door"), DoorAt, FRotator(0.f, -90.f, 0.f), 0.f, false))
+		if (ExploreMode::IsActive())
 		{
-			DressFrontDoor(Door, this);
+			BuildOpenFrontDoor(Build, this, DoorAt);
+		}
+		else
+		{
+			Dress.Box(Dark, FVector(EastFace - 24.f, FrontDoorY, GroundFloorZ + DoorUnitHeight * 0.5f), FQuat::Identity, FVector(4.f, DoorUnitWidth, DoorUnitHeight), 100.f);
+			if (UStaticMeshComponent* Door = Build.Prop(TEXT("exterior_front_door"), DoorAt, FRotator(0.f, -90.f, 0.f), 0.f, false))
+			{
+				DressFrontDoor(Door, this);
+			}
 		}
 		struct FPlank { float Z; float Roll; float Length; float Height; };
 		const FPlank Planks[] = {
@@ -1446,7 +1489,8 @@ void AMansionExteriorActor::BuildExterior()
 			{ 190.f, -4.f, 232.f, 16.f }, { 226.f, -11.f, 238.f, 14.f },
 		};
 		const FExtFacade& F = Facades[WingEast];
-		for (int32 i = 0; i < UE_ARRAY_COUNT(Planks); ++i)
+		// Not while the house is explored: he goes out and in by this door.
+		for (int32 i = 0; i < (ExploreMode::IsActive() ? 0 : UE_ARRAY_COUNT(Planks)); ++i)
 		{
 			const FPlank& Pl = Planks[i];
 			const float Dp = SurroundFront + 4.f + (i % 2) * 2.4f;
@@ -1713,4 +1757,213 @@ void AMansionExteriorActor::BuildExterior()
 	BuildRain();
 	Moonlight->SetVisibility(false);
 	SkyFill->SetVisibility(false);
+
+	// ---- Walking round it (ExploreMode) -------------------------------------------------------
+	if (!ExploreMode::IsActive())
+	{
+		return;
+	}
+	auto Solid = [&](const FVector& Centre, const FQuat& Rot, const FVector& Size, UMaterialInterface* Mat)
+	{
+		if (UStaticMeshComponent* Box = Build.Box(Centre, Rot.Rotator(), Size, Mat))
+		{
+			WalkOnly(Box);
+		}
+	};
+	// The walls: a skin outside every one that comes down to the ground, never inside its face. Of the
+	// turret, the facets that do.
+	for (const FExtFacade& F : Facades)
+	{
+		if (F.Z0 < ExtPlinthTop)
+		{
+			const float Out = Skin + 12.f;
+			const float Past = F.bTurret ? 0.f : Out;
+			auto Run = [&](float U0, float U1)
+			{
+				Solid(F.At((U0 + U1) * 0.5f, ExtWallFoot + 200.f, F.bTurret ? Skin : Out * 0.5f), ExtOnWall(F), FVector(U1 - U0, F.bTurret ? 24.f : Out, 400.f), Brick);
+			};
+			if (&F == &Facades[WingEast])
+			{
+				// Either side of the front door, which stands open.
+				Run(F.U0 - Past, -FrontDoorY - DoorUnitWidth * 0.5f + 8.f);
+				Run(-FrontDoorY + DoorUnitWidth * 0.5f - 8.f, F.U1 + Past);
+				continue;
+			}
+			Run(F.U0 - Past, F.U1 + Past);
+		}
+	}
+	// The two stacks that stand out of the walls, the porch and its posts.
+	Solid(FVector(WestFace - 30.f, 1410.f, ExtWallFoot + 200.f), FQuat::Identity, FVector(68.f, 176.f, 400.f), Brick);
+	Solid(FVector(BlockEastFace + 30.f, 1410.f, ExtWallFoot + 200.f), FQuat::Identity, FVector(68.f, 166.f, 400.f), Brick);
+	const float Front = EastFace + 244.f;
+	Solid(FVector((EastFace + Front) * 0.5f, FrontDoorY, GroundFloorZ - 20.f), FQuat::Identity, FVector(Front - EastFace, 420.f, 40.f), Stone);
+	for (const float Y : { FrontDoorY - 190.f, FrontDoorY + 190.f })
+	{
+		Solid(FVector(Front - 20.f, Y, GroundFloorZ + 100.f), FQuat::Identity, FVector(26.f, 26.f, 200.f), Trim);
+	}
+	BuildWalkedGround(Lawn, Gravel, Stone);
+
+	// The trunks of the trees that stand where he can get to them.
+	TInlineComponentArray<UInstancedStaticMeshComponent*> Trees(Forest);
+	int32 Trunks = 0;
+	for (const UInstancedStaticMeshComponent* Kind : Trees)
+	{
+		for (int32 i = 0; i < Kind->GetInstanceCount(); ++i)
+		{
+			FTransform At;
+			Kind->GetInstanceTransform(i, At, /*bWorldSpace*/ true);
+			if (FromHouse(FVector2D(At.GetLocation())) < ExtWalkReach + 60.f)
+			{
+				Solid(At.GetLocation() + FVector(0.f, 0.f, 150.f), FQuat::Identity, FVector(46.f, 46.f, 400.f), Trim);
+				++Trunks;
+			}
+		}
+	}
+
+	// In and out by the front door.
+	AFrontDoorActor::SpawnBoth(this, FVector(BlockEastFace - 10.f, FrontDoorY, GroundFloorZ), FVector(EastFace - 10.f, FrontDoorY, GroundFloorZ));
+	UE_LOG(LogTemp, Log, TEXT("Exterior: open to walk round, %d trees in reach"), Trunks);
+}
+
+void AMansionExteriorActor::GetInsideFrontDoor(FVector& Spot, FRotator& Look)
+{
+	Spot = FVector(BlockEastFace - 20.f - 90.f, FrontDoorY, GroundFloorZ + 92.f);
+	Look = FRotator(0.f, 180.f, 0.f);
+}
+
+float AMansionExteriorActor::FromHouse(const FVector2D& At)
+{
+	const FVector2D Off(FMath::Max3(WestFace - At.X, 0.0, At.X - EastFace), FMath::Max3(NorthFace - At.Y, 0.0, At.Y - SouthFace));
+	return Off.Size();
+}
+
+void AMansionExteriorActor::WalkOnly(UPrimitiveComponent* Part)
+{
+	Part->SetHiddenInGame(true);
+	Part->SetCastShadow(false);
+	Part->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Part->SetCollisionObjectType(ECC_WorldStatic);
+	Part->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+}
+
+void AMansionExteriorActor::BuildWalkedGround(UMaterialInterface* Lawn, UMaterialInterface* Gravel, UMaterialInterface* Stone)
+{
+	// A sheet of its own, not the one that is seen: that one runs in under the walls, where the west bank
+	// would come up through the floors of the rooms. Its lines lie on the walls' faces instead.
+	const auto Lines = [](float Low, float High, std::initializer_list<float> On)
+	{
+		TArray<float> Out;
+		for (float V = Low; V < High; V += 90.f)
+		{
+			bool bNear = false;
+			for (const float Face : On)
+			{
+				bNear |= FMath::Abs(V - Face) < 30.f;
+			}
+			if (!bNear)
+			{
+				Out.Add(V);
+			}
+		}
+		Out.Append(On);
+		Out.Sort();
+		return Out;
+	};
+	const float Reach = ExtWalkReach + 200.f;
+	const TArray<float> Xs = Lines(WestFace - Reach, EastFace + Reach, { WestFace, BlockEastFace, EastFace });
+	const TArray<float> Ys = Lines(NorthFace - Reach, SouthFace + Reach, { NorthFace, WingSouthFace, SouthFace });
+	const auto Sheet = [this](const TCHAR* Name, UMaterialInterface* Mat, const TArray<FVector>& Points, const TArray<int32>& Triangles)
+	{
+		UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this, Name);
+		Mesh->SetMobility(EComponentMobility::Movable);
+		Mesh->AttachToComponent(ExteriorRoot, FAttachmentTransformRules::KeepRelativeTransform);
+		Mesh->bUseAsyncCooking = false;
+		Mesh->bUseComplexAsSimpleCollision = true;
+		Mesh->CreateMeshSection_LinearColor(0, Points, Triangles, TArray<FVector>(), TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), /*bCreateCollision*/ true);
+		Mesh->SetMaterial(0, Mat);
+		WalkOnly(Mesh);
+		Mesh->RegisterComponent();
+		AddInstanceComponent(Mesh);
+	};
+
+	TArray<FVector> Points;
+	TArray<int32> Triangles;
+	for (const float Y : Ys)
+	{
+		for (const float X : Xs)
+		{
+			Points.Add(FVector(X, Y, Forest->GroundHeight(X, Y) + 10.f));
+		}
+	}
+	for (int32 j = 0; j + 1 < Ys.Num(); ++j)
+	{
+		for (int32 i = 0; i + 1 < Xs.Num(); ++i)
+		{
+			const float X = (Xs[i] + Xs[i + 1]) * 0.5f, Y = (Ys[j] + Ys[j + 1]) * 0.5f;
+			const bool bBlock = X > WestFace && X < BlockEastFace && Y > NorthFace && Y < SouthFace;
+			const bool bWing = X > BlockEastFace && X < EastFace && Y > NorthFace && Y < WingSouthFace;
+			if (!bBlock && !bWing)
+			{
+				const int32 A = j * Xs.Num() + i, B = A + 1, C = A + Xs.Num(), D = C + 1;
+				Triangles.Append({ A, C, B, B, C, D });
+			}
+		}
+	}
+	Sheet(TEXT("WalkedLawn"), Lawn, Points, Triangles);
+
+	// The drive over it, for the sound of it underfoot, and a ramp up the porch steps.
+	const auto Strip = [&](const TCHAR* Name, UMaterialInterface* Mat, TConstArrayView<FVector> Middle, float Half)
+	{
+		TArray<FVector> P;
+		TArray<int32> T;
+		for (const FVector& M : Middle)
+		{
+			const int32 A = P.Num();
+			P.Add(M - FVector(0.f, Half, 0.f));
+			P.Add(M + FVector(0.f, Half, 0.f));
+			if (A > 0)
+			{
+				T.Append({ A - 2, A - 1, A, A, A - 1, A + 1 });
+			}
+		}
+		Sheet(Name, Mat, P, T);
+	};
+	const float Front = EastFace + 244.f;
+	TArray<FVector> Drive;
+	for (float X = Front; X < EastFace + Reach; X += 90.f)
+	{
+		Drive.Add(FVector(X, FrontDoorY, Forest->GroundHeight(X, FrontDoorY) + 13.f));
+	}
+	Strip(TEXT("WalkedDrive"), Gravel, Drive, 180.f);
+	const float StepsOut = Front + 100.f;
+	const FVector Ramp[] = { FVector(Front - 2.f, FrontDoorY, GroundFloorZ), FVector(StepsOut, FrontDoorY, Forest->GroundHeight(StepsOut, FrontDoorY) + 12.f) };
+	Strip(TEXT("WalkedSteps"), Stone, Ramp, 150.f);
+
+	// As far as he can go: round the house at one distance from it, in under the first of the wood.
+	FRoomBuilder Build(this, ExteriorRoot);
+	const auto RimAt = [](int32 Quarter, float A) // the corner of the house the arc is about
+	{
+		const FVector2D Corners[] = { FVector2D(EastFace, SouthFace), FVector2D(WestFace, SouthFace), FVector2D(WestFace, NorthFace), FVector2D(EastFace, NorthFace) };
+		const float Angle = HALF_PI * (Quarter + A);
+		return Corners[Quarter] + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * ExtWalkReach;
+	};
+	TArray<FVector2D> Rim;
+	for (int32 Quarter = 0; Quarter < 4; ++Quarter)
+	{
+		for (int32 k = 0; k <= 8; ++k)
+		{
+			Rim.Add(RimAt(Quarter, k / 8.f));
+		}
+	}
+	for (int32 i = 0; i < Rim.Num(); ++i)
+	{
+		const FVector2D A = Rim[i], B = Rim[(i + 1) % Rim.Num()];
+		const FVector2D Along = B - A;
+		if (UStaticMeshComponent* Fence = Build.Box(FVector((A + B) * 0.5f, -200.f), FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Along.Y, Along.X)), 0.f),
+			FVector(Along.Size() + 40.f, 40.f, 1600.f), Stone))
+		{
+			WalkOnly(Fence);
+		}
+	}
 }

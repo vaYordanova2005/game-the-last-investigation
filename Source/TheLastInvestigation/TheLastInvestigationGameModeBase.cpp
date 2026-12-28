@@ -2,6 +2,7 @@
 #include "UI/SMainMenu.h"
 #include "UI/SOpeningFilm.h"
 #include "Gameplay/InvestigationSettings.h"
+#include "Gameplay/ExploreMode.h"
 #include "Components/AudioComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "FileMediaSource.h"
@@ -27,7 +28,7 @@ namespace
 	/** Made by Tools/make_opening_film.py (-- film game). */
 	const TCHAR* const OpeningFilmPath = TEXT("Movies/opening.mp4");
 	/** The house is loaded from here, in seconds: the blow has died away and only black is left (IMPACT + 2.2 in make_opening_sound.py). */
-	constexpr float OpeningOver = 26.95f;
+	constexpr float OpeningOver = 23.87f;
 	/** A film that has shown nothing by now is not going to. */
 	constexpr float OpeningPatience = 8.f;
 
@@ -68,7 +69,10 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 	SAssignNew(MainMenuWidget, SMainMenu)
 		.Film(&FilmBrush)
 		.FilmReady(TAttribute<bool>::CreateWeakLambda(this, [this]() { return FilmPlayer && FilmPlayer->IsPlaying() && FilmPlayer->GetTime() > FTimespan::Zero(); }))
+		.HouseOpen(UInvestigationSettings::Get().IsHouseOpen())
 		.OnLeaving(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::HandleLeaving))
+		.OnNewGameLeaving(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::PrepareOpening))
+		.OnExploreClicked(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::HandleExploreClicked))
 		.OnNewGameClicked(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::HandleNewGameClicked))
 		.OnQuitClicked(FSimpleDelegate::CreateUObject(this, &ATheLastInvestigationGameModeBase::HandleQuitClicked));
 
@@ -84,6 +88,7 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 	}
 
 	// -MenuShot=<main|options>: a still of the menu after ten seconds, and out (RoomShot is Room01's).
+	// -MenuShot=explore presses Explore the House (with -FinaleSeen, or it is not there).
 	// -MenuShot=start presses New Game instead of taking one; =opening does too, and takes three of the opening scene.
 	FString Shot;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-MenuShot="), Shot))
@@ -92,6 +97,11 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 		FTimerHandle ShotTimer;
 		GetWorldTimerManager().SetTimer(ShotTimer, FTimerDelegate::CreateWeakLambda(this, [this, Shot]()
 		{
+			if (Shot == TEXT("explore"))
+			{
+				MainMenuWidget->StartExploring();
+				return;
+			}
 			if (Shot == TEXT("start") || Shot == TEXT("opening"))
 			{
 				OpeningShots = Shot == TEXT("opening") ? 0 : -1;
@@ -245,7 +255,6 @@ void ATheLastInvestigationGameModeBase::HandleLeaving()
 			Loop->FadeOut(SMainMenu::LeaveSeconds, 0.f);
 		}
 	}
-	PrepareOpening();
 }
 
 void ATheLastInvestigationGameModeBase::PrepareOpening()
@@ -319,7 +328,7 @@ void ATheLastInvestigationGameModeBase::TickOpening()
 	const float Now = GetOpeningTime();
 	OpeningWaited = Now > 0.f ? 0.f : OpeningWaited + GetWorld()->GetDeltaSeconds();
 	OpeningSound->SetVolumeMultiplier(1.f - OpeningWidget->GetDark());
-	const float ShotsAt[] = { 9.5f, 14.f, 23.7f };
+	const float ShotsAt[] = { 9.5f, 17.f, 20.6f };
 	if (OpeningShots >= 0 && OpeningShots < UE_ARRAY_COUNT(ShotsAt) && Now >= ShotsAt[OpeningShots])
 	{
 		++OpeningShots;
@@ -361,6 +370,12 @@ void ATheLastInvestigationGameModeBase::HandleNewGameClicked()
 	{
 		EnterHouse();
 	}
+}
+
+void ATheLastInvestigationGameModeBase::HandleExploreClicked()
+{
+	UE_LOG(LogTemp, Log, TEXT("Menu: exploring the house"));
+	UGameplayStatics::OpenLevel(this, FName(TEXT("Room01")), true, ExploreMode::Option());
 }
 
 void ATheLastInvestigationGameModeBase::HandleQuitClicked()

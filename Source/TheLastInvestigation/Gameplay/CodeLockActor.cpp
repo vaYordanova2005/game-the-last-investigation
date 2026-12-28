@@ -1,4 +1,5 @@
 #include "CodeLockActor.h"
+#include "ExploreMode.h"
 #include "HouseSoundActor.h"
 #include "DetectiveCharacter.h"
 #include "Components/BoxComponent.h"
@@ -17,6 +18,11 @@ namespace
 	constexpr float CodeLockFoldTime = 0.55f;
 	/** How far a fallen padlock lies off the floor: half its thickness lying on its face. */
 	constexpr float CodeLockLyingHalf = 1.6f;
+
+	bool CodeLockStartsOpen()
+	{
+		return ExploreMode::IsActive() || FParse::Param(FCommandLine::Get(), TEXT("OpenDoors"));
+	}
 }
 
 ACodeLockActor::ACodeLockActor()
@@ -62,8 +68,8 @@ void ACodeLockActor::Configure(const FSetup& InSetup)
 	HitVolume->SetRelativeLocation(Setup.HitCentre);
 	HitVolume->SetBoxExtent(Setup.HitExtent);
 
-	// -OpenDoors opens every lock too, on the first tick: the owner binds OnOpened after the spawn.
-	if (FParse::Param(FCommandLine::Get(), TEXT("OpenDoors")))
+	// -OpenDoors and exploring open every lock too, on the first tick: the owner binds OnOpened after the spawn.
+	if (CodeLockStartsOpen())
 	{
 		Digits = Setup.Code;
 		OpenTime = -2.f;
@@ -179,7 +185,7 @@ void ACodeLockActor::Open()
 			DropFloorZ = Hit.ImpactPoint.Z;
 		}
 	}
-	if (!FParse::Param(FCommandLine::Get(), TEXT("OpenDoors")))
+	if (!CodeLockStartsOpen())
 	{
 		AHouseSoundActor::Play(this, TEXT("lock_open"), GetActorLocation(), 0.8f);
 	}
@@ -192,7 +198,7 @@ void ACodeLockActor::Tick(float DeltaTime)
 
 	if (OpenTime <= -2.f)
 	{
-		// -OpenDoors: open on the first tick, and skip to where everything comes to rest.
+		// CodeLockStartsOpen: open on the first tick, and skip to where everything comes to rest.
 		Open();
 		OpenTime = 100.f;
 	}

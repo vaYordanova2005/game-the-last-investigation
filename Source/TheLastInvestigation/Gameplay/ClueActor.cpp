@@ -1,4 +1,5 @@
 #include "ClueActor.h"
+#include "ExploreMode.h"
 #include "DetectiveCharacter.h"
 #include "RoomBuildLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -82,6 +83,11 @@ void AClueActor::WriteOnBack(const FVector4f& Cell, const FVector& Centre, const
 	}
 }
 
+bool AClueActor::IsTakeable() const
+{
+	return bTakeable && !ExploreMode::IsActive();
+}
+
 void AClueActor::Interact(AActor* Interactor)
 {
 	if (!bExaminable)
@@ -100,7 +106,7 @@ FText AClueActor::GetInteractPrompt(const AActor* /*Interactor*/) const
 	{
 		return FText::GetEmpty();
 	}
-	return FText::FromString(bTakeable ? TEXT("[E] Pick up") : TEXT("[E] Examine"));
+	return FText::FromString(IsTakeable() ? TEXT("[E] Pick up") : TEXT("[E] Examine"));
 }
 
 void AClueActor::OnTaken(ADetectiveCharacter* Detective)

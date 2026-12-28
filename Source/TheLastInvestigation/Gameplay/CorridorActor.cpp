@@ -1,4 +1,5 @@
 ﻿#include "CorridorActor.h"
+#include "ExploreMode.h"
 #include "StoppedClockComponent.h"
 #include "RoomBuildLibrary.h"
 #include "HallDoorActor.h"
@@ -117,7 +118,10 @@ void ACorridorActor::BeginPlay()
 	if (!RoomRestore::IsActive())
 	{
 		BuildDebris(Build);
-		BuildFigures(Build);
+		if (!ExploreMode::IsActive())
+		{
+			BuildFigures(Build);
+		}
 	}
 
 	SpawnDoors();
@@ -127,7 +131,7 @@ void ACorridorActor::BeginPlay()
 	SpawnBathroom();
 	SpawnStudy();
 	BuildClues();
-	if (!RoomRestore::IsActive())
+	if (!RoomRestore::IsActive() && !ExploreMode::IsActive())
 	{
 		SpawnHorror();
 	}

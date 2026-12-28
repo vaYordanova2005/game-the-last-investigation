@@ -43,7 +43,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Interact(AActor* Interactor) override;
 	virtual FText GetInteractPrompt(const AActor* Interactor) const override;
-	virtual bool IsTakeable() const override { return true; }
+	/** Not while the house is explored: there is nothing to open with it, and it is looked at like the rest. */
+	virtual bool IsTakeable() const override;
 	virtual void OnTaken(ADetectiveCharacter* Detective) override;
 	virtual FText GetItemName() const override;
 	virtual FText GetItemLine() const override;

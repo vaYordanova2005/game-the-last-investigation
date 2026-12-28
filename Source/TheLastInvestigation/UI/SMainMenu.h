@@ -11,19 +11,24 @@
 class SMainMenu : public SCompoundWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SMainMenu) : _Film(nullptr) {}
+	SLATE_BEGIN_ARGS(SMainMenu) : _Film(nullptr), _HouseOpen(false) {}
 		/** The film's picture, and whether it has one yet. */
 		SLATE_ARGUMENT(const FSlateBrush*, Film)
 		SLATE_ATTRIBUTE(bool, FilmReady)
-		/** The entry is pressed (the music can start to go), and then the dark is complete. */
+		/** "Explore the House" is there: the game has been finished once. */
+		SLATE_ARGUMENT(bool, HouseOpen)
+		/** An entry that leaves the menu is pressed (the music can start to go), and then the dark is complete. */
 		SLATE_EVENT(FSimpleDelegate, OnLeaving)
+		SLATE_EVENT(FSimpleDelegate, OnNewGameLeaving)
 		SLATE_EVENT(FSimpleDelegate, OnNewGameClicked)
+		SLATE_EVENT(FSimpleDelegate, OnExploreClicked)
 		SLATE_EVENT(FSimpleDelegate, OnQuitClicked)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
 	void ShowOptions(bool bShow);
 	void StartNewGame();
+	void StartExploring();
 
 	static constexpr float LeaveSeconds = 1.6f;
 	/** Between the title and the first entry. */
@@ -43,11 +48,18 @@ private:
 
 	TSharedPtr<class SWidgetSwitcher> Pages;
 	TAttribute<bool> FilmReady;
+	/** Goes dark, and then Then. */
+	void Leave(const FSimpleDelegate& Then);
+
 	FSimpleDelegate Leaving;
+	FSimpleDelegate NewGameLeaving;
 	FSimpleDelegate NewGame;
+	FSimpleDelegate Explore;
+	/** What the dark is for, once it is complete. */
+	FSimpleDelegate Next;
 	/** Seconds it has been up, a slow frame counting as a short one. */
 	float Shown = 0.f;
 	float FilmShown = 0.f;
-	/** Seconds since New Game; below zero until then. */
+	/** Seconds since it was left; below zero until then. */
 	float Left = -1.f;
 };

@@ -91,6 +91,8 @@ public:
 	/** How much of its light it gives, 0 to 1. */
 	void SetLanternLevel(float Level);
 	UStaticMeshComponent* GetLanternMesh() const { return LanternMesh; }
+	/** The light it throws into the room: hidden while it is out. */
+	const UPointLightComponent* GetLanternLight() const { return LanternLight; }
 
 	/**
 	 * Sets the lantern down, gone out, on the edge of the bed (AMasterBedroomActor::LanternRestSpot),

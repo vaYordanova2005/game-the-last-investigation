@@ -1,4 +1,5 @@
 #include "FinaleTVActor.h"
+#include "ExploreMode.h"
 #include "RoomBuildLibrary.h"
 #include "TimerManager.h"
 #include "ImageUtils.h"
@@ -529,7 +530,7 @@ void AFinaleTVActor::Tick(float DeltaTime)
 		{
 			PollClock = FinalePollSeconds;
 			const ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
-			if (Detective && Detective->HasKey(HouseKeys::CaseFile))
+			if (Detective && Detective->HasKey(HouseKeys::CaseFile) && !ExploreMode::IsActive())
 			{
 				TurnOn();
 			}

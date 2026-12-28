@@ -141,6 +141,21 @@ void UInvestigationSettings::ApplyDisplay(bool bFullscreen, const FIntPoint& Siz
 	ConfirmVideoMode();
 }
 
+void UInvestigationSettings::MarkFinaleSeen()
+{
+	if (!bFinaleSeen)
+	{
+		bFinaleSeen = true;
+		SaveSettings();
+		UE_LOG(LogTemp, Log, TEXT("Settings: the game is finished, the house is open"));
+	}
+}
+
+bool UInvestigationSettings::IsHouseOpen() const
+{
+	return bFinaleSeen || FParse::Param(FCommandLine::Get(), TEXT("FinaleSeen"));
+}
+
 void UInvestigationSettings::SaveSettings()
 {
 	if (!SettingsForShot())

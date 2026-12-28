@@ -1,4 +1,5 @@
 #include "MasterBedroomActor.h"
+#include "ExploreMode.h"
 #include "StoppedClockComponent.h"
 #include "RoomBuildLibrary.h"
 #include "StormWindowActor.h"
@@ -208,8 +209,8 @@ void AMasterBedroomActor::BeginPlay()
 	BuildJoinery(Build);
 	BuildCeiling(Build);
 	BuildHook(Build);
-	// The finale's house: nobody on the hook yet.
-	if (!RoomRestore::IsActive())
+	// The finale's house: nobody on the hook yet. Explored: nobody any more.
+	if (!RoomRestore::IsActive() && !ExploreMode::IsActive())
 	{
 		BuildHangedMan(Build);
 	}

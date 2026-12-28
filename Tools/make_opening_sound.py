@@ -3,9 +3,8 @@ The sound of the opening scene, start to end, and when everything in it happens.
 
     python Tools/make_opening_sound.py [thunder [scream [gasp [name]]]]       (numpy + scipy)
 
-Writes Saved/OpeningFilm/opening.wav (stereo). Computed, but for the voices: put a recording at
-Art/Source/Audio/Opening/voice_1.wav ... voice_4.wav and it is laid in at its line; without one the
-line is only a subtitle. SCENE and LINES are the scene's one timetable: Tools/make_opening_film.py
+Writes Saved/OpeningFilm/opening.wav (stereo). Computed, but for the voices, which are
+the user's own (Art/Source/Audio/Opening/call.wav), and the recordings below. SCENE and LINES are the scene's one timetable: Tools/make_opening_film.py
 reads them too. Seconds from the first black.
 """
 import os
@@ -15,21 +14,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "Saved", "OpeningFilm")
 VOICES = os.path.join(HERE, "..", "Art", "Source", "Audio", "Opening")
 
-DRIVE = 3.0                 # the picture comes up out of the black: frame 0 of the drive
-STRIKE = DRIVE + 20.0       # make_opening_film.EVENT / FPS
+DRIVE = 3.0                 # the picture comes up out of the black
+SKIP = 74                   # and at this frame of the drive: from the first one the wait after the last line was too long (USER, 12-28)
+STRIKE = DRIVE + (480 - SKIP) / 24      # make_opening_film.EVENT, FPS
 BLACK = STRIKE + 1.0
 IMPACT = BLACK + 0.75       # the brakes are heard only in the black
 END = IMPACT + 4.0          # black and nothing: the waking comes straight after (USER: no shot of the wreck)
 RAIN = 0.14                 # the user, 12-24: at 1 it was terribly loud, at 0.30 still too much
 WIPE, WIPE_AT = 0.9, 0.1    # the wipers' round, and when in the drive one starts
 
-# When, for how long, who, what (the user's approved lines).
+# When, for how long, who, what (the user's lines, 12-28).
 LINES = (
-    (DRIVE + 2.0, 2.0, "Office", "Are you there yet?"),
-    (DRIVE + 5.0, 3.0, "He", "Almost. I'm close to the house."),
-    (DRIVE + 9.0, 4.0, "Office", "In this weather? It could have waited until morning."),
-    (DRIVE + 14.2, 2.4, "He", "No. It couldn't."),
+    (DRIVE + 3.5, 2.0, "Office", "Detective, are you at the house yet?"),
+    (DRIVE + 5.8, 2.1, "He", "Almost. Who found him?"),
+    (DRIVE + 8.3, 3.8, "Office", "A neighbour. Hanged in his own bedroom. Looks like suicide."),
+    (DRIVE + 13.5, 2.0, "He", "It always does."),
 )
+# USER'S OWN (12-28): the call out of a clip she made, call.wav. Where each line is in it, in seconds.
+CALL = ((0.0, 1.56), (1.80, 3.36), (3.43, 6.70), (6.88, 7.84))
 
 
 # USER-CHOSEN (12-24): 574412. The recordings of the strike, and where in each the crack is looked for, in seconds.
@@ -58,9 +60,32 @@ def heard(x, who, rate):
     return 0.5 * np.tanh(0.165 * out / 0.5)
 
 
+def call_line(number, rate):
+    """One line of the call at its level in the scene. The telephone and the inside of a car are in the
+    recording already; its own rain is no louder than the scene's and is left: cleaned, the words went too."""
+    import numpy as np
+    from scipy.io import wavfile
+    from scipy.signal import butter, resample_poly, sosfiltfilt
+
+    r, x = wavfile.read(os.path.join(VOICES, "call.wav"))
+    x = resample_poly(x.astype(float).mean(axis=1) / 32768.0, rate, r)
+    who = LINES[number][2]
+    x = sosfiltfilt(butter(2, 150 if who == "Office" else 85, "high", fs=rate, output="sos"), x)
+    first, last = (int(e * rate) for e in CALL[number])
+    x = x[first:last]
+    rise, fall = int(0.03 * rate), int(0.10 * rate)
+    x[:rise] *= np.linspace(0, 1, rise)
+    x[-fall:] *= np.linspace(1, 0, fall)
+    loud = np.sqrt(np.convolve(x ** 2, np.ones(rate // 20) / (rate // 20), "same"))
+    x = x / np.sqrt((x[loud > 0.2 * loud.max()] ** 2).mean())
+    return 0.5 * np.tanh((0.19 if who == "Office" else 0.165) * x / 0.5)
+
+
 # USER-CHOSEN (12-25), recordings too (freesound.org, CC0): the woman's scream, and his breath caught.
 SCREAM, SCREAM_AT = "261419", STRIKE + 0.62     # it goes on into the black, and the blow cuts it off
 GASP, GASP_AT = "344407", STRIKE + 0.20
+# USER-CHOSEN (12-28), CC0 too: he sighs, tired, before his last line. Only the breath out of it: from, to in the recording, when, how loud.
+SIGH = ("336540", 2.26, 3.70, 15.35, 0.085)
 
 
 def main(thunder="574412", scream=SCREAM, gasp=GASP, name="opening"):
@@ -121,7 +146,7 @@ def main(thunder="574412", scream=SCREAM, gasp=GASP, name="opening"):
         mix[:, side] += 0.005 * noise(n, 500, 3000) * slow(n, 0.8, 0.7, 1.1) * ramp(((0, 0), (2.8, 1), (BLACK, 1), (BLACK + 0.1, 0), (END, 0)))
 
     # The wipers: rubber over wet glass each way, and a soft knock where they turn.
-    k, start = 0, DRIVE + WIPE_AT - 3 * WIPE
+    k, start = 0, (DRIVE + WIPE_AT - SKIP / 24) % WIPE
     while start + k * WIPE / 2 < BLACK:
         m = int(rate * WIPE / 2)
         u = np.arange(m) / m
@@ -147,13 +172,15 @@ def main(thunder="574412", scream=SCREAM, gasp=GASP, name="opening"):
     mix += phone[:, None] * np.array([1.0, 0.75])
 
     for i, (at, long, who, _) in enumerate(LINES):
-        path = os.path.join(VOICES, "voice_{}.wav".format(i + 1))
-        if not os.path.exists(path):
-            continue
-        r, x = wavfile.read(path)
-        x = x.astype(float)
-        x = resample_poly(x.mean(axis=1) if x.ndim > 1 else x, rate, r)
-        lay(heard(x, who, rate), at, 1.0, -0.15 if who == "Office" else 0.0)
+        lay(call_line(i, rate), at, 1.0, -0.15 if who == "Office" else 0.0)
+
+    number, first, last, at, loud = SIGH
+    r, x = wavfile.read(os.path.join(HERE, "..", "Art", "Source", "Audio", "Reference", "freesound_sigh", number + ".wav"))
+    x = x.astype(float)
+    x = band(resample_poly(x.mean(axis=1) if x.ndim > 1 else x, rate, r), 110, 7500)[int(first * rate):int(last * rate)]
+    x[:rate // 50] *= np.linspace(0, 1, rate // 50)
+    x[-(rate // 4):] *= np.linspace(1, 0, rate // 4)
+    lay(x * loud / np.sqrt(np.convolve(x ** 2, np.ones(rate // 20) / (rate // 20), "same")).max(), at, 1.0)
 
     # The strike: a recording (freesound.org, CC0: Art/CREDITS.md). Two that were computed were turned
     # down (12-24), the first of them as drums. No brakes: computed, they were a drift.

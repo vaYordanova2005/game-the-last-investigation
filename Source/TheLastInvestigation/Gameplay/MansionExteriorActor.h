@@ -6,8 +6,10 @@
 
 class AStormForestActor;
 class USceneComponent;
+class FRoomBuilder;
 class UStaticMeshComponent;
 class UMaterialInterface;
+class UPrimitiveComponent;
 class UMaterialInstanceDynamic;
 class UDirectionalLightComponent;
 class UInstancedStaticMeshComponent;
@@ -19,8 +21,9 @@ class AStormWindowActor;
  * corner, tall chimneys, ivy on the corners, and on the east front a porch over a new black double
  * door that somebody has boarded up from outside.
  *
- * Seen only from a camera (the user's call, 2026-11-19): nothing out here collides. It is built
- * round the rooms as they stand, never into them:
+ * In the game itself seen only from a camera (the user's call, 2026-11-19): nothing out here collides, but
+ * for when the house is explored (ExploreMode), and then with the pawn only. It is built round the rooms as
+ * they stand, never into them:
  *
  *   West block   the stair hall, the living room and the kitchen with the library and the music
  *                room over them: X WestFace..BlockEastFace, Y NorthFace..SouthFace. Eaves at
@@ -81,9 +84,14 @@ public:
 
 	/** The front door model's slots, for anybody placing it (the stair hall does). */
 	static void DressFrontDoor(UStaticMeshComponent* Door, AActor* Owner);
+	/** The same door standing open inwards, while the house is explored: its frame and its two leaves. At is where the shut one would stand. */
+	static void BuildOpenFrontDoor(FRoomBuilder& Build, AActor* Owner, const FVector& At);
 
 	/** Whether a point is inside the house's walls (the two blocks and the turret), in plan. */
 	static bool IsInHouse(float X, float Y, float Margin = 0.f);
+
+	/** Where he stands just inside the front door, the stairs before him: the pawn's origin, and the way he looks. */
+	static void GetInsideFrontDoor(FVector& Spot, FRotator& Look);
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -92,6 +100,12 @@ protected:
 
 private:
 	void BuildExterior();
+	/** What he walks on outside (ExploreMode), and the invisible edge of it. */
+	void BuildWalkedGround(UMaterialInterface* Lawn, UMaterialInterface* Gravel, UMaterialInterface* Stone);
+	/** Unseen, and in nobody's way but his. */
+	static void WalkOnly(UPrimitiveComponent* Part);
+	/** From the box round the house, in plan. */
+	static float FromHouse(const FVector2D& At);
 
 	UPROPERTY(VisibleAnywhere, Category = "Exterior")
 	TObjectPtr<USceneComponent> ExteriorRoot;

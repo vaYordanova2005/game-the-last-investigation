@@ -1,4 +1,5 @@
 #include "RoomGameModeBase.h"
+#include "ExploreMode.h"
 #include "HouseSoundActor.h"
 #include "InvestigationSettings.h"
 #include "ClueActor.h"
@@ -28,6 +29,7 @@
 #include "InvestigationRoomActor.h"
 #include "StormWindowActor.h"
 #include "StormForestActor.h"
+#include "MansionExteriorActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -64,6 +66,8 @@ void ARoomGameModeBase::InitGame(const FString& MapName, const FString& Options,
 		|| FParse::Param(FCommandLine::Get(), AFinaleSceneActor::Option())
 		|| FParse::Value(FCommandLine::Get(), TEXT("-Finale="), From);
 	RoomRestore::SetActive(bFinale);
+	ExploreMode::SetActive(!bFinale && (UGameplayStatics::HasOption(Options, ExploreMode::Option())
+		|| FParse::Param(FCommandLine::Get(), ExploreMode::Option())));
 }
 
 void ARoomGameModeBase::BeginPlay()
@@ -565,6 +569,15 @@ void ARoomGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController
 		// rest of the house without solving the bedroom first. One axis each, as with -RoomShotX.
 		FVector Start = AInvestigationRoomActor::GetWakeLocation();
 		FRotator Facing = AInvestigationRoomActor::GetWakeRotation();
+		if (ExploreMode::IsActive())
+		{
+			// Come in by the front door, with the hall and the stairs before him.
+			AMansionExteriorActor::GetInsideFrontDoor(Start, Facing);
+			if (NewPlayer->PlayerCameraManager)
+			{
+				NewPlayer->PlayerCameraManager->StartCameraFade(1.f, 0.f, 3.f, FLinearColor::Black, false, false);
+			}
+		}
 		bool bMoved = FParse::Value(FCommandLine::Get(), TEXT("-StartX="), Start.X);
 		bMoved |= FParse::Value(FCommandLine::Get(), TEXT("-StartY="), Start.Y);
 		bMoved |= FParse::Value(FCommandLine::Get(), TEXT("-StartZ="), Start.Z);
@@ -576,7 +589,7 @@ void ARoomGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController
 		// The game begins with him coming to on the floor under the hanged man. Not when he is
 		// started elsewhere, nor in a -RoomShot (which shows the waking only with -RoomShotWake).
 		float ShotSeconds = 0.f;
-		const bool bWake = !bMoved && !bFinale && !AFinaleEndActor::IsAsked() && !FParse::Param(FCommandLine::Get(), TEXT("NoWake"))
+		const bool bWake = !bMoved && !bFinale && !ExploreMode::IsActive() && !AFinaleEndActor::IsAsked() && !FParse::Param(FCommandLine::Get(), TEXT("NoWake"))
 			&& !FParse::Value(FCommandLine::Get(), TEXT("-RoomShot="), ShotSeconds);
 		if (bWake)
 		{
@@ -584,6 +597,11 @@ void ARoomGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController
 			Facing = AInvestigationRoomActor::GetFirstWakeRotation();
 		}
 
+		if (ACharacter* Walker = ExploreMode::IsActive() ? Cast<ACharacter>(Pawn) : nullptr)
+		{
+			// The side of the bank west of the house is a little steeper than a floor may be.
+			Walker->GetCharacterMovement()->SetWalkableFloorAngle(55.f);
+		}
 		Pawn->SetActorLocationAndRotation(Start, FRotator::ZeroRotator);
 		// bUseControllerRotationYaw drives facing from this, not the actor's own rotation. The
 		// slight downward pitch is a man opening his eyes on the floor, not a camera on a tripod.

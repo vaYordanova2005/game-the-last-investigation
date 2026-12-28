@@ -5,11 +5,14 @@
 #include "DustMotesComponent.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
 
 /**
- * The dust hanging in the air. Motes are instanced spheres drifting on a slow noise field inside
- * the room's volume; they are invisible until something lights them, which is exactly the point —
- * the lantern's beam and each lightning flash pick them out and the air stops reading as empty.
+ * The dust hanging in the air: soft specks a millimetre or so across, and now and then a fibre, carried
+ * all together by the slow currents of the room's air. They are invisible until something lights them,
+ * which is exactly the point: the lantern and each lightning flash pick them out and the air stops
+ * reading as empty. They are laid round the eye and kept to the room's volume, since nobody can see a
+ * speck like that across a room; as he walks, the ones he leaves behind come round in front of him.
  *
  * Instanced meshes rather than Niagara because particle systems are Content Browser assets and
  * this project is built entirely from code.
@@ -42,12 +45,21 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> Motes;
 
+	/** Its light: the lantern's place and glow are given to it every frame. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Lit;
+	float Glow = 1.f;
+
 	TArray<FVector> Positions;
 	TArray<float> Phases;
+	/** Its width, how long it is for that width, and which way a fibre lies. */
 	TArray<float> Sizes;
+	TArray<float> Lengths;
+	TArray<float> Turns;
 
 	/** Scratch buffer for the per-frame instance update, kept alive so the tick allocates nothing. */
 	TArray<FTransform> Transforms;
+	TArray<float> Strengths;
 
 	FVector Extent = FVector(400.f, 325.f, 170.f);
 	FVector Center = FVector(0.f, 0.f, 170.f);
@@ -57,9 +69,9 @@ private:
 	float WindStrength = 0.f;
 
 	UPROPERTY(EditAnywhere, Category = "Dust")
-	int32 MoteCount = 300;
+	int32 MoteCount = 1500;
 
-	/** Baseline sink rate. Dust settles; the noise field is what keeps it alive on the way down. */
+	/** Baseline sink rate, cm a second. Dust this fine hangs; the currents carry it more than it falls. */
 	UPROPERTY(EditAnywhere, Category = "Dust")
-	float FallSpeed = 3.2f;
+	float FallSpeed = 0.5f;
 };

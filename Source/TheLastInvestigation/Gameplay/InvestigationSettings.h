@@ -40,6 +40,13 @@ public:
 	/** An EGraphicsLevel, or -1 until the player picks one: by the graphics card's memory. */
 	UPROPERTY(Config) int32 GraphicsLevel = -1;
 
+	/** The game has been finished once: the main menu has "Explore the House" from then on. Not an option, and Options never clears it. */
+	UPROPERTY(Config) bool bFinaleSeen = false;
+	/** Keeps it. */
+	void MarkFinaleSeen();
+	/** -FinaleSeen says so without its being true, for trying the menu. */
+	bool IsHouseOpen() const;
+
 	/** The rain, the wind and the thunder; and the horror moments: what to multiply their volumes by. */
 	float GetStormGain() const { return FMath::Square(StormVolume); }
 	float GetHorrorGain() const { return FMath::Square(HorrorVolume); }
