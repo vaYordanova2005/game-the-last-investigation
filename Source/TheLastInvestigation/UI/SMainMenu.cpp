@@ -101,6 +101,22 @@ void SMainMenu::Construct(const FArguments& InArgs)
 			]
 		]
 
+		// Small and pale in the far corner, out of the way of the title and the house.
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Right)
+		.VAlign(VAlign_Bottom)
+		.Padding(0.f, 0.f, 28.f, 20.f)
+		[
+			SNew(SBox)
+			.Visibility(EVisibility::HitTestInvisible)
+			[
+				Rising(3.9f, SNew(STextBlock)
+					.Text(NSLOCTEXT("MainMenu", "Copyright", "\u00A9 2026 Vanessa Yordanova. All rights reserved."))
+					.Font(MenuStyle::Cinzel(9.f))
+					.ColorAndOpacity(MenuStyle::TextColor().CopyWithNewOpacity(0.5f)))
+			]
+		]
+
 		+ SOverlay::Slot()
 		[
 			SNew(SImage)
