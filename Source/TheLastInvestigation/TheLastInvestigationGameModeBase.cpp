@@ -1,4 +1,5 @@
 #include "TheLastInvestigationGameModeBase.h"
+#include "Framework/Application/SlateApplication.h"
 #include "UI/SMainMenu.h"
 #include "UI/SOpeningFilm.h"
 #include "Gameplay/InvestigationSettings.h"
@@ -87,15 +88,19 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 		PC->SetShowMouseCursor(true);
 	}
 
-	// -MenuShot=<main|options>: a still of the menu after ten seconds, and out (RoomShot is Room01's).
+	// -MenuShot=<main|options|controls>: a still of the menu after ten seconds, and out (RoomShot is Room01's).
+	// -MenuShot=controls+W+E holds those keys down for it (any names of FKey; MouseWheelAxis turns the wheel).
 	// -MenuShot=explore presses Explore the House (with -FinaleSeen, or it is not there).
 	// -MenuShot=start presses New Game instead of taking one; =opening does too, and takes three of the opening scene.
 	FString Shot;
 	if (FParse::Value(FCommandLine::Get(), TEXT("-MenuShot="), Shot))
 	{
-		MainMenuWidget->ShowOptions(Shot == TEXT("options"));
+		TArray<FString> Keys;
+		Shot.ParseIntoArray(Keys, TEXT("+"));
+		Shot = Keys.IsEmpty() ? FString() : Keys[0];
+		MainMenuWidget->ShowPage(Shot == TEXT("options") ? SMainMenu::Options : Shot == TEXT("controls") ? SMainMenu::Controls : SMainMenu::Root);
 		FTimerHandle ShotTimer;
-		GetWorldTimerManager().SetTimer(ShotTimer, FTimerDelegate::CreateWeakLambda(this, [this, Shot]()
+		GetWorldTimerManager().SetTimer(ShotTimer, FTimerDelegate::CreateWeakLambda(this, [this, Shot, Keys]()
 		{
 			if (Shot == TEXT("explore"))
 			{
@@ -108,7 +113,22 @@ void ATheLastInvestigationGameModeBase::BeginPlay()
 				MainMenuWidget->StartNewGame();
 				return;
 			}
-			FScreenshotRequest::RequestScreenshot(/*bShowUI*/ true);
+			FSlateApplication& Slate = FSlateApplication::Get();
+			for (int32 i = 1; i < Keys.Num(); ++i)
+			{
+				const FKey Key(*Keys[i]);
+				if (Key == EKeys::MouseWheelAxis)
+				{
+					const FVector2D At = Slate.GetCursorPos();
+					Slate.ProcessMouseWheelOrGestureEvent(FPointerEvent(0, At, At, TSet<FKey>(), Key, 1.f, FModifierKeysState()), nullptr);
+				}
+				else
+				{
+					Slate.ProcessKeyDownEvent(FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0));
+				}
+			}
+			FTimerHandle StillTimer;
+			GetWorldTimerManager().SetTimer(StillTimer, FTimerDelegate::CreateLambda([]() { FScreenshotRequest::RequestScreenshot(/*bShowUI*/ true); }), 0.2f, false);
 			FTimerHandle QuitTimer;
 			GetWorldTimerManager().SetTimer(QuitTimer, FTimerDelegate::CreateWeakLambda(this, []() { FPlatformMisc::RequestExit(false); }), 3.f, false);
 		}), 10.f, false);

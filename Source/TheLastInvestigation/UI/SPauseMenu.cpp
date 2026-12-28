@@ -1,6 +1,7 @@
 #include "SPauseMenu.h"
 #include "MenuStyle.h"
 #include "MenuWidgets.h"
+#include "SControlsPage.h"
 #include "SOptionsMenu.h"
 #include "../Gameplay/ExploreMode.h"
 #include "Widgets/Layout/SBox.h"
@@ -14,25 +15,25 @@ void SPauseMenu::Construct(const FArguments& InArgs)
 {
 	Resume = InArgs._OnResume;
 
+	const auto OnLeft = [](const TSharedRef<SWidget>& Page)
+	{
+		return MenuWidgets::SoftPanel(SNew(SBox).WidthOverride(680.f)[Page], FMargin(90.f, 120.f, 200.f, 120.f), 0.72f);
+	};
+	const auto InMiddle = [](const TSharedRef<SWidget>& Page)
+	{
+		return MenuWidgets::SoftPanel(SNew(SBox).WidthOverride(680.f)[Page], FMargin(380.f, 140.f), 0.8f);
+	};
+	const FSimpleDelegate ToRoot = FSimpleDelegate::CreateSP(this, &SPauseMenu::ShowPage, Root);
+
 	ChildSlot
-	.HAlign(HAlign_Left)
-	.VAlign(VAlign_Center)
 	[
-		MenuWidgets::SoftPanel(
-			SNew(SBox)
-			.WidthOverride(680.f)
-			[
-				// In the order of EPage.
-				SAssignNew(Pages, SWidgetSwitcher)
-				+ SWidgetSwitcher::Slot().VAlign(VAlign_Center)[MakeRoot(InArgs)]
-				+ SWidgetSwitcher::Slot().VAlign(VAlign_Center)
-				[
-					SNew(SOptionsMenu).OnBack(FSimpleDelegate::CreateSP(this, &SPauseMenu::ShowPage, Root))
-				]
-				+ SWidgetSwitcher::Slot().VAlign(VAlign_Center)[MakeQuestion(InArgs._OnMainMenu)]
-				+ SWidgetSwitcher::Slot().VAlign(VAlign_Center)[MakeQuestion(InArgs._OnQuit)]
-			],
-			FMargin(90.f, 120.f, 200.f, 120.f), 0.72f)
+		// In the order of EPage.
+		SAssignNew(Pages, SWidgetSwitcher)
+		+ SWidgetSwitcher::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)[OnLeft(MakeRoot(InArgs))]
+		+ SWidgetSwitcher::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[InMiddle(SNew(SOptionsMenu).OnBack(ToRoot))]
+		+ SWidgetSwitcher::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[InMiddle(SNew(SControlsPage).OnBack(ToRoot))]
+		+ SWidgetSwitcher::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)[OnLeft(MakeQuestion(InArgs._OnMainMenu))]
+		+ SWidgetSwitcher::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center)[OnLeft(MakeQuestion(InArgs._OnQuit))]
 	];
 }
 
@@ -49,6 +50,7 @@ TSharedRef<SWidget> SPauseMenu::MakeRoot(const FArguments& InArgs)
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[MenuWidgets::Entry(LOCTEXT("Resume", "Resume"), InArgs._OnResume)]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)[MenuWidgets::Entry(LOCTEXT("Options", "Options"), To(Options))]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)[MenuWidgets::Entry(LOCTEXT("Controls", "Controls"), To(Controls))]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)[MenuWidgets::Entry(LOCTEXT("MainMenu", "Main Menu"), bAsk ? To(LeaveToMenu) : InArgs._OnMainMenu)]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)[MenuWidgets::Entry(LOCTEXT("Quit", "Quit"), bAsk ? To(LeaveGame) : InArgs._OnQuit)];
 }

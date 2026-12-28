@@ -18,9 +18,6 @@
 
 namespace
 {
-	constexpr float OptionsLabelWidth = 290.f;
-	constexpr float OptionsControlWidth = 380.f;
-
 	FText OptionsPercent(float Value)
 	{
 		return FText::Format(LOCTEXT("Percent", "{0}%"), FMath::RoundToInt(Value * 100.f));
@@ -54,6 +51,8 @@ namespace
 
 void SOptionsMenu::Construct(const FArguments& InArgs)
 {
+	using MenuWidgets::Heading;
+	using MenuWidgets::Row;
 	UInvestigationSettings* S = &UInvestigationSettings::Get();
 	const auto OnOff = [](bool bOn) { return bOn ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off"); };
 	const FMargin Below(0.f, 26.f, 0.f, 0.f);
@@ -157,35 +156,6 @@ void SOptionsMenu::Construct(const FArguments& InArgs)
 			MenuWidgets::Entry(LOCTEXT("Back", "Back"), InArgs._OnBack)
 		]
 	];
-}
-
-TSharedRef<SWidget> SOptionsMenu::Heading(const FText& Text)
-{
-	return SNew(STextBlock)
-		.Text(Text)
-		.Font(MenuStyle::Cinzel(24.f, /*bBold*/ true))
-		.ColorAndOpacity(MenuStyle::TextColor())
-		.Margin(FMargin(0.f, 0.f, 0.f, 8.f));
-}
-
-TSharedRef<SWidget> SOptionsMenu::Row(const FText& Label, TSharedRef<SWidget> Control)
-{
-	return SNew(SBox)
-		.HeightOverride(42.f)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[
-				SNew(SBox).WidthOverride(OptionsLabelWidth)
-				[
-					SNew(STextBlock).Text(Label).Font(MenuStyle::Cinzel(17.f)).ColorAndOpacity(MenuStyle::TextColor())
-				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[
-				SNew(SBox).WidthOverride(OptionsControlWidth)[Control]
-			]
-		];
 }
 
 TSharedRef<SWidget> SOptionsMenu::Slider(TFunction<float()> Position, TFunction<void(float)> Set, TFunction<FText()> Value, const TCHAR* Sample)

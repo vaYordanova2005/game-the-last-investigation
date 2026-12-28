@@ -17,8 +17,6 @@ public:
 	void Construct(const FArguments& InArgs);
 
 private:
-	TSharedRef<SWidget> Heading(const FText& Text);
-	TSharedRef<SWidget> Row(const FText& Label, TSharedRef<SWidget> Control);
 	/** Position is 0 to 1; Sample is a sound to play when it is let go, for the volumes. */
 	TSharedRef<SWidget> Slider(TFunction<float()> Position, TFunction<void(float)> Set, TFunction<FText()> Value, const TCHAR* Sample = nullptr);
 	/** A value between two arrows; Step gets -1 or 1. */

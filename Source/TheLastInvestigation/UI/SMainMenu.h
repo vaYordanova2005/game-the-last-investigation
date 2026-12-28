@@ -25,8 +25,10 @@ public:
 		SLATE_EVENT(FSimpleDelegate, OnQuitClicked)
 	SLATE_END_ARGS()
 
+	enum EPage : int32 { Root, Options, Controls };
+
 	void Construct(const FArguments& InArgs);
-	void ShowOptions(bool bShow);
+	void ShowPage(EPage Page);
 	void StartNewGame();
 	void StartExploring();
 

@@ -1,6 +1,7 @@
 #include "SMainMenu.h"
 #include "MenuStyle.h"
 #include "MenuWidgets.h"
+#include "SControlsPage.h"
 #include "SOptionsMenu.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
@@ -44,6 +45,7 @@ void SMainMenu::Construct(const FArguments& InArgs)
 
 		+ SOverlay::Slot()
 		[
+			// In the order of EPage.
 			SAssignNew(Pages, SWidgetSwitcher)
 
 			// The title and the entries down the left, on the dark of the wood: the house stands clear of them.
@@ -79,7 +81,11 @@ void SMainMenu::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)
 					[
-						Rising(3.3f, MenuWidgets::Entry(NSLOCTEXT("MainMenu", "Options", "Options"), FSimpleDelegate::CreateSP(this, &SMainMenu::ShowOptions, true), 24.f, true, FMargin(4.f, 4.f)))
+						Rising(3.3f, MenuWidgets::Entry(NSLOCTEXT("MainMenu", "Options", "Options"), FSimpleDelegate::CreateSP(this, &SMainMenu::ShowPage, Options), 24.f, true, FMargin(4.f, 4.f)))
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)
+					[
+						Rising(3.45f, MenuWidgets::Entry(NSLOCTEXT("MainMenu", "Controls", "Controls"), FSimpleDelegate::CreateSP(this, &SMainMenu::ShowPage, Controls), 24.f, true, FMargin(4.f, 4.f)))
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(Between)
 					[
@@ -89,15 +95,27 @@ void SMainMenu::Construct(const FArguments& InArgs)
 			]
 
 			+ SWidgetSwitcher::Slot()
-			.HAlign(HAlign_Left)
+			.HAlign(HAlign_Center)
 			.VAlign(VAlign_Center)
 			[
 				MenuWidgets::SoftPanel(
 					SNew(SBox).WidthOverride(680.f)
 					[
-						SNew(SOptionsMenu).OnBack(FSimpleDelegate::CreateSP(this, &SMainMenu::ShowOptions, false))
+						SNew(SOptionsMenu).OnBack(FSimpleDelegate::CreateSP(this, &SMainMenu::ShowPage, Root))
 					],
-					FMargin(FromLeft, 120.f, 200.f, 120.f), 0.6f)
+					FMargin(380.f, 140.f), 0.8f)
+			]
+
+			+ SWidgetSwitcher::Slot()
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			[
+				MenuWidgets::SoftPanel(
+					SNew(SBox).WidthOverride(680.f)
+					[
+						SNew(SControlsPage).OnBack(FSimpleDelegate::CreateSP(this, &SMainMenu::ShowPage, Root))
+					],
+					FMargin(380.f, 140.f), 0.8f)
 			]
 		]
 
@@ -188,16 +206,16 @@ void SMainMenu::StartExploring()
 	}
 }
 
-void SMainMenu::ShowOptions(bool bShow)
+void SMainMenu::ShowPage(EPage Page)
 {
-	Pages->SetActiveWidgetIndex(bShow ? 1 : 0);
+	Pages->SetActiveWidgetIndex(Page);
 }
 
 FReply SMainMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (InKeyEvent.GetKey() == EKeys::Escape)
 	{
-		ShowOptions(false);
+		ShowPage(Root);
 		return FReply::Handled();
 	}
 	return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
@@ -205,6 +223,6 @@ FReply SMainMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyE
 
 FReply SMainMenu::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
-	// Keeps the keyboard, so that Esc still steps back out of Options.
+	// Keeps the keyboard, so that Esc still steps back out of Options and Controls.
 	return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
 }
