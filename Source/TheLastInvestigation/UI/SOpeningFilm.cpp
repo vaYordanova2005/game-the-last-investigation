@@ -27,10 +27,10 @@ namespace
 	const TArray<FOpeningLine>& OpeningLines()
 	{
 		static const TArray<FOpeningLine> Lines = {
-			{ 5.f, 2.f, NSLOCTEXT("Opening", "Line1", "Are you there yet?") },
-			{ 8.f, 3.f, NSLOCTEXT("Opening", "Line2", "Almost. I'm close to the house.") },
-			{ 12.f, 4.f, NSLOCTEXT("Opening", "Line3", "In this weather? It could have waited until morning.") },
-			{ 17.2f, 2.4f, NSLOCTEXT("Opening", "Line4", "No. It couldn't.") },
+			{ 6.5f, 2.f, NSLOCTEXT("Opening", "Line1", "Detective, are you at the house yet?") },
+			{ 8.8f, 2.1f, NSLOCTEXT("Opening", "Line2", "Almost. Who found him?") },
+			{ 11.3f, 3.8f, NSLOCTEXT("Opening", "Line3", "A neighbour. Hanged in his own bedroom. Looks like suicide.") },
+			{ 16.5f, 2.f, NSLOCTEXT("Opening", "Line4", "It always does.") },
 		};
 		return Lines;
 	}

@@ -467,7 +467,7 @@ def scene_clip(name="scene", start=0.0, width=960, source=OUT, lines=True, sound
     # Runs of frames of one size each; a frame that was not rendered is the one before it again.
     runs, last = [], None
     built = os.path.getmtime(os.path.join(OUT, "drive.blend"))
-    for k in range(EVENT + SHOWN):
+    for k in range(Sound.SKIP, EVENT + SHOWN):
         path = os.path.join(source, "f_{:04d}.png".format(k))
         # Older than the scene it was made from: a frame of some earlier road.
         if os.path.exists(path) and os.path.getmtime(path) > built:
@@ -480,11 +480,11 @@ def scene_clip(name="scene", start=0.0, width=960, source=OUT, lines=True, sound
             runs.append((k, last[1], []))
         runs[-1][2].append(last[0])
     for first, size, names in runs:
-        strip = strips.new_image("drive", os.path.join(source, names[0]), 1, at(Sound.DRIVE) + first)
+        strip = strips.new_image("drive", os.path.join(source, names[0]), 1, at(Sound.DRIVE) + first - Sound.SKIP)
         for n in names[1:]:
             strip.elements.append(n)
         strip.transform.scale_x = strip.transform.scale_y = width / size
-        if first == 0:
+        if first == Sound.SKIP:
             strip.blend_type = "ALPHA_OVER"
             strip.blend_alpha = 0.0
             strip.keyframe_insert("blend_alpha", frame=at(Sound.DRIVE))

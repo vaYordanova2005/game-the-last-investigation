@@ -1,4 +1,6 @@
 """
+NOT IN THE FILM ANY MORE (12-28): its call is the user's own recording (make_opening_sound.CALL).
+
 The opening scene's four lines, spoken by Chatterbox (MIT) on this machine; nothing is sent anywhere.
 It takes the timbre of a voice from ten seconds of it, and those are Kokoro's (Apache 2.0): no real
 person's voice is copied. Kokoro reading the lines itself was turned down by the user (12-25).

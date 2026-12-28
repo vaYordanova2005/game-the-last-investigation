@@ -28,7 +28,7 @@ namespace
 	/** Made by Tools/make_opening_film.py (-- film game). */
 	const TCHAR* const OpeningFilmPath = TEXT("Movies/opening.mp4");
 	/** The house is loaded from here, in seconds: the blow has died away and only black is left (IMPACT + 2.2 in make_opening_sound.py). */
-	constexpr float OpeningOver = 26.95f;
+	constexpr float OpeningOver = 23.87f;
 	/** A film that has shown nothing by now is not going to. */
 	constexpr float OpeningPatience = 8.f;
 
@@ -328,7 +328,7 @@ void ATheLastInvestigationGameModeBase::TickOpening()
 	const float Now = GetOpeningTime();
 	OpeningWaited = Now > 0.f ? 0.f : OpeningWaited + GetWorld()->GetDeltaSeconds();
 	OpeningSound->SetVolumeMultiplier(1.f - OpeningWidget->GetDark());
-	const float ShotsAt[] = { 9.5f, 14.f, 23.7f };
+	const float ShotsAt[] = { 9.5f, 17.f, 20.6f };
 	if (OpeningShots >= 0 && OpeningShots < UE_ARRAY_COUNT(ShotsAt) && Now >= ShotsAt[OpeningShots])
 	{
 		++OpeningShots;
