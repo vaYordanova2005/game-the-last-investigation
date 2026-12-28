@@ -46,6 +46,7 @@ The way out leads through the rest of the house: a family's rooms, a family's ph
 | <kbd>Tab</kbd> | Inventory |
 | <kbd>C</kbd> or <kbd>Ctrl</kbd> | Crouch |
 | <kbd>Esc</kbd> | Pause and options |
+| Hold <kbd>E</kbd> | Skip a film |
 
 ## How it is made
 

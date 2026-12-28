@@ -4,8 +4,8 @@
 #include "Widgets/SCompoundWidget.h"
 
 /**
- * The pause (Esc): Resume, Options, Main Menu, Quit, down the left of the screen, with the room left
- * uncovered beside it so that the brightness can be judged. Nothing is saved in the game yet, so the last
+ * The pause (Esc): Resume, Options, Controls, Main Menu, Quit, down the left of the screen; Options and
+ * Controls open in the middle of it. Nothing is saved in the game yet, so the last
  * two ask first. ARoomHUD owns it and does the pausing.
  */
 class SPauseMenu : public SCompoundWidget
@@ -17,7 +17,7 @@ public:
 		SLATE_EVENT(FSimpleDelegate, OnQuit)
 	SLATE_END_ARGS()
 
-	enum EPage : int32 { Root, Options, LeaveToMenu, LeaveGame };
+	enum EPage : int32 { Root, Options, Controls, LeaveToMenu, LeaveGame };
 
 	void Construct(const FArguments& InArgs);
 	void ShowPage(EPage Page);

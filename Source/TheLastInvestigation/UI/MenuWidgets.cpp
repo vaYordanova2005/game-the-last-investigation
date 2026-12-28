@@ -9,6 +9,8 @@
 #include "Widgets/SLeafWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
 namespace
@@ -149,6 +151,35 @@ namespace
 		FMargin Fade;
 		float Opacity = 1.f;
 	};
+}
+
+TSharedRef<SWidget> MenuWidgets::Heading(const FText& Text)
+{
+	return SNew(STextBlock)
+		.Text(Text)
+		.Font(MenuStyle::Cinzel(24.f, /*bBold*/ true))
+		.ColorAndOpacity(MenuStyle::TextColor())
+		.Margin(FMargin(0.f, 0.f, 0.f, 8.f));
+}
+
+TSharedRef<SWidget> MenuWidgets::Row(const FText& Label, const TSharedRef<SWidget>& Control, float Height)
+{
+	return SNew(SBox)
+		.HeightOverride(Height)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBox).WidthOverride(290.f)
+				[
+					SNew(STextBlock).Text(Label).Font(MenuStyle::Cinzel(17.f)).ColorAndOpacity(MenuStyle::TextColor())
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBox).WidthOverride(380.f)[Control]
+			]
+		];
 }
 
 TSharedRef<SWidget> MenuWidgets::SoftPanel(const TSharedRef<SWidget>& Content, const FMargin& Fade, float Opacity)

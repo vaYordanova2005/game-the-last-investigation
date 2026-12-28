@@ -18,6 +18,7 @@
 #include "RoomHUD.h"
 #include "../UI/MenuStyle.h"
 #include "../UI/SMainMenu.h"
+#include "../UI/SPauseMenu.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Misc/FileHelper.h"
@@ -264,14 +265,15 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 					Detective->BeginExamine(Nearest);
 				}
 			}
-			// -RoomShotPause=<menu|options|leave>: the pause menu over the frame (with -RoomShotUI). The
+			// -RoomShotPause=<menu|options|controls|leave>: the pause menu over the frame (with -RoomShotUI). The
 			// world runs on behind it, or the capture's own timer would stop with it.
 			FString PauseShot;
 			if (FParse::Value(FCommandLine::Get(), TEXT("-RoomShotPause="), PauseShot))
 			{
 				if (ARoomHUD* HUD = PC->GetHUD<ARoomHUD>())
 				{
-					HUD->OpenPauseMenu(PauseShot == TEXT("options") ? 1 : PauseShot == TEXT("leave") ? 2 : 0, /*bPauseWorld*/ false);
+					HUD->OpenPauseMenu(PauseShot == TEXT("options") ? SPauseMenu::Options : PauseShot == TEXT("controls") ? SPauseMenu::Controls
+						: PauseShot == TEXT("leave") ? SPauseMenu::LeaveToMenu : SPauseMenu::Root, /*bPauseWorld*/ false);
 				}
 			}
 			// -RoomShotCode: open the code screen on the code lock nearest the eye (with -RoomShotUI),
