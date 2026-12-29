@@ -93,6 +93,7 @@ void ARoomGameModeBase::BeginPlay()
 		GetWorld()->SpawnActor<ATrailerCameraActor>();
 	}
 	ScheduleHeadlessScreenshot();
+	ScheduleTour();
 	if (FParse::Param(FCommandLine::Get(), TEXT("MenuCamera")))
 	{
 		StartMenuCamera();
@@ -277,12 +278,13 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 				}
 			}
 			// -RoomShotCode: open the code screen on the code lock nearest the eye (with -RoomShotUI),
-			// the thought line with it.
-			if (FParse::Param(FCommandLine::Get(), TEXT("RoomShotCode")))
+			// the thought line with it. -RoomShotCodeWrong tries it as it stands as well, -RoomShotCodeTry with -RoomShotCodeWrong=<digits> tries those.
+			const bool bWrongCode = FParse::Param(FCommandLine::Get(), TEXT("RoomShotCodeWrong")) || FParse::Param(FCommandLine::Get(), TEXT("RoomShotCodeTry"));
+			if (bWrongCode || FParse::Param(FCommandLine::Get(), TEXT("RoomShotCode")))
 			{
 				if (ADetectiveCharacter* Detective = Cast<ADetectiveCharacter>(PC->GetPawn()))
 				{
-					Detective->OpenNearestCodeEntry();
+					Detective->OpenNearestCodeEntry(bWrongCode);
 				}
 			}
 		}
@@ -319,6 +321,65 @@ void ARoomGameModeBase::ScheduleHeadlessScreenshot()
 			}), 3.f, false);
 		}), 0.5f, false);
 	}), ShotDelay, false);
+}
+
+void ARoomGameModeBase::ScheduleTour()
+{
+	FString File;
+	TArray<FString> Stops;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("-RoomTour="), File))
+	{
+		return;
+	}
+	FFileHelper::LoadFileToStringArray(Stops, *File);
+	Stops.RemoveAll([](const FString& Line) { return Line.TrimStartAndEnd().IsEmpty() || Line.StartsWith(TEXT("#")); });
+	UE_LOG(LogTemp, Log, TEXT("RoomTour: %d stops in %s"), Stops.Num(), *File);
+	// The shaders and the first textures.
+	FTimerHandle Start;
+	GetWorldTimerManager().SetTimer(Start, FTimerDelegate::CreateWeakLambda(this, [this, Stops]() { TourStop(Stops, 0); }), 20.f, false);
+}
+
+void ARoomGameModeBase::TourStop(TArray<FString> Stops, int32 Stop)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	ACharacter* Character = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+	if (!Character || !Stops.IsValidIndex(Stop))
+	{
+		UE_LOG(LogTemp, Log, TEXT("RoomTour: over"));
+		FPlatformMisc::RequestExit(/*Force*/ false);
+		return;
+	}
+	TArray<FString> Parts;
+	if (Stops[Stop].ParseIntoArrayWS(Parts) >= 6)
+	{
+		Character->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+		Character->GetCharacterMovement()->StopMovementImmediately();
+		Character->SetActorEnableCollision(false);
+		Character->SetActorLocation(FVector(FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]), FCString::Atof(*Parts[3]))
+			- FVector(0.f, 0.f, Character->BaseEyeHeight));
+		PC->SetControlRotation(FRotator(FCString::Atof(*Parts[5]), FCString::Atof(*Parts[4]), 0.f));
+		PC->SetIgnoreLookInput(true);
+		PC->SetIgnoreMoveInput(true);
+		for (TActorIterator<AStormWindowActor> It(GetWorld()); It; ++It)
+		{
+			if (It->IsLead())
+			{
+				It->PutOffStrikes(1000.f);
+			}
+		}
+	}
+	// Time for the streaming, the light and the fog to forget the room before.
+	FTimerHandle Look;
+	GetWorldTimerManager().SetTimer(Look, FTimerDelegate::CreateWeakLambda(this, [this, Stops, Stop, Parts]()
+	{
+		if (Parts.Num() >= 6)
+		{
+			UE_LOG(LogTemp, Log, TEXT("RoomTour: %s"), *Parts[0]);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Tour") / (Parts[0] + TEXT(".png")), /*bShowUI*/ false, /*bAddFilenameSuffix*/ false);
+		}
+		FTimerHandle Next;
+		GetWorldTimerManager().SetTimer(Next, FTimerDelegate::CreateWeakLambda(this, [this, Stops, Stop]() { TourStop(Stops, Stop + 1); }), 0.5f, false);
+	}), 4.f, false);
 }
 
 namespace

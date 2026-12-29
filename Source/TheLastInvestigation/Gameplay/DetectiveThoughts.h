@@ -30,6 +30,7 @@ namespace DetectiveThoughts
 	// The ids the things that carry them are given.
 	inline const FName DarkroomPadlock(TEXT("DarkroomPadlock"));
 	inline const FName StudySafe(TEXT("StudySafe"));
+	inline const FName StudySafeAgain(TEXT("StudySafeAgain"));
 	inline const FName MusicBoxLocked(TEXT("MusicBoxLocked"));
 	// The darkroom's developing puzzle (12-19): a sheet exposed (12-22), one gone black, the print finished, the print hung.
 	inline const FName DarkroomExposed(TEXT("DarkroomExposed"));

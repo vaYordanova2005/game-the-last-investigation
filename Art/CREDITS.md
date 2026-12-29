@@ -188,7 +188,7 @@ https://static.makehumancommunity.org — the body and his clothes are built in 
 | `Art/Source/Audio/Game/horror_laugh_far` | [child's laugh](https://freesound.org/people/darlingfordays/sounds/203528/) by darlingfordays (CC0 1.0) | the child laughing upstairs, cut and put at a distance by `Tools/make_house_sounds.py` |
 | `Art/Source/Audio/Game/horror_laugh_near` | [Little girl giggle](https://freesound.org/people/Lewicha/sounds/346903/) by Lewicha (CC0 1.0) | the giggle behind him, cut by the same script |
 | the opening scene's thunder, and `menu_thunder_*`, `thunder_near_*`, `thunder_far_*` in `Art/Source/Audio/Game/` | [Thunder big crack explosive close](https://freesound.org/people/TRP/sounds/574412/) by TRP (CC0 1.0) | laid in by `Tools/make_opening_sound.py`; cut for the menu and the house by `Tools/make_house_sounds.py` |
-| the opening scene's scream | [WomanScream](https://freesound.org/people/Archeos/sounds/261419/) by Archeos (CC0 1.0) | laid in by the same script, cut off by the impact |
+| the opening scene's scream | [WomanScream](https://freesound.org/people/Archeos/sounds/261419/) by Archeos (CC0 1.0) | laid in by the same script, cut off by the impact; Eleanor in the darkroom too (`Tools/make_house_sounds.py`) |
 | the opening scene's sigh | [Sigh 2, male](https://freesound.org/people/giddster/sounds/336540/) by giddster (CC0 1.0) | only the breath out, laid in by the same script |
 | the opening scene's gasp | [Male Gasp 1](https://freesound.org/people/jawbutch/sounds/344407/) by jawbutch (CC0 1.0) | laid in by the same script |
 | the finale film's heartbeat | [heartbeat loop](https://freesound.org/s/701100) by 8bitmyketison (CC0 1.0) | two of its knocks, laid by `Tools/make_finale_sound.py` |

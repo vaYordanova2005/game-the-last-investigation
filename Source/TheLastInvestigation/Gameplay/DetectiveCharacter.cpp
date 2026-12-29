@@ -1033,7 +1033,7 @@ FText ADetectiveCharacter::GetCodeEntryPrompt() const
 	return NSLOCTEXT("Detective", "CodeEntryControls", "[W/S] Turn   [A/D] Next   [E] Try   [Tab] Back");
 }
 
-void ADetectiveCharacter::OpenNearestCodeEntry()
+void ADetectiveCharacter::OpenNearestCodeEntry(bool bAndTry)
 {
 	// Anything a code goes into that would take E now: an unopened code lock, the television's
 	// remote while the set asks for its code.
@@ -1056,6 +1056,19 @@ void ADetectiveCharacter::OpenNearestCodeEntry()
 	if (IInteractableInterface* Usable = Cast<IInteractableInterface>(Nearest))
 	{
 		Usable->Interact(this);
+		if (bAndTry)
+		{
+			// -RoomShotCodeWrong=<digits>: those, not what the dials stand at.
+			FString Digits;
+			if (FParse::Value(FCommandLine::Get(), TEXT("-RoomShotCodeWrong="), Digits) && Digits.Len() == CodeDigits.Num())
+			{
+				for (int32 i = 0; i < Digits.Len(); ++i)
+				{
+					CodeDigits[i] = FChar::ConvertCharDigitToInt(Digits[i]);
+				}
+			}
+			TryCode();
+		}
 	}
 }
 

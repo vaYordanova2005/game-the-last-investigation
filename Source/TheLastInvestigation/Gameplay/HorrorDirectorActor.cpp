@@ -77,6 +77,10 @@ namespace
 	constexpr float HorrorDarkLatest = 7.f;
 	/** Short: a glimpse, right in his face (the user, 12-22: over a second was far too long). */
 	constexpr float HorrorDarkLook = 0.4f;
+	/** The lights out before she is in front of him, if he does not turn. */
+	constexpr float HorrorDarkBlink = 0.4f;
+	/** This far off the middle of the view she is in frame, and screams (the user, 12-29). */
+	constexpr float HorrorScreamView = 40.f;
 	/** The lights out as she goes. */
 	constexpr float HorrorDarkOut = 0.55f;
 
@@ -94,7 +98,12 @@ namespace
 	/** The hanged one: how near he may be when the sky goes. */
 	/** A small thing is only seen from close by: the duck is in the bath's shadow until the lantern is over it. */
 	constexpr float HorrorQuietSeen = 150.f;
-	constexpr float HorrorHangedNear = 220.f;
+	constexpr float HorrorHangedNear = 170.f;
+	/** From the study's door to the archway is three steps: a look that way, this far off the middle of the view
+	 *  and this far up or down, is enough, at once. The slower test everybody else has missed it (12-29). */
+	constexpr float HorrorHangedView = 34.f;
+	constexpr float HorrorHangedPitch = 40.f;
+	constexpr float HorrorHangedLook = 0.12f;
 
 	/** The steps and the laughs come only into a silence this long. */
 	constexpr float HorrorSilence = 14.f;
@@ -304,6 +313,12 @@ void AHorrorDirectorActor::BeginPlay()
 		UGameplayStatics::PrimeSound(FaceSound);
 	}
 
+	ScreamSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Sounds/horror_scream.horror_scream"));
+	if (ScreamSound)
+	{
+		UGameplayStatics::PrimeSound(ScreamSound);
+	}
+
 	FString Held;
 	FParse::Value(FCommandLine::Get(), TEXT("-HorrorShot="), Held);
 	if (Held == TEXT("face") || Held == TEXT("inventory"))
@@ -317,7 +332,7 @@ void AHorrorDirectorActor::BeginPlay()
 		}
 	}
 	else if (Held == TEXT("library") || Held == TEXT("cellar") || Held == TEXT("darkroom") || Held == TEXT("study") || Held == TEXT("quiet") || Held == TEXT("turn")
-		|| Held == TEXT("laugh") || Held == TEXT("steps") || Held == TEXT("giggle"))
+		|| Held == TEXT("leave") || Held == TEXT("laugh") || Held == TEXT("steps") || Held == TEXT("giggle"))
 	{
 		ShotStep = Held;
 	}
@@ -440,6 +455,7 @@ void AHorrorDirectorActor::Tick(float DeltaTime)
 
 	FindRooms();
 	SetOffForShot(Detective);
+	WalkOutForShot(DeltaTime, LocalFeet, Detective);
 	const FVector OnFloor = LocalFeet - FVector(0.f, 0.f, Detective->GetSimpleCollisionHalfHeight());
 	TickLibrary(DeltaTime, LocalEye, LocalLook, OnFloor, Detective);
 	TickCellar(OnFloor, Detective);
@@ -594,7 +610,7 @@ void AHorrorDirectorActor::SetOffForShot(ADetectiveCharacter* Detective)
 	{
 		Detective->AddKey(HouseKeys::MusicBox);
 	}
-	else if (ShotStep == TEXT("study") && StudyDoor)
+	else if ((ShotStep == TEXT("study") || ShotStep == TEXT("leave")) && StudyDoor)
 	{
 		StudyDoor->Unlock();
 		StudyDoor->Interact(Detective);
@@ -604,6 +620,43 @@ void AHorrorDirectorActor::SetOffForShot(ADetectiveCharacter* Detective)
 	{
 		Detective->AddKey(HouseKeys::Cellar);
 		CellarDoor->Interact(Detective);
+	}
+}
+
+void AHorrorDirectorActor::WalkOutForShot(float DeltaTime, const FVector& Feet, ADetectiveCharacter* Detective)
+{
+	if (ShotStep != TEXT("leave") || !bShotSetOff)
+	{
+		return;
+	}
+	// -HorrorLeaveAfter: seconds he stays in the study first; -HorrorLeavePitch: how far up or down he looks as he goes.
+	float After = 0.f;
+	float Pitch = 0.f;
+	FParse::Value(FCommandLine::Get(), TEXT("-HorrorLeaveAfter="), After);
+	FParse::Value(FCommandLine::Get(), TEXT("-HorrorLeavePitch="), Pitch);
+	LeaveTime += DeltaTime;
+	const float MidY = Setup.Corridor.GetCenter().Y;
+	// Round the open door, through it, across the corner of the corridor, and under the archway.
+	const FVector2D Way[] = { FVector2D(Setup.StudyDoorX + 270.f, Setup.Corridor.Min.Y - 215.f), FVector2D(Setup.StudyDoorX, Setup.Corridor.Min.Y - 190.f), FVector2D(Setup.StudyDoorX, Setup.Corridor.Min.Y - 70.f), FVector2D(Setup.StudyDoorX - 25.f, Setup.Corridor.Min.Y + 60.f),
+		FVector2D(Setup.Corridor.Min.X - 60.f, MidY) };
+	if (LeaveTime < After || LeaveStep >= UE_ARRAY_COUNT(Way))
+	{
+		return;
+	}
+	const FVector2D To = Way[LeaveStep] - FVector2D(Feet);
+	if (To.Size() < 25.f)
+	{
+		++LeaveStep;
+		UE_LOG(LogTemp, Log, TEXT("Horror: walking out, corner %d at %.1f s"), LeaveStep, LeaveTime);
+		return;
+	}
+	const FVector Dir = GetActorTransform().TransformVectorNoScale(FVector(To.GetSafeNormal(), 0.f));
+	Detective->AddMovementInput(Dir);
+	if (AController* Control = Detective->GetController())
+	{
+		// He looks where he goes, and takes a moment to turn.
+		const FRotator Want(Pitch, Dir.Rotation().Yaw, 0.f);
+		Control->SetControlRotation(FMath::RInterpConstantTo(Control->GetControlRotation().GetNormalized(), Want, DeltaTime, 200.f));
 	}
 }
 
@@ -864,18 +917,31 @@ void AHorrorDirectorActor::TickStudy(float DeltaTime, const FVector& Eye, const 
 void AHorrorDirectorActor::TickHanged(float DeltaTime, const FVector& Eye, const FVector& Look, const FVector& Feet, const ADetectiveCharacter* Detective)
 {
 	AStormWindowActor* Storm = Setup.Storm.Get();
-	if (Hanged.Phase == EPhase::Done || Chair.Phase != EPhase::Done || !Storm || !HangedRoot)
+	// The case file is all it takes. It used to wait for the chair in the study as well, and whoever went
+	// straight out never met either (the user, 12-29).
+	if (Hanged.Phase == EPhase::Done || !Storm || !HangedRoot || !Detective->HasKey(HouseKeys::CaseFile))
 	{
 		return;
 	}
+	bHangingDue = true;
 	Hanged.Time += DeltaTime;
 	const FVector Spot = HangedRoot->GetRelativeLocation();
 	if (Hanged.Phase == EPhase::Waiting)
 	{
+		// In the corridor, or past the archway already and looking back at it from the gallery or the stairs.
 		const bool bInCorridor = Setup.Corridor.IsInside(FVector2D(Feet)) && FMath::Abs(Feet.Z) < 60.f;
-		if (bInCorridor && FVector::Dist2D(Feet, Spot) > HorrorHangedNear
-			&& HasBeenSeen(Hanged, DeltaTime, Eye, Look, FVector(Spot.X, Spot.Y, 150.f), Detective) && Storm->GetFlashAlpha() < 0.02f)
+		const bool bPastIt = Feet.X < Setup.Corridor.Min.X && Feet.X > Setup.Corridor.Min.X - 1020.f && Feet.Z > -200.f && Feet.Z < 60.f;
+		const bool bBusy = Detective->IsInventoryOpen() || Detective->IsCodeEntryOpen() || Detective->IsExamining();
+		const float Pitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(static_cast<float>(Look.Z), -1.f, 1.f)));
+		const bool bLooking = !bBusy && (bInCorridor || bPastIt) && Chair.Phase != EPhase::Playing
+			&& FVector::Dist2D(Feet, Spot) > HorrorHangedNear && FMath::Abs(Pitch) < HorrorHangedPitch
+			&& AngleOff(Eye, Look, Spot) < HorrorHangedView && HasLineTo(Eye, FVector(Spot.X, Spot.Y, 150.f));
+		Hanged.LookedAt = bLooking ? Hanged.LookedAt + FMath::Min(DeltaTime, 0.1f) : 0.f;
+		if (Hanged.LookedAt >= HorrorHangedLook)
 		{
+			// Behind it, from wherever he is.
+			HangedLight->SetWorldLocation(GetActorTransform().TransformPosition(FVector(bPastIt ? Spot.X + 130.f : Setup.Corridor.Min.X - 60.f, Spot.Y, 215.f)));
+			// Whatever the sky was doing: a strike of its own does not hold this one up.
 			Storm->StrikeNow();
 			HangedStrike = Storm->GetStrikeCount();
 			PlayAt(TEXT("horror_thunder"), Spot, 1.f, 1500.f, 3000.f);
@@ -998,6 +1064,14 @@ void AHorrorDirectorActor::TickDarkroom(float DeltaTime, const FVector& Eye, con
 	const FVector Face = DarkWomanSpot + FVector(0.f, 0.f, HorrorScareEye.Z * HorrorScareScale);
 	const float Off = AngleOff(Eye, Look, Face);
 
+	// The moment she is in his view, not once he has made her out: a scream that comes late is only loud.
+	if (Dark.Phase == EPhase::Standing && !bDarkScreamed && Dark.Time > DarkScreamFrom && Off < HorrorScreamView && HasLineTo(Eye, Face))
+	{
+		bDarkScreamed = true;
+		PlayAt(TEXT("horror_scream"), Face, 1.f, 250.f, 1400.f);
+		UE_LOG(LogTemp, Log, TEXT("Horror: she screams"));
+	}
+
 	switch (Dark.Phase)
 	{
 	case EPhase::Waiting:
@@ -1026,8 +1100,10 @@ void AHorrorDirectorActor::TickDarkroom(float DeltaTime, const FVector& Eye, con
 			// He does not turn round: the lights go, and she is where he is looking.
 			if (PlaceBehind(Eye, Look, Feet, true))
 			{
-				Darkroom->BlinkSafelight(0.4f);
-				Detective->BlinkLantern(0.4f);
+				Darkroom->BlinkSafelight(HorrorDarkBlink);
+				Detective->BlinkLantern(HorrorDarkBlink);
+				// With the light on her, not in the dark before it.
+				DarkScreamFrom = HorrorDarkBlink;
 				PlayAt(TEXT("horror_lamp_pop"), Face, 0.8f, 200.f, 900.f);
 				Dark.Enter(EPhase::Standing);
 				UE_LOG(LogTemp, Log, TEXT("Horror: the woman is in front of him"));

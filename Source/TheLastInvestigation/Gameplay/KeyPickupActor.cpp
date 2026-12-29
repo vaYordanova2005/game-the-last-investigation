@@ -130,21 +130,21 @@ bool AKeyPickupActor::IsTakeable() const
 
 FText AKeyPickupActor::GetInteractPrompt(const AActor* /*Interactor*/) const
 {
-	return FText::FromString(IsTakeable() ? TEXT("[E] Pick up key") : TEXT("[E] Examine"));
+	return FText::FromString(IsTakeable() ? FString::Printf(TEXT("[E] Pick up %s"), *GetItemName().ToString().ToLower()) : TEXT("[E] Examine"));
 }
 
 FText AKeyPickupActor::GetItemName() const
 {
 	if (KeyId == HouseKeys::MusicBox)
 	{
-		return NSLOCTEXT("Items", "MusicBoxKeyName", "Small brass key");
+		return NSLOCTEXT("Items", "MusicBoxKeyName", "Special key");
 	}
-	return KeyId == HouseKeys::Cellar ? NSLOCTEXT("Items", "CellarKeyName", "Old iron key") : NSLOCTEXT("Items", "RoomKeyName", "Brass key");
+	return KeyId == HouseKeys::Cellar ? NSLOCTEXT("Items", "CellarKeyName", "Basement key") : NSLOCTEXT("Items", "RoomKeyName", "Bedroom key");
 }
 
 FText AKeyPickupActor::GetItemLine() const
 {
-	// Where it was or what is on it, never what it opens.
+	// Where it was or what is on it; what it opens is in its name (the user, 12-29).
 	if (KeyId == HouseKeys::MusicBox)
 	{
 		return NSLOCTEXT("Items", "MusicBoxKeyLine", "A music note is engraved on it.");

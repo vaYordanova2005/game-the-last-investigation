@@ -39,10 +39,14 @@ public:
 	{
 		/** The right code, one digit per dial. */
 		TArray<int32> Code;
+		/** Another way of writing it that is right as well, or none. */
+		TArray<int32> CodeToo;
 		/** Where the dials stand when the game starts. */
 		TArray<int32> StartDigits;
 		/** The detective's thought the first time he tries it (DetectiveThoughts), or none. */
 		FName Thought = NAME_None;
+		/** And once he has got it wrong, or tries it again: a plainer one, every time he comes back to it. */
+		FName ThoughtAgain = NAME_None;
 		/** The functional prompt; no other words (the 09-30 rule). */
 		FText Prompt;
 		/** What the interaction trace finds, in the lock's frame. */
@@ -112,6 +116,8 @@ private:
 	FSetup Setup;
 	TArray<int32> Digits;
 	bool bOpened = false;
+	/** He has been at it before. */
+	bool bTried = false;
 	/** A wrong code: the body shakes against the shackle, counted down in seconds. */
 	float Rattle = 0.f;
 
