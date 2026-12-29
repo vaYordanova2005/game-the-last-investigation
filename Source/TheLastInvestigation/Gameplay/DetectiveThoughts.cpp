@@ -2,13 +2,14 @@
 
 const TArray<FDetectiveThought>& DetectiveThoughts::All()
 {
-	// USER-APPROVED lines (12-09). The safe's deliberately says nothing about the clocks: they carry
-	// that hint themselves.
+	// USER-APPROVED lines (12-09). The safe names the clocks once he has got it wrong or come back to it: on
+	// their own nobody would think of them (the user, 12-29).
 	static const TArray<FDetectiveThought> Thoughts = {
 		{ WakeWhere, NSLOCTEXT("Thoughts", "WakeWhere", "Where am I...") },
 		{ WakeWhat, NSLOCTEXT("Thoughts", "WakeWhat", "What happened here...") },
 		{ DarkroomPadlock, NSLOCTEXT("Thoughts", "DarkroomPadlock", "Four digits. A date, maybe.") },
-		{ StudySafe, NSLOCTEXT("Thoughts", "StudySafe", "Four digits again.") },
+		{ StudySafe, NSLOCTEXT("Thoughts", "StudySafe", "Four digits again. A time, maybe.") },
+		{ StudySafeAgain, NSLOCTEXT("Thoughts", "StudySafeAgain", "Every clock in this house has stopped. But when?"), nullptr, 5.f },
 		// Lily's music box, tried before the small key with the note on its bow (approved wording, 12-09).
 		{ MusicBoxLocked, NSLOCTEXT("Thoughts", "MusicBoxLocked", "Locked. It needs a special key.") },
 		// The darkroom (12-19). No step-by-step lines (the user: the card on the wall says how); only a

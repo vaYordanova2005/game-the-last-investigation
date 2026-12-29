@@ -155,7 +155,7 @@ public:
 	/** The control line while the code screen is open. */
 	FText GetCodeEntryPrompt() const;
 	/** Opens the code screen on the code lock (or remote) nearest the eye: for stills of it (-RoomShotCode). */
-	void OpenNearestCodeEntry();
+	void OpenNearestCodeEntry(bool bAndTry = false);
 
 	/**
 	 * The code screen on an electronic keypad (ICodeEntryInterface::IsKeypad, the study door): the

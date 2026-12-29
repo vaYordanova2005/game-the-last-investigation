@@ -102,7 +102,15 @@ void ACodeLockActor::Interact(AActor* Interactor)
 	{
 		return;
 	}
-	Detective->Think(Setup.Thought);
+	if (bTried && !Setup.ThoughtAgain.IsNone())
+	{
+		Detective->Think(Setup.ThoughtAgain, /*bEvenIfHad*/ true);
+	}
+	else
+	{
+		Detective->Think(Setup.Thought);
+	}
+	bTried = true;
 	Detective->BeginCodeEntry(this);
 }
 
@@ -123,14 +131,14 @@ void ACodeLockActor::SetCodeDigits(const TArray<int32>& InDigits)
 	Digits.SetNumZeroed(Setup.Code.Num());
 }
 
-bool ACodeLockActor::SubmitCode(const TArray<int32>& InDigits, ADetectiveCharacter* /*By*/)
+bool ACodeLockActor::SubmitCode(const TArray<int32>& InDigits, ADetectiveCharacter* By)
 {
 	SetCodeDigits(InDigits);
 	if (bOpened)
 	{
 		return true;
 	}
-	if (InDigits == Setup.Code)
+	if (InDigits == Setup.Code || (!Setup.CodeToo.IsEmpty() && InDigits == Setup.CodeToo))
 	{
 		Open();
 		return true;
@@ -141,6 +149,10 @@ bool ACodeLockActor::SubmitCode(const TArray<int32>& InDigits, ADetectiveCharact
 	if (!Setup.bKeypad)
 	{
 		AHouseSoundActor::Play(this, TEXT("lock_wrong"), GetActorLocation(), 0.6f);
+	}
+	if (By)
+	{
+		By->Think(Setup.ThoughtAgain);
 	}
 	OnWrongCode.Broadcast();
 	return false;

@@ -49,10 +49,11 @@ struct FHorrorSetup
  *  4. The cellar. The first time he goes down, the door at the head of the stair slams and the
  *     lantern goes out, and stays out until he lights it.
  *  5. The darkroom. He has hung the print: the woman is right behind him. If he does not turn round,
- *     the lights go out for a breath and she is in front of him. Seen, she goes with the lights.
+ *     the lights go out for a breath and she is in front of him. She screams as he sees her, and goes
+ *     with the lights.
  *  6. The study. He has put the case file back: a club chair drags itself round to face him, and when
  *     he looks at the door something black goes past it in the corridor, towards the stairs.
- *  7. The hanged one. Out in the corridor after that, looking to the stairs: a strike, and for as long as
+ *  7. The hanged one. Out in the corridor with the case file read, looking to the stairs: a strike, and for as long as
  *     it lasts somebody hangs in the archway. Dark, and a rope creaks; there is nothing there.
  *
  *  8-12. The quiet ones (UHorrorStirComponent, described by the rooms they are in): the duck turns to
@@ -72,6 +73,8 @@ struct FHorrorSetup
  * -HorrorShot=<passing|hanged> holds the sixth's or the seventh's shape in place;
  * -HorrorShot=<library|cellar|study> sets the third, fourth or sixth off by itself (started there with -StartX/Y/Z),
  * -HorrorShot=darkroom (with -DarkroomPrint=done) keeps the fifth's figure once she is there;
+ * -HorrorShot=leave (started by the study's safe) has the case file looked at and walks him out to the stairs by
+ * himself, for the sixth and the seventh as a player meets them (-HorrorLeaveAfter, -HorrorLeavePitch);
  * -HorrorShot=quiet sets off the quiet one of the room he starts in, wherever he looks;
  * -HorrorShot=turn (the same start) turns him round by itself once she is behind him;
  * -HorrorShot=<laugh|steps|giggle> sets off the first laugh, the steps (he walks by himself) or the second;
@@ -96,7 +99,7 @@ public:
 	/** The girl's moment is over: the inventory may show her face from here on. */
 	bool IsGirlGone() const { return Girl.Phase == EPhase::Done; }
 	/** The hanged one is next or up: the lightning shows nothing else down there. */
-	bool IsHangingDue() const { return Chair.Phase != EPhase::Waiting && Hanged.Phase != EPhase::Done; }
+	bool IsHangingDue() const { return bHangingDue && Hanged.Phase != EPhase::Done; }
 
 	/**
 	 * For the trailer's camera (ATrailerCameraActor): from here on nothing happens by itself, and only What is
@@ -151,6 +154,10 @@ private:
 	void FindRooms();
 	/** -HorrorShot=<library|cellar>: does what he would have done to set it off. */
 	void SetOffForShot(ADetectiveCharacter* Detective);
+	/** -HorrorShot=leave: he walks out of the study and off to the stairs by himself. */
+	void WalkOutForShot(float DeltaTime, const FVector& Feet, ADetectiveCharacter* Detective);
+	float LeaveTime = 0.f;
+	int32 LeaveStep = 0;
 
 	/** Degrees between where he looks and Point, on the level. */
 	static float AngleOff(const FVector& Eye, const FVector& Look, const FVector& Point);
@@ -183,6 +190,9 @@ private:
 	FMoment Dark;
 	/** Seconds he has not turned: she only changes her place behind him while he stands still. */
 	float DarkStill = 0.f;
+	/** Her scream: once, and not before this many seconds of her standing there. */
+	bool bDarkScreamed = false;
+	float DarkScreamFrom = 0.f;
 	FVector DarkLook = FVector::ForwardVector;
 	FVector DarkWomanSpot = FVector::ZeroVector;
 	UPROPERTY(Transient) TObjectPtr<AStudyActor> Study;
@@ -207,12 +217,15 @@ private:
 	FMoment Chair;
 	FMoment Hanged;
 	int32 HangedStrike = 0;
+	/** The case file has been looked at. */
+	bool bHangingDue = false;
 	bool bChairTurned = false;
 	FString ShotStep;
 	bool bShotSetOff = false;
 
 	/** Loaded before it is needed: it has to start on the frame the face does. */
 	UPROPERTY(Transient) TObjectPtr<USoundBase> FaceSound;
+	UPROPERTY(Transient) TObjectPtr<USoundBase> ScreamSound;
 	bool bInventoryWasOpen = false;
 	bool bFaceShown = false;
 	bool bFaceForShot = false;

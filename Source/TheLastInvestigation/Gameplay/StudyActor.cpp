@@ -1328,8 +1328,11 @@ void AStudyActor::BuildEastWall(FRoomBuilder& Build)
 			* SafeDoor->GetLeaf()->GetComponentTransform();
 		ACodeLockActor::FSetup LockArgs;
 		LockArgs.Code = { 0, 3, 3, 0 };
+		// The clocks do not say which half of the day (the user, 12-29).
+		LockArgs.CodeToo = { 1, 5, 3, 0 };
 		LockArgs.StartDigits = { 3, 7, 2, 9 };
 		LockArgs.Thought = DetectiveThoughts::StudySafe;
+		LockArgs.ThoughtAgain = DetectiveThoughts::StudySafeAgain;
 		LockArgs.Prompt = NSLOCTEXT("Study", "SafePrompt", "[E] Try the dial");
 		LockArgs.HitCentre = FVector(2.5f, 0.f, DoorMidZ - DialZ);
 		LockArgs.HitExtent = FVector(3.f, SafeW * 0.5f - 5.f, (SafeH - SafeBase) * 0.5f - 5.5f);

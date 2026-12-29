@@ -6,7 +6,11 @@ Binaries/
 Intermediate/
 Saved/
 DerivedDataCache/
-Build/
+# The build's own files, except the game's icon.
+Build/*
+!Build/Windows/
+Build/Windows/*
+!Build/Windows/Application.ico
 
 # Per-user editor scratch, not shared
 Content/Developers/

@@ -266,16 +266,31 @@ def allow_instancing(material):
 
 
 def rebuild_usage():
-    """The flag above, on the masters already in the project, without rebuilding them."""
-    for path in (MASTER_PATH, MASKED_PATH):
-        material = ASSET_LIB.load_asset(path)
-        if not material:
-            unreal.log_error("No " + path)
+    """
+    The usages the game needs, on every master already in the project, without rebuilding them.
+
+    The editor adds a missing one the first time a mesh asks for it, and so does -game. A packaged
+    game cannot: the surface is drawn with the engine's grey default. So before packaging every
+    master says for itself that it goes on instanced meshes, and the solid ones that they go on
+    Nanite (the wine racks, the bottles, the library's books).
+    """
+    usage = unreal.MaterialUsage
+    for data in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_path(MATERIAL_PACKAGE):
+        material = data.get_asset()
+        if not isinstance(material, unreal.Material):
             continue
-        allow_instancing(material)
-        MAT_LIB.recompile_material(material)
-        ASSET_LIB.save_loaded_asset(material)
-        unreal.log("Instancing allowed on " + path)
+        if material.get_editor_property("material_domain") != unreal.MaterialDomain.MD_SURFACE:
+            continue
+        wanted = [usage.MATUSAGE_INSTANCED_STATIC_MESHES]
+        if material.get_editor_property("blend_mode") in (unreal.BlendMode.BLEND_OPAQUE, unreal.BlendMode.BLEND_MASKED):
+            wanted.append(usage.MATUSAGE_NANITE)
+        missing = [one for one in wanted if not MAT_LIB.has_material_usage(material, one)]
+        if missing:
+            for one in missing:
+                MAT_LIB.set_material_usage(material, one)
+            MAT_LIB.recompile_material(material)
+            ASSET_LIB.save_loaded_asset(material)
+        unreal.log("Usage of {}: added {}".format(material.get_name(), [str(one) for one in missing]))
 
 
 def build_glass_master():

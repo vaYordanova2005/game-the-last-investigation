@@ -1,0 +1,20 @@
+# The whole house in stills, for -RoomTour (ARoomGameModeBase::ScheduleTour): name, the eye, yaw, pitch.
+bedroom_bed      158  -71 158 -150  -6
+bedroom_window  -120   60 158   10  -3
+corridor         100  440 158  180  -4
+nursery          330  620 158  130 -10
+bathroom        -380  620 158  140 -10
+study           -830  270 158  -90  -8
+hall_window    -1400  470 158  180   5
+hall_floor     -1360  440 -182 180  10
+library        -1470 1090 155  130  -5
+music          -1390 -170 150 -130  -7
+living         -1420 1060 -182 150  -5
+kitchen        -1390 -200 -185 -152 -9
+passage        -2300   20 -532 180  -5
+maid           -2250 -180 -532 -140 -12
+wine           -3200  550 -530 180  -6
+laundry        -2750  200 -532  80  -10
+darkroom       -3230 -110 -535 -100 -6
+front           2300  150 -180  180  9
+garden          1922 3019  -40  222  10

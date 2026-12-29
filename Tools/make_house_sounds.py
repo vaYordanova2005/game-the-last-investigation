@@ -14,6 +14,7 @@ moments' own are make_horror_sounds.py's, whose helpers these use.
     drawer_slide_*, drawer_shut, cupboard_creak_*, cupboard_shut
     lock_dial, lock_wrong, lock_open, lock_drop
     horror_laugh_far, horror_laugh_near     a child, twice in the whole game
+    horror_scream                   Eleanor, in the darkroom (recorded)
     item_key, item_lift, item_put, lantern_light, lantern_out, lantern_lift
 
 Nothing that matters is under 150 Hz: small speakers do not play it (the horror sounds' lesson, 12-22).
@@ -467,6 +468,23 @@ def laugh_near(name, _):
     """At his shoulder: a breath and a giggle. The recording's second one only (the user, 12-23)."""
     x = laugh_take("little_girl_giggle.wav", 3.74, 5.05, 180, 14000)
     save(name, fade_out(room(x, 0.7, 0.10, 803), 0.4), 0.6)
+
+
+@sound("horror_scream")
+def scream(name, _):
+    """Eleanor behind him in the darkroom (the user, 12-29): the opening film's scream, so that it is the same
+    voice, but right in his face, without the glass and the rain. It goes with the lights: what is left in the
+    dark is the brick room."""
+    rate, x = wavfile.read(os.path.join(os.path.dirname(OUT), "Reference", "freesound_voices", "261419.wav"))
+    x = x.astype(float)
+    x = resample_poly(x.mean(axis=1) if x.ndim > 1 else x, RATE, rate)
+    e = np.sqrt(np.convolve(x ** 2, np.ones(RATE // 20) / (RATE // 20), "same"))
+    # In at full voice: a scream that swells is one he hears coming.
+    start = int(np.argmax(e > 0.55 * e.max()))
+    x = band(x[start:start + int(1.05 * RATE)], 220, 12000)
+    x[:int(0.004 * RATE)] *= np.linspace(0, 1, int(0.004 * RATE))
+    x = fade_out(x, 0.09)
+    save(name, fade_out(room(np.tanh(2.2 * x / np.abs(x).max()), 0.9, 0.16, 805), 0.4), 0.95)
 
 
 if __name__ == "__main__":

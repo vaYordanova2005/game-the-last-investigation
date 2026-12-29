@@ -29,6 +29,13 @@ public:
 	 */
 	void FilmFrame(int32 Frame, int32 Frames);
 	void ClearFilmView();
+	/**
+	 * -RoomTour=<file>: one still after another in one run, into Saved/Tour/<name>.png, then quits. A
+	 * line of the file is "name x y z yaw pitch": the eye, in the world. For looking the whole house
+	 * over, and for holding a packaged build against the editor's (Tools/house_tour.txt).
+	 */
+	void ScheduleTour();
+	void TourStop(TArray<FString> Stops, int32 Stop);
 
 	/**
 	 * -MenuCamera: a free camera outside, for choosing where the main menu's film is taken from, with the
