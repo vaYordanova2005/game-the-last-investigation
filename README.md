@@ -6,6 +6,8 @@
   <a href="Trailer/trailer.mp4?raw=true"><img src="Docs/trailer.webp" width="800" alt="Moments from the trailer: the mansion in the storm, the stair hall, the library, the music room, the cellar, the title"></a>
 </p>
 
+<h3 align="center"><a href="https://vayordanova.itch.io/the-last-investigation">Download the game, free, for Windows</a></h3>
+
 <p align="center"><a href="Trailer/trailer.mp4?raw=true"><strong>Download the full trailer, with sound</strong></a> (0:57, 1080p, 54 MB)</p>
 
 ## The story
@@ -52,7 +54,7 @@ The way out leads through the rest of the house: a family's rooms, a family's ph
 
 Unreal Engine 5.8 and C++, on a budget of zero. Nearly everything is written rather than drawn in an editor: the rooms are put together in C++ when the game starts, and the furniture, textures and much of the sound come out of the Python and Blender scripts in [`Tools`](Tools).
 
-There is no download yet. To build it on Windows you need Unreal Engine 5.8 and Visual Studio with the *Game development with C++* workload:
+The finished game is on [itch.io](https://vayordanova.itch.io/the-last-investigation). To build it yourself on Windows you need Unreal Engine 5.8 and Visual Studio with the *Game development with C++* workload:
 
 ```powershell
 & "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" TheLastInvestigationEditor Win64 Development -Project="$PWD\TheLastInvestigation.uproject" -WaitMutex

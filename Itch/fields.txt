@@ -1,0 +1,37 @@
+THE LAST INVESTIGATION - what goes into each field of itch.io's "Create new project" page
+
+Title                   The Last Investigation
+Project URL             the-last-investigation
+Short description       One night, one storm, one house. A first-person psychological horror game.
+Classification          Games
+Kind of project         Downloadable
+Release status          Released
+Pricing                 No payments
+Uploads                 through the itch app: the folder Saved\Package\Shipping\Windows, channel "windows"
+                        (tick Windows only, if it is not ticked by itself)
+Description             open description.html in a browser, Ctrl+A, Ctrl+C, and paste
+Genre                   Adventure
+Tags                    Horror, Psychological Horror, First-Person, Atmospheric, Story Rich, Mystery, Detective, Puzzle, Haunted, Short
+AI disclosure           Yes: Graphics, Sound, Text & Dialog, Code
+Community               Comments
+Visibility              Draft first; Public when it all looks right
+
+Cover image             cover.png
+Screenshots             screenshot_1 to screenshot_5, in that order
+Trailer                 a YouTube link, if Trailer\trailer.mp4 is put up there
+
+METADATA (after the first save)
+Made with               Unreal Engine, Blender
+Average session         About a half-hour
+Languages               English
+Inputs                  Keyboard, Mouse
+Multiplayer             none
+
+EDIT THEME (on the page itself)
+Banner                  banner.png
+BG                      #050608
+BG2                     #0b0d11
+Text                    #c9c6be
+Headers                 #e6e3db
+Link and Buttons        #8f2a24
+Header font             Cinzel
